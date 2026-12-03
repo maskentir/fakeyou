@@ -10,6 +10,21 @@
 
 <!-- Numbers before and after, with their source (meeting id, eval artifact, probe). Write "none" if there are none. -->
 
+### Screenshots
+
+<!-- Manual testing is shown, not described. Commit the images under `docs/evidence/` and embed them below. A render of captured terminal output is acceptable when there is no screen to capture; say how each image was made. Fictitious values only: never real names, emails, meeting codes or secrets. -->
+
+**Before:**
+
+<!-- ![Before: the old behaviour](https://github.com/maskentir/fakeyou/blob/<branch>/docs/evidence/<name>-before.png?raw=true) -->
+
+**After:**
+
+<!-- ![After: the new behaviour](https://github.com/maskentir/fakeyou/blob/<branch>/docs/evidence/<name>-after.png?raw=true) -->
+
+- [ ] Before/after screenshots of the manual run are embedded above, or not applicable because: <!-- why -->
+- [ ] Twin-join change: a screenshot of the twin inside a real Meet is attached; without it this PR stays a draft
+
 ## Gates
 
 - [ ] `uv run --no-sync ruff check .`
@@ -23,7 +38,7 @@
 ## Live verification
 
 - [ ] Not needed: the change is offline only
-- [ ] Done in a real Meet: <!-- meeting id, length, terminal reason -->
+- [ ] Done in a real Meet: <!-- meeting id, length, terminal reason; embed the in-call screenshot under Evidence -->
 - [ ] Still needed: <!-- what a live session has to prove -->
 
 ## Configuration
