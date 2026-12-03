@@ -162,7 +162,7 @@ async def test_known_error_dialogs_are_dismissed_before_the_microphone_is_enable
 ) -> None:
     async def dismiss(*args: Any) -> tuple[str, ...]:
         del args
-        return ("Camera not found",)
+        return ("notice",)
 
     monkeypatch.setattr(runtime, "dismiss_notices", dismiss)
 
@@ -172,7 +172,7 @@ async def test_known_error_dialogs_are_dismissed_before_the_microphone_is_enable
     )
 
     [dismissed] = journal.events("modal_dismissed")
-    assert dismissed["detail"] == "Camera not found"
+    assert dismissed["detail"] == "notice"
     names = [row["event"] for row in journal.events()]
     assert names.index("modal_dismissed") < names.index("microphone_enabled")
 
