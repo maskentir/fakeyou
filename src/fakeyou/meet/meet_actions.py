@@ -96,7 +96,7 @@ async def _settled_visible(
         if await page.locator(selector).first.is_visible():
             return True
     except Exception as error:
-        raise RuntimeError(f"checking {label} state failed: {error}") from error
+        raise RuntimeError(f"checking {label} state failed: ({type(error).__name__})") from error
     deadline = monotonic() + _SETTLE_SECONDS
     while monotonic() < deadline:
         await sleep(_SETTLE_POLL_SECONDS)
@@ -104,7 +104,9 @@ async def _settled_visible(
             if await page.locator(selector).first.is_visible():
                 return True
         except Exception as error:
-            raise RuntimeError(f"checking {label} state failed: {error}") from error
+            raise RuntimeError(
+                f"checking {label} state failed: ({type(error).__name__})"
+            ) from error
     return False
 
 

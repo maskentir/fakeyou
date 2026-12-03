@@ -4,6 +4,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any, Self, cast
 
 import pytest
+from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Page
 
 import fakeyou.meet.meet_actions as meet_actions_module
@@ -76,6 +77,37 @@ async def test_raise_hand_status_timeout_raises() -> None:
         await raise_hand(page, sleep=clock.sleep, monotonic=clock.monotonic)
 
     assert page.clicked == [RAISE_XPATH]
+
+
+LEAK = 'locator resolved to <button aria-label="Pin Rani Wijaya\'s tile"> xqz-mnop-rst'
+
+
+async def test_a_hand_state_check_error_never_carries_browser_error_text() -> None:
+    page = meet_page([IN_CALL], visible={LOWER_XPATH: PlaywrightError(LEAK)})
+    clock = FakeClock()
+
+    with pytest.raises(RuntimeError) as raised:
+        await raise_hand(page, sleep=clock.sleep, monotonic=clock.monotonic)
+
+    assert str(raised.value) == "checking hand state failed: (Error)"
+    assert "Rani Wijaya" not in str(raised.value)
+    assert "xqz-mnop-rst" not in str(raised.value)
+
+
+async def test_a_hand_state_poll_error_never_carries_browser_error_text() -> None:
+    page = meet_page([IN_CALL], visible={LOWER_XPATH: False})
+    clock = FakeClock()
+
+    async def flipping_sleep(seconds: float) -> None:
+        page.visible[LOWER_XPATH] = PlaywrightError(LEAK)
+        await clock.sleep(seconds)
+
+    with pytest.raises(RuntimeError) as raised:
+        await raise_hand(page, sleep=flipping_sleep, monotonic=clock.monotonic)
+
+    assert str(raised.value) == "checking hand state failed: (Error)"
+    assert "Rani Wijaya" not in str(raised.value)
+    assert "xqz-mnop-rst" not in str(raised.value)
 
 
 async def test_hand_click_retries_three_times_with_fresh_locator() -> None:
