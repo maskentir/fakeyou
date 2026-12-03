@@ -1347,7 +1347,7 @@ async def disable_meeting_camera(
     try:
         sending = await page.locator(on).first.is_visible()
     except PlaywrightError as error:
-        raise RuntimeError(f"checking camera state failed: {error}") from error
+        raise RuntimeError(f"checking camera state failed: ({type(error).__name__})") from error
     if not sending:
         return True
     if not await camera_device_present(page):

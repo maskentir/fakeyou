@@ -948,6 +948,19 @@ async def test_a_camera_device_is_toggled_off_when_the_host_has_one() -> None:
     assert page.clicked == [CAM_ON_SELECTOR]
 
 
+async def test_a_camera_state_check_error_never_carries_browser_error_text() -> None:
+    leak = 'locator resolved to <button aria-label="Pin Rani Wijaya\'s tile"> xqz-mnop-rst'
+    page = meet_page([], visible={CAM_ON_SELECTOR: PlaywrightError(leak)})
+    clock = FakeClock()
+
+    with pytest.raises(RuntimeError) as raised:
+        await disable_meeting_camera(page, clock.sleep)
+
+    assert str(raised.value) == "checking camera state failed: (Error)"
+    assert "Rani Wijaya" not in str(raised.value)
+    assert "xqz-mnop-rst" not in str(raised.value)
+
+
 async def test_request_guest_join_admits_on_deadline_recheck() -> None:
     reads: list[int] = []
     page = meet_page(
