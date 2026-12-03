@@ -73,7 +73,6 @@ class WatchdogCheck:
 @dataclass(frozen=True, slots=True)
 class _Modal:
     index: int
-    text: str
     fingerprint: str
     buttons: int
     inputs: int
@@ -81,6 +80,10 @@ class _Modal:
     @property
     def notice(self) -> bool:
         return self.inputs == 0 and self.buttons <= 1
+
+    @property
+    def category(self) -> str:
+        return "notice" if self.notice else "unrecognised"
 
 
 async def _read_modals(page: Page) -> list[_Modal]:
@@ -91,10 +94,9 @@ async def _read_modals(page: Page) -> list[_Modal]:
         dialog = dialogs.nth(index)
         if not await dialog.is_visible():
             continue
-        raw = await dialog.evaluate("el => el.innerText.slice(0, 4000)", timeout=2000)
         snapshot = await dialog.aria_snapshot(timeout=2000)
-        if not isinstance(raw, str) or not isinstance(snapshot, str):
-            raise TypeError("Dialog text and structure must be strings")
+        if not isinstance(snapshot, str):
+            raise TypeError("Dialog structure must be a string")
         roles = [
             match.group(1) for match in map(_SNAPSHOT_ROLE.match, snapshot.splitlines()) if match
         ]
@@ -103,7 +105,6 @@ async def _read_modals(page: Page) -> list[_Modal]:
             result.append(
                 _Modal(
                     index,
-                    " ".join(raw.split()),
                     fingerprint,
                     buttons=roles.count("button"),
                     inputs=sum(role in _INPUT_ROLES for role in roles),
@@ -157,7 +158,7 @@ async def dismiss_notices(page: Page) -> tuple[str, ...]:
     dismissed: list[str] = []
     for modal in reversed(await _read_modals(page)):
         if modal.notice and await close_modal(page, modal):
-            dismissed.append(modal.text)
+            dismissed.append(modal.category)
     return tuple(dismissed)
 
 
@@ -225,7 +226,7 @@ class UIWatchdog:
 
     def _unconfirmed(self, modal: _Modal, events: list[WatchdogEvent]) -> None:
         self._handled.add(modal.fingerprint)
-        events.append(WatchdogEvent("modal_observed", modal.fingerprint, modal.text))
+        events.append(WatchdogEvent("modal_observed", modal.fingerprint, modal.category))
 
     def _sweep_expired(self, now: float, events: list[WatchdogEvent]) -> None:
         for fingerprint, deadline in self._manual.items():
@@ -260,7 +261,7 @@ class UIWatchdog:
         if modal.inputs and observation.state not in ("in_call", "unknown"):
             self._manual[fingerprint] = now + self._ttl
             events.append(
-                WatchdogEvent("manual_action_required", fingerprint, modal.text, self._ttl)
+                WatchdogEvent("manual_action_required", fingerprint, modal.category, self._ttl)
             )
             return
         if fingerprint in self._handled:
@@ -269,7 +270,7 @@ class UIWatchdog:
         self._handled.add(fingerprint)
         events.append(
             WatchdogEvent(
-                "modal_dismissed" if closed else "modal_observed", fingerprint, modal.text
+                "modal_dismissed" if closed else "modal_observed", fingerprint, modal.category
             )
         )
 
