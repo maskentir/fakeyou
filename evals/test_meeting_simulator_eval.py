@@ -177,7 +177,7 @@ class Meeting:
     journal: Path
     session: asyncio.Task[Any]
     doubles: ProviderDoubles
-    _finalize: Callable[[BaseException | None], None] | None = field(default=None, repr=False)
+    _finalize: Callable[[BaseException | None], None] = field(repr=False)
 
     def require(self, condition: object, category: FailureCategory, detail: str) -> None:
         try:
@@ -195,8 +195,7 @@ class Meeting:
             raise
 
     def _record(self, error: BaseException | None) -> None:
-        if self._finalize is not None:
-            self._finalize(error)
+        self._finalize(error)
 
     def twin_speech(self) -> list[TwinSpeechEntry]:
         path = meeting_record_path(self.settings.paths.record_dir, SessionId(self.meeting_id))
