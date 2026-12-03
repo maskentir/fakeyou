@@ -1,4 +1,4 @@
-FROM ghcr.io/astral-sh/uv:0.11.7@sha256:240fb85ab0f263ef12f492d8476aa3a2e4e1e333f7d67fbdd923d00a506a516a AS uv
+FROM ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f AS uv
 FROM cloakhq/cloakbrowser@sha256:aed89b504a57fdba0173d4e4cd81100206c3426c759acfe3786dfc861185eb35 AS base
 
 FROM base AS builder
@@ -13,9 +13,14 @@ RUN uv sync --frozen --no-dev --extra voiceprint --no-install-project
 COPY src/ src/
 RUN uv sync --frozen --no-dev --extra voiceprint \
     && mkdir -p /workspace/models
-RUN curl -fsSL --retry 10 --retry-all-errors --retry-max-time 600 -o /workspace/models/eres2net-voxceleb-en-16k.onnx \
+RUN curl -fsSL --retry 10 --retry-all-errors --retry-max-time 600 -o /tmp/eres2net-upstream.onnx \
     https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx \
+    && echo "c4947caf150b8502fdd75bbe4089b971ab1ec42e90ee3ba547faca2cde44d9ee  /tmp/eres2net-upstream.onnx" | sha256sum -c - \
+    && .venv/bin/python -c "import pathlib; upstream = pathlib.Path('/tmp/eres2net-upstream.onnx').read_bytes(); assert upstream.count(b'\x1a\x062.14.1') == 1; pathlib.Path('/workspace/models/eres2net-voxceleb-en-16k.onnx').write_bytes(upstream.replace(b'\x1a\x062.14.1', b'\x1a\x052.4.1', 1))" \
+    && rm /tmp/eres2net-upstream.onnx \
     && echo "c59158379255ad66e161679cca6af8d52d51e389e3224ab7d7a7baae295c2db5  /workspace/models/eres2net-voxceleb-en-16k.onnx" | sha256sum -c -
+RUN TIKTOKEN_CACHE_DIR=/workspace/tiktoken .venv/bin/python -c "import tiktoken; tiktoken.get_encoding('cl100k_base')" \
+    && echo "223921b76ee99bde995b7ff738513eef100fb51d18c93597a113bcffe865b2a7  /workspace/tiktoken/9b5ad71b2ce5302211f9c61530b329a4922fc6a4" | sha256sum -c -
 RUN .venv/bin/python -c "import onnxruntime, os, glob; libs = glob.glob(os.path.join(os.path.dirname(onnxruntime.__file__), 'capi', 'libonnxruntime.so.*')); assert len(libs) == 1, libs; os.makedirs('/opt/ort', exist_ok=True); os.symlink(libs[0], '/opt/ort/libonnxruntime.so')"
 
 FROM base AS runtime
@@ -32,6 +37,7 @@ COPY --from=builder /workspace/.venv /workspace/.venv
 COPY --from=builder /workspace/src /workspace/src
 COPY --from=builder /workspace/models /workspace/models
 COPY --from=builder /opt/ort /opt/ort
+COPY --from=builder /workspace/tiktoken /opt/tiktoken
 RUN mkdir -p /workspace/.runtime && chown twin:twin /workspace/.runtime
 COPY docker/audio/default.pa /etc/fakeyou/default.pa
 COPY docker/audio/daemon.conf /etc/pulse/daemon.conf
@@ -44,7 +50,9 @@ ENV PATH="/workspace/.venv/bin:$PATH" \
     XDG_RUNTIME_DIR=/tmp/fakeyou-runtime \
     PULSE_SOURCE=meeting_audio.monitor \
     PULSE_SINK=agent_output \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    TIKTOKEN_CACHE_DIR=/opt/tiktoken \
+    CLOAKBROWSER_AUTO_UPDATE=false
 USER twin
 ENTRYPOINT ["/usr/local/bin/fakeyou-entrypoint"]
 CMD ["fakeyou", "check"]

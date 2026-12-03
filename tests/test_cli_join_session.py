@@ -19,6 +19,7 @@ from fakeyou.config.settings import Settings
 from fakeyou.conversation.session import SessionConfig, SessionResult
 from fakeyou.meet.browser import profile_lock
 from fakeyou.memory.persona import OperatorIdentity
+from fakeyou.observability.provider_faults import FaultEvidence, ProviderFault
 from fakeyou.orchestration.join import run_join_session
 from fakeyou.orchestration.join_types import JoinPorts, JoinRequest
 from fakeyou.orchestration.runtime import SessionWiring
@@ -86,9 +87,57 @@ async def test_join_memory_startup_failure_exits_before_browser(
     assert graphiti.events == ["verify", "close"]
     captured = capsys.readouterr()
     assert '"terminal_reason": "infra_failure"' in captured.out
-    assert "memory unavailable: memory" in captured.out
+    assert '"detail": "memory.unavailable"' in captured.out
     assert f'"kind":"{kind}"' in captured.err
     assert '"exit_code":3' in captured.err
+
+
+async def test_join_memory_fault_text_stays_out_of_persisted_diagnostics(
+    memory_only_join: Callable[[MagicMock], Coroutine[Any, Any, Any]],
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    fault = ProviderFault(
+        "memory",
+        "unavailable",
+        evidence=FaultEvidence(
+            503, "upstream body for Rani Wijaya rani.wijaya@example.com xqz-mnop-rst"
+        ),
+        retryable=True,
+    )
+    graphiti = make_graphiti(connect_error=fault)
+
+    with pytest.raises(SystemExit) as caught:
+        await memory_only_join(graphiti)
+
+    assert caught.value.code == 3
+    captured = capsys.readouterr()
+    journal_text = (tmp_path / "journals" / "meeting-9.jsonl").read_text()
+    for surface in (captured.out, captured.err, journal_text):
+        assert "Rani Wijaya" not in surface
+        assert "rani.wijaya@example.com" not in surface
+        assert "xqz-mnop-rst" not in surface
+        assert "upstream body" not in surface
+    summary = json.loads(captured.out[captured.out.rindex('{\n  "meeting_id"') :])
+    assert summary["detail"] == "memory.unavailable"
+    assert summary["terminal_reason"] == "infra_failure"
+    [kind] = summary["faults"]["faults"]["kinds"]
+    assert kind == {
+        "source": "memory",
+        "operation": None,
+        "kind": "unavailable",
+        "count": 1,
+        "status": 503,
+        "detail": None,
+    }
+    rows = [json.loads(line) for line in journal_text.splitlines()]
+    [finished] = [row for row in rows if row["event"] == "session_finished"]
+    assert finished["detail"] == "memory.unavailable"
+    [recorded] = [row for row in rows if row["event"] == "fault_recorded"]
+    assert recorded["source"] == "memory"
+    assert recorded["kind"] == "unavailable"
+    assert recorded["status"] == 503
+    assert recorded.get("detail") is None
 
 
 async def test_join_refuses_a_profile_already_in_use(
@@ -161,7 +210,7 @@ async def test_join_preserves_infra_catalog_error_from_session(
     printed = printed_join_summary(capsys)
     assert printed["error_code"] == ErrorCode.DATABASE_UNREACHABLE.value
     assert printed["terminal_reason"] == "infra_failure"
-    assert printed["detail"] == str(FakeYouError(ErrorCode.DATABASE_UNREACHABLE))
+    assert printed["detail"] == ErrorCode.DATABASE_UNREACHABLE.value
     assert printed["session_outcome"] == "failed"
 
 
@@ -181,7 +230,7 @@ async def test_join_preserves_failure_catalog_error_from_session(
     printed = printed_join_summary(capsys)
     assert printed["error_code"] == ErrorCode.OPERATION_INTERRUPTED.value
     assert printed["terminal_reason"] == "browser_failure"
-    assert printed["detail"] == str(FakeYouError(ErrorCode.OPERATION_INTERRUPTED))
+    assert printed["detail"] == ErrorCode.OPERATION_INTERRUPTED.value
     assert printed["session_outcome"] == "failed"
 
 

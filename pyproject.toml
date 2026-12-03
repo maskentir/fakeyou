@@ -31,7 +31,7 @@ dependencies = [
     "sentencex==1.0.31",
     "websockets>=16,<17",
     "playwright>=1.63,<2",
-    "psycopg[binary,pool]>=3.2,<4",
+    "psycopg[binary,pool]>=3.3.9,<4",
     "psycopg-pool>=3.2,<4",
     "pydantic>=2.13,<3",
     "pydantic-settings>=2.16.2,<3",
@@ -162,6 +162,8 @@ raises-require-match-for = [
 # M1 measurement fixtures: the scripted observations name every clock, scope and
 # uncertainty field the measurement contract defines.
 "evals/test_publication_measurement_eval.py" = ["PLR0913"]
+# README artwork generator: SVG path data and markup stay on one line each.
+"docs/readme/generate.py" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "evals"]

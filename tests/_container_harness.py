@@ -10,8 +10,8 @@ POSTGRES_IMAGE = (
     "postgres:17.11-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24"
 )
 NEO4J_IMAGE = (
-    "neo4j:5.26.31-community@sha256:"
-    "c7d25c0eeebfe125718d58b72ed5d663c85d0479047733845eb2237c67ce8069"
+    "neo4j:5.26.34-community@sha256:"
+    "2c48628bc28c68d7e2787f76262dfc9d7c21a8f7f290e30da901c489aa7fe50d"
 )
 REDIS_IMAGE = (
     "redis:7.4-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499"
