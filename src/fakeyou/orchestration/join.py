@@ -45,7 +45,7 @@ from fakeyou.observability.diagnostics import Diagnostics
 from fakeyou.observability.faults import FaultReporter
 from fakeyou.observability.journal import Journal, JournalFile, journal_path
 from fakeyou.observability.model_inputs import journal_model_inputs
-from fakeyou.observability.provider_faults import ProviderFault, classify_exception
+from fakeyou.observability.provider_faults import FaultEvidence, ProviderFault, classify_exception
 from fakeyou.orchestration.assembly import (
     AgentWiring,
     TurnBehavior,
@@ -201,11 +201,18 @@ async def _open_join_memory(
             ports.open_memory(prepared.request.settings)
         )
     except ProviderFault as fault:
-        run.faults.record(fault)
+        run.faults.record(
+            ProviderFault(
+                fault.source,
+                fault.kind,
+                evidence=FaultEvidence(status=fault.status),
+                operation=fault.operation,
+            )
+        )
         run.session_result = SessionResult(
             "ended",
             "infra_failure",
-            str(FakeYouError(ErrorCode.MEMORY_UNAVAILABLE, reason=fault)),
+            ErrorCode.MEMORY_UNAVAILABLE.value,
             run.faults.report(),
         )
 
@@ -551,7 +558,7 @@ async def _drive_join_session(
         result = SessionResult(
             "ended",
             ("infra_failure" if error.exit_code is ExitCode.INFRA_FAILURE else "browser_failure"),
-            str(error),
+            error.code.value,
             run.faults.report(),
         )
     run.session_result = result
