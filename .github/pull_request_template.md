@@ -12,18 +12,20 @@
 
 ### Screenshots
 
-<!-- Manual testing is shown, not described. Commit the images under `docs/evidence/` and embed them below. A render of captured terminal output is acceptable when there is no screen to capture; say how each image was made. Fictitious values only: never real names, emails, meeting codes or secrets. -->
+<!-- Manual testing is shown, not described. Commit the images under `docs/evidence/`, prefix the file name with the issue or PR number, and embed them below (uncomment the examples). Link by full commit SHA, never by branch: branches are deleted after the squash merge and the link rots; refresh the SHA if the images change. A render of captured terminal output is acceptable when there is no screen to capture; say how each image was made. Synthetic screenshots use fictitious values only. Screenshots of a real Meet must crop or redact participant names, faces and meeting codes: this repository is public. -->
 
 **Before:**
 
-<!-- ![Before: the old behaviour](https://github.com/maskentir/fakeyou/blob/<branch>/docs/evidence/<name>-before.png?raw=true) -->
+<!-- ![Before: the old behaviour](https://github.com/maskentir/fakeyou/blob/<commit-sha>/docs/evidence/<issue>-<name>-before.png?raw=true) -->
 
 **After:**
 
-<!-- ![After: the new behaviour](https://github.com/maskentir/fakeyou/blob/<branch>/docs/evidence/<name>-after.png?raw=true) -->
+<!-- ![After: the new behaviour](https://github.com/maskentir/fakeyou/blob/<commit-sha>/docs/evidence/<issue>-<name>-after.png?raw=true) -->
 
-- [ ] Before/after screenshots of the manual run are embedded above, or not applicable because: <!-- why -->
-- [ ] Twin-join change: a screenshot of the twin inside a real Meet is attached; without it this PR stays a draft
+- [ ] Before/after screenshots of the manual run are embedded above
+- [ ] No screenshots because: <!-- why -->
+- [ ] Twin-join change: a screenshot of the twin inside a real Meet is embedded above; a twin-join PR without one stays a draft
+- [ ] Not a twin-join change
 
 ## Gates
 
