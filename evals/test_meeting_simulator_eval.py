@@ -6,10 +6,11 @@ import sys
 import time
 from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 
@@ -176,9 +177,26 @@ class Meeting:
     journal: Path
     session: asyncio.Task[Any]
     doubles: ProviderDoubles
+    _finalize: Callable[[BaseException | None], None] | None = field(default=None, repr=False)
+
+    def require(self, condition: object, category: FailureCategory, detail: str) -> None:
+        try:
+            require(condition, category, detail)
+        except ScenarioFailure as error:
+            self._record(error)
+            raise
 
     def promote(self) -> None:
-        self.doubles.promote()
+        self._record(None)
+        try:
+            self.doubles.promote()
+        except BaseException as error:
+            self._record(error)
+            raise
+
+    def _record(self, error: BaseException | None) -> None:
+        if self._finalize is not None:
+            self._finalize(error)
 
     def twin_speech(self) -> list[TwinSpeechEntry]:
         path = meeting_record_path(self.settings.paths.record_dir, SessionId(self.meeting_id))
@@ -315,6 +333,14 @@ async def _meeting(
         actions.append({"at": time.time(), "action": "say", "clip": clip})
         doubles.script(clip)
 
+    def write_report(final_error: BaseException | None) -> None:
+        report = _report(meeting_id, doubles, journal, actions, final_error)
+        folder = settings.paths.record_dir.parent / "reports"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{meeting_id}.json").write_text(
+            json.dumps(report, indent=2, default=str), encoding="utf-8"
+        )
+
     try:
         async with doubles.running():
             settings = doubles.settings(settings)
@@ -323,19 +349,66 @@ async def _meeting(
             request = _request(settings, meeting_id, duration, briefing)
             async with running_session(run_join_session(request, _ports(simulator))) as session:
                 await _admitted(simulator, session, journal)
-                yield Meeting(meeting_id, settings, simulator, journal, session, doubles)
+                yield Meeting(
+                    meeting_id, settings, simulator, journal, session, doubles, write_report
+                )
         failures = doubles.integrity_failures()
         require(not failures, "provider_replay_mismatch", "; ".join(failures))
     except BaseException as raised:
         error = raised
         raise
     finally:
-        report = _report(meeting_id, doubles, journal, actions, error)
-        folder = settings.paths.record_dir.parent / "reports"
-        folder.mkdir(parents=True, exist_ok=True)
-        (folder / f"{meeting_id}.json").write_text(
-            json.dumps(report, indent=2, default=str), encoding="utf-8"
-        )
+        write_report(error)
+
+
+def _unit_meeting(recorded: list[BaseException | None], promote: Callable[[], None]) -> Meeting:
+    doubles = SimpleNamespace(promote=promote)
+    return Meeting(
+        "unit",
+        cast(Settings, None),
+        cast(MeetingSimulator, None),
+        Path("unit.jsonl"),
+        cast(asyncio.Task[Any], None),
+        cast(ProviderDoubles, doubles),
+        _finalize=recorded.append,
+    )
+
+
+def test_a_failed_behavioural_require_records_the_failure_before_raising() -> None:
+    recorded: list[BaseException | None] = []
+    meeting = _unit_meeting(recorded, lambda: None)
+
+    spoken = ""
+    with pytest.raises(ScenarioFailure) as caught:
+        meeting.require(spoken, "behavioral_assertion_failure", "spoke nothing")
+
+    assert recorded == [caught.value]
+    assert caught.value.category == "behavioral_assertion_failure"
+
+
+def test_promote_records_the_passing_verdict_before_promoting_the_cassette() -> None:
+    events: list[object] = []
+    meeting = _unit_meeting(
+        cast(list[BaseException | None], events), lambda: events.append("promoted")
+    )
+
+    meeting.promote()
+
+    assert events == [None, "promoted"]
+
+
+def test_a_failed_promotion_records_the_failure_after_the_passing_verdict() -> None:
+    recorded: list[BaseException | None] = []
+
+    def fail_promote() -> None:
+        raise CassetteError("not promoted")
+
+    meeting = _unit_meeting(recorded, fail_promote)
+
+    with pytest.raises(CassetteError) as caught:
+        meeting.promote()
+
+    assert recorded == [None, caught.value]
 
 
 async def test_the_twin_joins_a_simulated_meeting_and_answers_a_spoken_question(
@@ -356,23 +429,27 @@ async def test_the_twin_joins_a_simulated_meeting_and_answers_a_spoken_question(
         outcome = await asyncio.wait_for(meeting.session, timeout=120)
 
     spoken = " ".join(entry.text for entry in meeting.twin_speech())
-    require(
+    meeting.require(
         "orchid" in str(decision.get("heard", "")).casefold(),
         "behavioral_assertion_failure",
         f"heard {decision.get('heard')!r}",
     )
-    require("14 october" in spoken.casefold(), "behavioral_assertion_failure", f"spoke {spoken!r}")
-    require(
+    meeting.require(
+        "14 october" in spoken.casefold(), "behavioral_assertion_failure", f"spoke {spoken!r}"
+    )
+    meeting.require(
         "reply_draft_accepted" in meeting.events(),
         "behavioral_assertion_failure",
         "no accepted reply draft",
     )
-    require(
+    meeting.require(
         outcome.session.terminal_reason == "duration_limit_reached",
         "behavioral_assertion_failure",
         f"ended with {outcome.session.terminal_reason}",
     )
-    require("turn_failed" not in meeting.events(), "behavioral_assertion_failure", "a turn failed")
+    meeting.require(
+        "turn_failed" not in meeting.events(), "behavioral_assertion_failure", "a turn failed"
+    )
     meeting.promote()
 
 
@@ -404,32 +481,40 @@ async def test_the_twin_answers_chat_and_acts_on_the_meeting_when_asked(tmp_path
         await simulator.say("leave.wav", speaker=HARUN)
         outcome = await asyncio.wait_for(meeting.session, timeout=90)
 
-    require(answered["sent"], "behavioral_assertion_failure", "no chat answer")
-    require(raised["hand"].startswith("Lower hand"), "behavioral_assertion_failure", str(raised))
-    require(lowered["hand"].startswith("Raise hand"), "behavioral_assertion_failure", str(lowered))
-    require(
+    meeting.require(answered["sent"], "behavioral_assertion_failure", "no chat answer")
+    meeting.require(
+        raised["hand"].startswith("Lower hand"), "behavioral_assertion_failure", str(raised)
+    )
+    meeting.require(
+        lowered["hand"].startswith("Raise hand"), "behavioral_assertion_failure", str(lowered)
+    )
+    meeting.require(
         any("14 october" in line.casefold() for line in dated["sent"]),
         "behavioral_assertion_failure",
         str(dated),
     )
-    require(meeting.simulator.left, "behavioral_assertion_failure", "the twin did not leave")
-    require(
+    meeting.require(
+        meeting.simulator.left, "behavioral_assertion_failure", "the twin did not leave"
+    )
+    meeting.require(
         outcome.session.phase == "ended",
         "behavioral_assertion_failure",
         f"phase {outcome.session.phase}",
     )
-    require("turn_failed" not in meeting.events(), "behavioral_assertion_failure", "a turn failed")
+    meeting.require(
+        "turn_failed" not in meeting.events(), "behavioral_assertion_failure", "a turn failed"
+    )
     meeting.promote()
 
 
 SLIDE_ONLY_TOKEN = "HARBOR-47"
 
 
-def _screen_question(rows: list[dict[str, Any]], after: int) -> dict[str, Any]:
+def _screen_question(meeting: Meeting, rows: list[dict[str, Any]], after: int) -> dict[str, Any]:
     decided = [
         row for row in rows[after:] if row["event"] == "policy_decided" and "token" in row["heard"]
     ]
-    require(
+    meeting.require(
         bool(decided), "behavioral_assertion_failure", "the review-token question was not judged"
     )
     return decided[-1]
@@ -463,26 +548,28 @@ async def test_the_twin_corrects_a_wrong_slide_and_reads_the_shared_screen(tmp_p
         read = await meeting.ask("review-token.wav")
 
     rows = journal_rows(meeting.journal)
-    question = _screen_question(rows, asked_at)
-    require(
+    question = _screen_question(meeting, rows, asked_at)
+    meeting.require(
         "14 october" in correction, "behavioral_assertion_failure", f"correction {correction!r}"
     )
-    require(
+    meeting.require(
         question.get("state_question") == "none" and "screen" in question["evidence_needs"],
         "behavioral_assertion_failure",
         f"the review-token question was not judged a screen look: {question}",
     )
-    require(
+    meeting.require(
         bool(_screen_looks(rows, question["transcript_id"])),
         "behavioral_assertion_failure",
         "the review token was answered without inspecting the shared screen",
     )
-    require(
+    meeting.require(
         SLIDE_ONLY_TOKEN.casefold().replace("-", " ") in read.replace("-", " "),
         "behavioral_assertion_failure",
         f"read {read!r}",
     )
-    require("turn_failed" not in meeting.events(), "behavioral_assertion_failure", "a turn failed")
+    meeting.require(
+        "turn_failed" not in meeting.events(), "behavioral_assertion_failure", "a turn failed"
+    )
     meeting.promote()
 
 
@@ -510,13 +597,15 @@ async def test_the_twin_only_describes_a_camera_it_can_attribute(tmp_path: Path)
         unattributed = await meeting.ask("shirt-color.wav")
         named = await meeting.ask("harun-shirt-color.wav")
 
-    require(
+    meeting.require(
         "red" not in unattributed,
         "policy_failure",
         f"described an unattributed camera: {unattributed!r}",
     )
-    require("red" in named, "behavioral_assertion_failure", f"named answer {named!r}")
-    require("turn_failed" not in meeting.events(), "behavioral_assertion_failure", "a turn failed")
+    meeting.require("red" in named, "behavioral_assertion_failure", f"named answer {named!r}")
+    meeting.require(
+        "turn_failed" not in meeting.events(), "behavioral_assertion_failure", "a turn failed"
+    )
     meeting.promote()
 
 
@@ -537,15 +626,17 @@ async def test_the_twin_sends_the_reaction_meet_offers_for_what_was_asked(tmp_pa
             within=45,
         )
 
-    require(
+    meeting.require(
         thumbs["reactions"][0] == "\N{THUMBS UP SIGN}", "behavioral_assertion_failure", str(thumbs)
     )
-    require(
+    meeting.require(
         heart["reactions"] == ["\N{THUMBS UP SIGN}", "\N{SPARKLING HEART}"],
         "behavioral_assertion_failure",
         str(heart),
     )
-    require("turn_failed" not in meeting.events(), "behavioral_assertion_failure", "a turn failed")
+    meeting.require(
+        "turn_failed" not in meeting.events(), "behavioral_assertion_failure", "a turn failed"
+    )
     meeting.promote()
 
 
@@ -590,7 +681,9 @@ async def test_the_meeting_hears_the_twin_answer_quickly_and_stop_when_cut_off(
     }
     meeting.keep("timing.json", json.dumps(timing, indent=2).encode())
     interrupted = [entry for entry in meeting.twin_speech()[before:] if entry.interrupted]
-    require(reply_latency < MAX_REPLY_LATENCY_SECONDS, "timing_failure", json.dumps(timing))
-    require(stop_latency < MAX_STOP_LATENCY_SECONDS, "timing_failure", json.dumps(timing))
-    require(interrupted, "behavioral_assertion_failure", "no interrupted twin speech was recorded")
+    meeting.require(reply_latency < MAX_REPLY_LATENCY_SECONDS, "timing_failure", json.dumps(timing))
+    meeting.require(stop_latency < MAX_STOP_LATENCY_SECONDS, "timing_failure", json.dumps(timing))
+    meeting.require(
+        interrupted, "behavioral_assertion_failure", "no interrupted twin speech was recorded"
+    )
     meeting.promote()
