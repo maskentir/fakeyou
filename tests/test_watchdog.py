@@ -1,6 +1,7 @@
 import asyncio
 import re
 import time
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
@@ -16,6 +17,14 @@ from fakeyou.meet.watchdog import UIWatchdog, dismiss_notices, read_participant_
 
 IN_CALL = CallObservation("in_call", "call controls are visible")
 LOBBY = CallObservation("lobby", "lobby controls are visible")
+SECRET_DIALOG_TEXT = "Rani Wijaya wants to join rani.wijaya@example.com xqz-mnop-rst Got it"
+SENSITIVE = ("Rani Wijaya", "rani.wijaya@example.com", "xqz-mnop-rst")
+
+
+def assert_no_dialog_secrets(values: Iterable[str]) -> None:
+    joined = "\n".join(values)
+    for secret in SENSITIVE:
+        assert secret not in joined
 
 
 class _ImmediateTimeout:
@@ -260,8 +269,56 @@ async def test_activation_dismisses_only_notices() -> None:
 
     dismissed = await dismiss_notices(cast(Page, page))
 
-    assert dismissed == ("close Close error Camera not found",)
+    assert dismissed == ("notice",)
     assert (camera.open, choice.open, choice.clicks) == (False, True, 0)
+
+
+async def test_activation_dismissal_reports_a_category_without_the_dialog_text() -> None:
+    page = FakeDialogPage(notice(SECRET_DIALOG_TEXT))
+
+    dismissed = await dismiss_notices(cast(Page, page))
+
+    assert dismissed == ("notice",)
+    assert_no_dialog_secrets(dismissed)
+
+
+async def test_a_dismissed_modal_reports_its_category_without_the_dialog_text() -> None:
+    watchdog = watchdog_for(FakeDialogPage(notice(SECRET_DIALOG_TEXT)))
+
+    first = await watchdog.check()
+    second = await watchdog.check()
+    events = (*first.events, *second.events)
+
+    assert [(event.kind, event.detail) for event in events] == [("modal_dismissed", "notice")]
+    assert events[0].fingerprint
+    assert_no_dialog_secrets([event.detail for event in events])
+
+
+async def test_an_observed_modal_reports_unrecognised_without_the_dialog_text() -> None:
+    dialog = FakeDialog(SECRET_DIALOG_TEXT, ["button", "button"])
+    watchdog = watchdog_for(FakeDialogPage(dialog))
+
+    first = await watchdog.check()
+    second = await watchdog.check()
+    events = (*first.events, *second.events)
+
+    assert [(event.kind, event.detail) for event in events] == [("modal_observed", "unrecognised")]
+    assert events[0].fingerprint
+    assert_no_dialog_secrets([event.detail for event in events])
+
+
+async def test_a_manual_action_reports_unrecognised_without_the_dialog_text() -> None:
+    dialog = form(SECRET_DIALOG_TEXT)
+    watchdog = watchdog_for(FakeDialogPage(dialog), LOBBY, LOBBY, LOBBY)
+    await watchdog.check()
+
+    escalated = await watchdog.check()
+
+    assert [(event.kind, event.detail) for event in escalated.events] == [
+        ("manual_action_required", "unrecognised")
+    ]
+    assert escalated.events[0].fingerprint
+    assert_no_dialog_secrets([event.detail for event in escalated.events])
 
 
 async def test_a_dismiss_bug_propagates_instead_of_failing_the_watchdog() -> None:
@@ -494,8 +551,8 @@ async def test_a_modal_that_cannot_be_closed_in_time_is_observed_and_the_rest_ar
 
     assert handled.observation_failed is False
     assert [(event.kind, event.detail) for event in handled.events] == [
-        ("modal_observed", "Stuck notice Got it"),
-        ("modal_dismissed", "Quick notice Got it"),
+        ("modal_observed", "notice"),
+        ("modal_dismissed", "notice"),
     ]
     assert again.events == ()
     assert stuck.pressed == ["Escape"]
@@ -529,14 +586,14 @@ async def test_the_action_phase_has_a_total_budget_and_pending_dialogs_get_the_n
     assert budgeted.observation_failed is False
     assert budgeted.observation.state == "in_call"
     assert [(event.kind, event.detail) for event in budgeted.events] == [
-        ("modal_dismissed", "Slow notice 0 Got it"),
-        ("modal_dismissed", "Slow notice 1 Got it"),
-        ("modal_observed", "Slow notice 2 Got it"),
+        ("modal_dismissed", "notice"),
+        ("modal_dismissed", "notice"),
+        ("modal_observed", "notice"),
     ]
     assert pending_presses == [[], []]
     assert [(event.kind, event.detail) for event in next_turn.events] == [
-        ("modal_dismissed", "Slow notice 3 Got it"),
-        ("modal_dismissed", "Slow notice 4 Got it"),
+        ("modal_dismissed", "notice"),
+        ("modal_dismissed", "notice"),
     ]
     assert dialogs[2].pressed == ["Escape"]
 
@@ -558,7 +615,5 @@ async def test_an_external_cancel_during_a_modal_action_propagates_and_releases_
     async with REAL_TIMEOUT(2):
         after = await watchdog.check()
     assert after.observation_failed is False
-    assert [(event.kind, event.detail) for event in after.events] == [
-        ("modal_observed", "Stuck notice Got it")
-    ]
+    assert [(event.kind, event.detail) for event in after.events] == [("modal_observed", "notice")]
     assert stuck.pressed == ["Escape", "Escape"]
