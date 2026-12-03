@@ -73,7 +73,6 @@ class WatchdogCheck:
 @dataclass(frozen=True, slots=True)
 class _Modal:
     index: int
-    text: str
     fingerprint: str
     buttons: int
     inputs: int
@@ -95,10 +94,9 @@ async def _read_modals(page: Page) -> list[_Modal]:
         dialog = dialogs.nth(index)
         if not await dialog.is_visible():
             continue
-        raw = await dialog.evaluate("el => el.innerText.slice(0, 4000)", timeout=2000)
         snapshot = await dialog.aria_snapshot(timeout=2000)
-        if not isinstance(raw, str) or not isinstance(snapshot, str):
-            raise TypeError("Dialog text and structure must be strings")
+        if not isinstance(snapshot, str):
+            raise TypeError("Dialog structure must be a string")
         roles = [
             match.group(1) for match in map(_SNAPSHOT_ROLE.match, snapshot.splitlines()) if match
         ]
@@ -107,7 +105,6 @@ async def _read_modals(page: Page) -> list[_Modal]:
             result.append(
                 _Modal(
                     index,
-                    " ".join(raw.split()),
                     fingerprint,
                     buttons=roles.count("button"),
                     inputs=sum(role in _INPUT_ROLES for role in roles),
