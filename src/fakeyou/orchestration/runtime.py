@@ -567,8 +567,8 @@ class MeetingWorker:
             if self.faults is not None:
                 self.faults.record(classify_exception("browser", error, operation="dismiss_modal"))
             return
-        for text in dismissed:
-            self.record("modal_dismissed", source="browser", detail=text)
+        for category in dismissed:
+            self.record("modal_dismissed", source="browser", detail=category)
 
     async def disable_camera_best_effort(self) -> None:
         if self.stop.is_set():
@@ -1259,6 +1259,7 @@ async def _open_session_page(
                     fingerprint_seed=stable_fingerprint_seed(config.twin_id),
                     profile_dir=config.browser_profile_dir,
                     warmup=config.browser.warmup,
+                    timezone=config.browser.timezone,
                 ),
                 **(
                     {
