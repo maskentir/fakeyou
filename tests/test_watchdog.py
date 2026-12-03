@@ -51,6 +51,9 @@ class FakeDialog:
     press_started: asyncio.Event = field(default_factory=asyncio.Event)
     pressed: list[str] = field(default_factory=list)
     clicks: int = 0
+    text_error: Exception | None = None
+    broken_snapshot: bool = False
+    evaluates: int = 0
 
     def snapshot(self) -> str:
         return "\n".join(f'- {role} "{self.text[:20]}"' for role in ["dialog", *self.roles])
@@ -85,9 +88,14 @@ class FakeDialogHandle:
         return self._dialog.visible
 
     async def evaluate(self, _expression: str, **_kwargs: Any) -> str:
+        self._dialog.evaluates += 1
+        if self._dialog.text_error is not None:
+            raise self._dialog.text_error
         return self._dialog.text
 
     async def aria_snapshot(self, **_kwargs: Any) -> str:
+        if self._dialog.broken_snapshot:
+            return cast(str, 12345)
         return self._dialog.snapshot()
 
     async def press(self, key: str, **_kwargs: Any) -> None:
@@ -273,6 +281,17 @@ async def test_activation_dismisses_only_notices() -> None:
     assert (camera.open, choice.open, choice.clicks) == (False, True, 0)
 
 
+async def test_activation_dismisses_a_notice_without_reading_its_text() -> None:
+    dialog = notice(text_error=PlaywrightError("detached from document"))
+    page = FakeDialogPage(dialog)
+
+    dismissed = await dismiss_notices(cast(Page, page))
+
+    assert dismissed == ("notice",)
+    assert dialog.evaluates == 0
+    assert dialog.open is False
+
+
 async def test_activation_dismissal_reports_a_category_without_the_dialog_text() -> None:
     page = FakeDialogPage(notice(SECRET_DIALOG_TEXT))
 
@@ -403,9 +422,8 @@ async def test_modal_scan_bug_propagates_instead_of_failing_watchdog(page: Magic
         await watchdog.check()
 
 
-async def test_non_string_dialog_text_fails_watchdog_not_check() -> None:
-    dialog = notice()
-    dialog.text = cast(str, 12345)
+async def test_non_string_dialog_structure_fails_watchdog_not_check() -> None:
+    dialog = notice(broken_snapshot=True)
     watchdog = watchdog_for(FakeDialogPage(dialog))
 
     result = await watchdog.check()
