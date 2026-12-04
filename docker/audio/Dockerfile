@@ -1,5 +1,8 @@
 FROM ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f AS uv
-FROM cloakhq/cloakbrowser@sha256:aed89b504a57fdba0173d4e4cd81100206c3426c759acfe3786dfc861185eb35 AS base
+# Binary source only: the last base digest that bakes the browser under
+# /root/.cloakbrowser. Do not bump it past a digest without that tree.
+FROM cloakhq/cloakbrowser@sha256:aed89b504a57fdba0173d4e4cd81100206c3426c759acfe3786dfc861185eb35 AS browser-binary
+FROM cloakhq/cloakbrowser@sha256:77bdb67e5c139ed8e08982f45128d83490bbb83128fe0d1e7bc6054d0f43cf5c AS base
 
 FROM base AS builder
 USER root
@@ -28,8 +31,9 @@ USER root
 RUN apt-get update && apt-get install -y --no-install-recommends \
     pulseaudio pulseaudio-utils libasound2-plugins ca-certificates \
     && rm -rf /var/lib/apt/lists/*
+COPY --from=browser-binary /root/.cloakbrowser /opt/cloakbrowser-baked
 RUN useradd --create-home --uid 1000 twin \
-    && cp -a /root/.cloakbrowser /home/twin/.cloakbrowser \
+    && cp -a /opt/cloakbrowser-baked /home/twin/.cloakbrowser \
     && ln -s /home/twin/.cloakbrowser/chromium-*/chrome /home/twin/.cloakbrowser/chrome \
     && mkdir -p /home/twin/.cache /home/twin/.config \
     && chown -R twin:twin /home/twin
