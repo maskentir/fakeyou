@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import pytest
 
 POSTGRES_IMAGE = (
-    "postgres:17.11-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24"
+    "postgres:19.0-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f"
 )
 NEO4J_IMAGE = (
     "neo4j:5.26.34-community@sha256:"
