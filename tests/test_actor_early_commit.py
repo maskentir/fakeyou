@@ -1,6 +1,6 @@
 import asyncio
 import json
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
 from typing import cast, override
 
@@ -377,19 +377,73 @@ async def test_text_growth_during_the_hold_restarts_stability_and_commits_the_gr
     await loop.actor.close()
 
 
+async def _until_hold_requests(requests: list[float], count: int) -> None:
+    for _ in range(100):
+        if len(requests) >= count:
+            return
+        await asyncio.sleep(0)
+    raise AssertionError(f"hold requested {len(requests)} times, expected {count}")
+
+
+def _gated_hold() -> tuple[asyncio.Event, list[float], Callable[[float], Awaitable[None]]]:
+    released = asyncio.Event()
+    requests: list[float] = []
+
+    async def gated_sleep(seconds: float) -> None:
+        requests.append(seconds)
+        await released.wait()
+
+    return released, requests, gated_sleep
+
+
 async def test_a_repeated_interim_does_not_restart_the_hold(journal: RecordingJournal) -> None:
     loop, audio = early_loop(journal, FakeResponder())
+    released, requests, gated_sleep = _gated_hold()
     loop.actor.configure_early(
-        EarlyOptions(hold_seconds=0.2, build_event=lambda text: event("early-0", text))
+        EarlyOptions(
+            hold_seconds=0.2,
+            build_event=lambda text: event("early-0", text),
+            hold_sleep=gated_sleep,
+        )
     )
     await loop.actor.note_interim(QUESTION, history_seq=None)
     loop.actor.note_speech(active=False)
-    await asyncio.sleep(0.12)
+    await _until_hold_requests(requests, 1)
 
     await loop.actor.note_interim(QUESTION, history_seq=None)
-    await asyncio.sleep(0.14)
+    for _ in range(5):
+        await asyncio.sleep(0)
 
+    assert requests == [0.2]
+    assert audio.spoken == []
+    released.set()
+    await asyncio.wait_for(loop.actor.wait_idle(), 2)
     assert audio.spoken == [QUESTION]
+    await loop.actor.close()
+
+
+async def test_a_changed_interim_restarts_the_hold(journal: RecordingJournal) -> None:
+    loop, audio = early_loop(journal, FakeResponder())
+    released, requests, gated_sleep = _gated_hold()
+    loop.actor.configure_early(
+        EarlyOptions(
+            hold_seconds=0.2,
+            build_event=lambda text: event("early-0", text),
+            hold_sleep=gated_sleep,
+        )
+    )
+    await loop.actor.note_interim(QUESTION, history_seq=None)
+    loop.actor.note_speech(active=False)
+    await _until_hold_requests(requests, 1)
+
+    await loop.actor.note_interim(MORE, history_seq=None)
+    await _until_hold_requests(requests, 2)
+
+    assert requests == [0.2, 0.2]
+    assert audio.spoken == []
+    released.set()
+    await asyncio.wait_for(loop.actor.wait_idle(), 2)
+    assert audio.spoken == [MORE]
     await loop.actor.close()
 
 
