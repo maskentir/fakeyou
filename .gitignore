@@ -17,3 +17,6 @@ node_modules/
 .DS_Store
 
 tmp/
+
+/docs/readme/previews/
+/evals/fixtures/simulator/cassettes/*.candidate

@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 from typing import Annotated, Any, ClassVar, Literal, Self, get_args, get_origin, override
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dotenv import dotenv_values
 from pydantic import (
@@ -26,6 +27,7 @@ from fakeyou.catalog.config import (
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.identifiers import SessionIdField, parse_session_id
 from fakeyou.foundation.invariants import PLAYBACK_SAMPLE_RATE, PositiveSeconds, TwinName
+from fakeyou.foundation.language import SpokenLanguage
 
 ReasoningEffort = Literal["minimal", "low", "medium", "high"]
 STTMode = Literal["ENDPOINTING", "PUSH_TO_TALK", "DIARIZATION"]
@@ -174,7 +176,7 @@ class StorageSettings(Section):
 
 
 class SpeechSettings(Section):
-    language: Literal["id", "en"] = "id"
+    language: SpokenLanguage = "id"
 
 
 class ReplyBase(EndpointSettings):
@@ -420,6 +422,17 @@ class BrowserSettings(Section):
     headless: bool = False
     warmup: bool = True
     license_key: SecretStr | None = None
+    timezone: str | None = None
+
+    @model_validator(mode="after")
+    def known_timezone(self) -> Self:
+        if self.timezone is None:
+            return self
+        try:
+            ZoneInfo(self.timezone)
+        except (ZoneInfoNotFoundError, ValueError) as error:
+            raise ValueError(f"unknown browser timezone {self.timezone!r}") from error
+        return self
 
 
 class AudioSettings(Section):

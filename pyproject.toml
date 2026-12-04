@@ -7,7 +7,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.20,<2",
     "anthropic>=1.9,<2",
-    "cloakbrowser==0.5.11",
+    "cloakbrowser==0.7.2",
     "fastapi[standard]>=0.115,<0.200",
     "uvicorn>=0.30,<1",
     "starlette>=1.7,<2",
@@ -24,14 +24,14 @@ dependencies = [
     "langgraph-checkpoint-postgres>=3,<4",
     "mcp>=1.26,<2",
     "numpy>=2.5,<3",
-    "openai==3.19.2",
+    "openai==3.50.0",
     "pillow>=13,<14",
     "loudness>=0.2,<1",
     "onnxruntime~=1.24.3",
     "sentencex==1.0.31",
     "websockets>=16,<17",
     "playwright>=1.63,<2",
-    "psycopg[binary,pool]>=3.2,<4",
+    "psycopg[binary,pool]>=3.3.9,<4",
     "psycopg-pool>=3.2,<4",
     "pydantic>=2.13,<3",
     "pydantic-settings>=2.16.2,<3",
@@ -162,6 +162,8 @@ raises-require-match-for = [
 # M1 measurement fixtures: the scripted observations name every clock, scope and
 # uncertainty field the measurement contract defines.
 "evals/test_publication_measurement_eval.py" = ["PLR0913"]
+# README artwork generator: SVG path data and markup stay on one line each.
+"docs/readme/generate.py" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "evals"]
