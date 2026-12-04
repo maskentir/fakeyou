@@ -204,6 +204,7 @@ class EarlyOptions:
     prosody_threshold: float = 0.5
     prosody_expected: bool = False
     prosody_wait_seconds: float = 0.25
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
 
 
 @dataclass(frozen=True, slots=True)
@@ -1233,7 +1234,7 @@ class FloorActor:
         options = self._early_options
         if options is None:
             return
-        await asyncio.sleep(options.hold_seconds)
+        await options.sleep(options.hold_seconds)
         if version != self._early_version:
             return
         reason = await self._early_readiness(text)
