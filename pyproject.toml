@@ -54,8 +54,8 @@ dependencies = [
 [project.optional-dependencies]
 # The wrapper and core pins must move together: the macOS sherpa wheel is a thin
 # wrapper that loads the onnxruntime dylib shipped by sherpa-onnx-core, and a
-# mismatched pair fails to import. uv's universal lock does not carry that
-# requirement, so the core is declared here for darwin only.
+# mismatched pair fails to import. The explicit darwin core pin keeps the pair
+# in lockstep in this lockfile.
 voiceprint = ["sherpa-onnx==2.0.1", "sherpa-onnx-core==2.0.1; sys_platform == 'darwin'"]
 
 [tool.uv]
