@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Literal
 
-from cloakbrowser.human.actionability import ActionabilityError
+from cloakbrowser.human.errors import ActionabilityError
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Page
 

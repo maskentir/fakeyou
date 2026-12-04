@@ -52,7 +52,8 @@ ENV PATH="/workspace/.venv/bin:$PATH" \
     PULSE_SINK=agent_output \
     PYTHONUNBUFFERED=1 \
     TIKTOKEN_CACHE_DIR=/opt/tiktoken \
-    CLOAKBROWSER_AUTO_UPDATE=false
+    CLOAKBROWSER_AUTO_UPDATE=false \
+    CLOAKBROWSER_BINARY_PATH=/home/twin/.cloakbrowser/chromium-146.0.7680.177.3/chrome
 USER twin
 ENTRYPOINT ["/usr/local/bin/fakeyou-entrypoint"]
 CMD ["fakeyou", "check"]
