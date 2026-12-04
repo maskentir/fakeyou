@@ -3,7 +3,7 @@ from collections.abc import Callable, Coroutine, Sequence
 from typing import Any, cast, override
 
 import pytest
-from cloakbrowser.human.actionability import ElementNotReceivingEventsError
+from cloakbrowser.human.errors import ElementNotReceivingEventsError
 from playwright.async_api import Error as PlaywrightError
 
 import fakeyou.meet.meet as meet_module

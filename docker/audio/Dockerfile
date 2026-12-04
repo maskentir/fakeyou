@@ -30,6 +30,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 RUN useradd --create-home --uid 1000 twin \
     && cp -a /root/.cloakbrowser /home/twin/.cloakbrowser \
+    && ln -s /home/twin/.cloakbrowser/chromium-*/chrome /home/twin/.cloakbrowser/chrome \
     && mkdir -p /home/twin/.cache /home/twin/.config \
     && chown -R twin:twin /home/twin
 WORKDIR /workspace
@@ -52,7 +53,8 @@ ENV PATH="/workspace/.venv/bin:$PATH" \
     PULSE_SINK=agent_output \
     PYTHONUNBUFFERED=1 \
     TIKTOKEN_CACHE_DIR=/opt/tiktoken \
-    CLOAKBROWSER_AUTO_UPDATE=false
+    CLOAKBROWSER_AUTO_UPDATE=false \
+    CLOAKBROWSER_BINARY_PATH=/home/twin/.cloakbrowser/chrome
 USER twin
 ENTRYPOINT ["/usr/local/bin/fakeyou-entrypoint"]
 CMD ["fakeyou", "check"]

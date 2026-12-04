@@ -1,4 +1,5 @@
 import asyncio
+import importlib
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -6,7 +7,6 @@ from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import Any, override
 
-import cloakbrowser.human as humanized
 import pytest
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Page
@@ -472,15 +472,16 @@ def _lowest_click_target(box: dict[str, float], *_aim: object) -> SimpleNamespac
 async def test_fixture_mic_controls_survive_the_worst_humanized_click_jitter(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    move = vars(humanized)["async_human_move"]
+    engine = importlib.import_module("cloakbrowser.human.engine")
+    move_to = engine.Human.move_to
 
-    async def move_then_max_jitter(raw: Any, *path: Any) -> None:
-        await move(raw, *path)
-        _start_x, _start_y, end_x, end_y, _cfg = path
-        await raw.move(round(end_x), round(end_y + 2))
+    async def move_then_max_jitter(self: Any, x: float, y: float, cfg: Any) -> None:
+        await move_to(self, x, y, cfg)
+        await self.mouse.move(round(x), round(y + 2))
+        self.cursor.x, self.cursor.y = round(x), round(y + 2)
 
-    monkeypatch.setattr(humanized, "click_target", _lowest_click_target)
-    monkeypatch.setattr(humanized, "async_human_move", move_then_max_jitter)
+    monkeypatch.setattr(engine, "click_target", _lowest_click_target)
+    monkeypatch.setattr(engine.Human, "move_to", move_then_max_jitter)
     case = MicDuplicate(hidden=TURN_ON, visible=TURN_ON, visible_first=True)
 
     async with _fixture_page(_duplicate_page(case)) as page:

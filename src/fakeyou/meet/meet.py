@@ -7,7 +7,7 @@ from html.parser import HTMLParser
 from typing import Literal, override
 from urllib.parse import parse_qsl, urlencode, urlparse, urlsplit, urlunsplit
 
-from cloakbrowser.human.actionability import ActionabilityError
+from cloakbrowser.human.errors import ActionabilityError
 from playwright.async_api import ElementHandle, Locator, Page
 from playwright.async_api import Error as PlaywrightError
 

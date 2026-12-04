@@ -7,7 +7,7 @@ from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from cloakbrowser.human.actionability import ElementNotReceivingEventsError
+from cloakbrowser.human.errors import ElementNotReceivingEventsError
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Page
 
