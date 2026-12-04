@@ -56,10 +56,7 @@ def test_api_redis_worker_services_are_loopback_and_long_lived(compose: dict[str
         "worker-debrief",
         "worker-reembed",
     } <= set(services)
-    assert (
-        services["redis"]["image"].endswith(REDIS_DIGEST)
-        or "@sha256:" in services["redis"]["image"]
-    )
+    assert services["redis"]["image"].rsplit("@", 1)[-1] == REDIS_DIGEST.rsplit("@", 1)[-1]
     assert services["api"]["ports"][0]["host_ip"] == "127.0.0.1"
     assert "docker.sock" not in json.dumps(services["api"])
     for name, role in (
