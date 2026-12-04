@@ -14,7 +14,7 @@ NEO4J_IMAGE = (
     "2c48628bc28c68d7e2787f76262dfc9d7c21a8f7f290e30da901c489aa7fe50d"
 )
 REDIS_IMAGE = (
-    "redis:7.4-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499"
+    "redis:8.12-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483"
 )
 RUSTFS_IMAGE = (
     "rustfs/rustfs:1.0.0-alpha.81@sha256:"
