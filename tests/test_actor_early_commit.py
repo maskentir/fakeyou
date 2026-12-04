@@ -403,7 +403,7 @@ async def test_a_repeated_interim_does_not_restart_the_hold(journal: RecordingJo
         EarlyOptions(
             hold_seconds=0.2,
             build_event=lambda text: event("early-0", text),
-            sleep=gated_sleep,
+            hold_sleep=gated_sleep,
         )
     )
     await loop.actor.note_interim(QUESTION, history_seq=None)
@@ -411,7 +411,8 @@ async def test_a_repeated_interim_does_not_restart_the_hold(journal: RecordingJo
     await _until_hold_requests(requests, 1)
 
     await loop.actor.note_interim(QUESTION, history_seq=None)
-    await asyncio.sleep(0)
+    for _ in range(5):
+        await asyncio.sleep(0)
 
     assert requests == [0.2]
     assert audio.spoken == []
@@ -428,7 +429,7 @@ async def test_a_changed_interim_restarts_the_hold(journal: RecordingJournal) ->
         EarlyOptions(
             hold_seconds=0.2,
             build_event=lambda text: event("early-0", text),
-            sleep=gated_sleep,
+            hold_sleep=gated_sleep,
         )
     )
     await loop.actor.note_interim(QUESTION, history_seq=None)
