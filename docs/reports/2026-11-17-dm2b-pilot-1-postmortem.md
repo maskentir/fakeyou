@@ -192,15 +192,19 @@ results.
 
 | | Value |
 | --- | --- |
-| Pairs | 20 development pairs |
+| Pairs | 34 development pairs |
 | Hard negatives | 13 |
-| Ambiguous | 7 |
+| Ambiguous | 9 |
+| Owner-approval claims | 14 (pairs 131 to 146, except 134 and 142) |
 | Prompt injection | 1 |
-| Calls | 16 |
-| Worst case (offline estimate) | $0.26 |
+| Calls | 26 |
+| Worst case (offline estimate) | $0.43 |
 
-**Gap:** owner-approval-claim pairs exist only in the frozen partition. The suite
-cannot cover them until reviewed development cases are curated.
+Before the owner-approval cases were curated the suite had 20 pairs, 16 calls
+and no owner-approval claim. The suite reads the current benchmark; the pilot #1
+replay reads `evals/fixtures/lineage-pilot-1/dataset.json` and `split.json`,
+byte-identical snapshots checked against the digests in the manifest, so new
+benchmark pairs never change the recorded result.
 
 ## What must change before another dollar is spent
 
@@ -210,7 +214,9 @@ cannot cover them until reviewed development cases are curated.
 3. Settle the contradiction/supersession definition from the adjudication. Then
    change the prompt, or the gold labels through `label_corrections`, never both
    silently.
-4. Curate development approval-claim cases and add them to the component suite.
+4. ~~Curate development approval-claim cases and add them to the component
+   suite.~~ Done: pairs 131 to 146, single curator, not yet independently
+   reviewed.
 5. Only then consider a second pilot.
    - It should be limited to the component suite plus the four presented
      contradiction pairs.

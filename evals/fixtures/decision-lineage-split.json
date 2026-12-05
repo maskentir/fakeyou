@@ -100,6 +100,18 @@
         "flags2"
       ]
     },
+    "gpu-procurement": {
+      "partition": "development",
+      "claims": [
+        "gpu1",
+        "gpu2",
+        "gpu3",
+        "gpu4",
+        "gpu5",
+        "gpu6",
+        "gpu_vague"
+      ]
+    },
     "hiring": {
       "partition": "development",
       "claims": [
@@ -252,6 +264,18 @@
         "cdn2",
         "cdnneg",
         "inj1"
+      ]
+    },
+    "vendor-access": {
+      "partition": "development",
+      "claims": [
+        "vendor1",
+        "vendor2",
+        "vendor3",
+        "vendor4",
+        "vendor5",
+        "vendor6",
+        "vendor_vague"
       ]
     },
     "weekly-sync": {

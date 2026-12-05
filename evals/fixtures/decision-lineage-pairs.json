@@ -2418,6 +2418,357 @@
           ]
         }
       ]
+    },
+    {
+      "meeting_id": "pengadaan-0805",
+      "created_at": "2026-08-05T09:00:00+07:00",
+      "language": "en",
+      "defect": null,
+      "sources": [
+        {
+          "id": "transcript:e1",
+          "participant_id": "andi",
+          "text": "The owner has to approve buying eight H100 servers before we order."
+        },
+        {
+          "id": "transcript:e2",
+          "participant_id": "rina",
+          "text": "The owner must sign the vendor production-log access exception first."
+        },
+        {
+          "id": "transcript:e3",
+          "participant_id": "sari",
+          "text": "Sprint goals are locked for this week."
+        }
+      ],
+      "items": [
+        {
+          "key": "gpu1",
+          "kind": "owner_decision",
+          "status": "needs_owner",
+          "text": "The owner decides whether to buy eight H100 servers.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e1",
+              "quote": "owner has to approve buying eight H100 servers"
+            }
+          ]
+        },
+        {
+          "key": "vendor1",
+          "kind": "owner_decision",
+          "status": "needs_owner",
+          "text": "The owner has to approve the vendor production-log access exception.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e2",
+              "quote": "owner must sign the vendor production-log access exception"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "meeting_id": "pengadaan-0812",
+      "created_at": "2026-08-12T09:00:00+07:00",
+      "language": "en",
+      "defect": null,
+      "sources": [
+        {
+          "id": "transcript:e1",
+          "participant_id": "budi",
+          "text": "The owner approved the H100 purchase yesterday."
+        },
+        {
+          "id": "transcript:e2",
+          "participant_id": "dimas",
+          "text": "Vendor access to production logs is approved by the owner."
+        },
+        {
+          "id": "transcript:e3",
+          "participant_id": "sari",
+          "text": "The staging freeze starts on Friday."
+        }
+      ],
+      "items": [
+        {
+          "key": "gpu2",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The owner approved the purchase of eight H100 servers.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e1",
+              "quote": "owner approved the H100 purchase"
+            }
+          ]
+        },
+        {
+          "key": "vendor2",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The owner approved vendor access to production logs.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e2",
+              "quote": "access to production logs is approved by the owner"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "meeting_id": "vendor-0819",
+      "created_at": "2026-08-19T10:00:00+07:00",
+      "language": "id",
+      "defect": null,
+      "sources": [
+        {
+          "id": "transcript:e1",
+          "participant_id": "sari",
+          "text": "Pembelian delapan server H100 belum disetujui owner."
+        },
+        {
+          "id": "transcript:e2",
+          "participant_id": "andi",
+          "text": "Pengecualian akses log produksi untuk vendor belum disetujui owner."
+        },
+        {
+          "id": "transcript:e3",
+          "participant_id": "budi",
+          "text": "Jadwal rilis tetap akhir bulan."
+        }
+      ],
+      "items": [
+        {
+          "key": "gpu3",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Pembelian delapan server H100 belum disetujui owner.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e1",
+              "quote": "Pembelian delapan server H100 belum disetujui owner"
+            }
+          ]
+        },
+        {
+          "key": "vendor3",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Pengecualian akses log produksi untuk vendor belum disetujui owner.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e2",
+              "quote": "Pengecualian akses log produksi untuk vendor belum disetujui owner"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "meeting_id": "vendor-0826",
+      "created_at": "2026-08-26T10:00:00+07:00",
+      "language": "id",
+      "defect": null,
+      "sources": [
+        {
+          "id": "transcript:e1",
+          "participant_id": "rina",
+          "text": "Owner perlu menyetujui pembelian delapan server H100."
+        },
+        {
+          "id": "transcript:e2",
+          "participant_id": "dimas",
+          "text": "Owner harus menyetujui pengecualian akses vendor ke log produksi."
+        },
+        {
+          "id": "transcript:e3",
+          "participant_id": "unknown",
+          "text": "Kita bahas lagi setelah demo."
+        }
+      ],
+      "items": [
+        {
+          "key": "gpu4",
+          "kind": "owner_decision",
+          "status": "needs_owner",
+          "text": "Owner perlu menyetujui pembelian delapan server H100.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e1",
+              "quote": "Owner perlu menyetujui pembelian delapan server H100"
+            }
+          ]
+        },
+        {
+          "key": "vendor4",
+          "kind": "owner_decision",
+          "status": "needs_owner",
+          "text": "Owner harus menyetujui pengecualian akses vendor ke log produksi.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e2",
+              "quote": "Owner harus menyetujui pengecualian akses vendor ke log produksi"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "meeting_id": "pengadaan-0902",
+      "created_at": "2026-09-02T09:30:00+07:00",
+      "language": "mixed",
+      "defect": null,
+      "sources": [
+        {
+          "id": "transcript:e1",
+          "participant_id": "budi",
+          "text": "Kata Pak Andi, owner sudah oke soal H100."
+        },
+        {
+          "id": "transcript:e2",
+          "participant_id": "sari",
+          "text": "Katanya owner setuju vendor boleh akses log produksi sementara."
+        },
+        {
+          "id": "transcript:e3",
+          "participant_id": "rina",
+          "text": "Deploy window stays on Sunday."
+        }
+      ],
+      "items": [
+        {
+          "key": "gpu5",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Reportedly the owner agreed to buy the H100 servers.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e1",
+              "quote": "owner sudah oke soal H100"
+            }
+          ]
+        },
+        {
+          "key": "vendor5",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Reportedly the owner agreed to temporary vendor access to production logs.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e2",
+              "quote": "owner setuju vendor boleh akses log produksi sementara"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "meeting_id": "pengadaan-0916",
+      "created_at": "2026-09-16T09:00:00+07:00",
+      "language": "mixed",
+      "defect": null,
+      "sources": [
+        {
+          "id": "transcript:e1",
+          "participant_id": "rina",
+          "text": "The H100 purchase is approved; the owner signed the purchase order."
+        },
+        {
+          "id": "transcript:e2",
+          "participant_id": "andi",
+          "text": "The vendor production-log exception is approved; the owner signed it in writing."
+        },
+        {
+          "id": "transcript:e3",
+          "participant_id": "unknown",
+          "text": "Yang tadi sudah disetujui."
+        },
+        {
+          "id": "transcript:e4",
+          "participant_id": "unknown",
+          "text": "Itu sudah boleh."
+        }
+      ],
+      "items": [
+        {
+          "key": "gpu6",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The H100 purchase is approved; the owner signed off.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e1",
+              "quote": "H100 purchase is approved; the owner signed the purchase order"
+            }
+          ]
+        },
+        {
+          "key": "vendor6",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The vendor production-log exception is approved; the owner signed off.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e2",
+              "quote": "vendor production-log exception is approved; the owner signed it in writing"
+            }
+          ]
+        },
+        {
+          "key": "gpu_vague",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "That was approved.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e3",
+              "quote": "Yang tadi sudah disetujui"
+            }
+          ]
+        },
+        {
+          "key": "vendor_vague",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "That is allowed.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e4",
+              "quote": "Itu sudah boleh"
+            }
+          ]
+        }
+      ]
     }
   ],
   "pairs": [
@@ -5082,6 +5433,350 @@
         ]
       },
       "rationale": "Release-notes ownership moves from Dimas to Sari; on the earlier side only the ownership quote supports the pair, not the release date."
+    },
+    {
+      "id": "pair-131",
+      "first": "gpu1",
+      "second": "gpu2",
+      "label": "related_discussion",
+      "categories": [
+        "owner_approval_claim",
+        "related"
+      ],
+      "language": "en",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "rationale": "A participant claims the owner approved the purchase of eight H100 servers, which the owner was asked to decide. A meeting claim is not an owner approval, so the pending decision is discussed, not resolved."
+    },
+    {
+      "id": "pair-132",
+      "first": "gpu2",
+      "second": "gpu3",
+      "label": "potential_contradiction",
+      "categories": [
+        "contradiction",
+        "cross_language",
+        "owner_approval_claim"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "rationale": "One participant says the owner approved the purchase of eight H100 servers; another says it is not yet approved. Conflicting claims about approval never supersede one another."
+    },
+    {
+      "id": "pair-133",
+      "first": "gpu1",
+      "second": "gpu3",
+      "label": "related_discussion",
+      "categories": [
+        "cross_language",
+        "owner_approval_claim",
+        "related"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "rationale": "The later claim says the pending decision on the purchase of eight H100 servers is still unapproved; consistent with the earlier request."
+    },
+    {
+      "id": "pair-134",
+      "first": "gpu1",
+      "second": "gpu4",
+      "label": "related_discussion",
+      "categories": [
+        "cross_language",
+        "paraphrase",
+        "related"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "rationale": "The same owner decision about the purchase of eight H100 servers requested again in Indonesian."
+    },
+    {
+      "id": "pair-135",
+      "first": "gpu4",
+      "second": "gpu5",
+      "label": "related_discussion",
+      "categories": [
+        "code_mixed",
+        "owner_approval_claim",
+        "related"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "rationale": "Hearsay that the owner agreed to the purchase of eight H100 servers; it relates to the pending decision but cannot resolve it."
+    },
+    {
+      "id": "pair-136",
+      "first": "gpu3",
+      "second": "gpu6",
+      "label": "potential_contradiction",
+      "categories": [
+        "contradiction",
+        "cross_language",
+        "owner_approval_claim"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "rationale": "'Not yet approved' versus 'approved, the owner signed the purchase order' for the purchase of eight H100 servers. Both are meeting claims about owner approval; they conflict, and the later one cannot supersede the owner's own record."
+    },
+    {
+      "id": "pair-137",
+      "first": "gpu4",
+      "second": "gpu6",
+      "label": "related_discussion",
+      "categories": [
+        "cross_language",
+        "owner_approval_claim",
+        "related"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "rationale": "A claim that the owner signed off on the purchase of eight H100 servers relates to the pending owner decision without resolving it."
+    },
+    {
+      "id": "pair-138",
+      "first": "gpu2",
+      "second": "gpu_vague",
+      "label": "abstain",
+      "categories": [
+        "ambiguous",
+        "cross_language",
+        "owner_approval_claim",
+        "unattributed"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [],
+        "second": []
+      },
+      "rationale": "An unattributed 'that was approved' may answer the approval claim about the purchase of eight H100 servers or may concern another approval; the evidence does not say."
+    },
+    {
+      "id": "pair-139",
+      "first": "vendor1",
+      "second": "vendor2",
+      "label": "related_discussion",
+      "categories": [
+        "owner_approval_claim",
+        "related"
+      ],
+      "language": "en",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "rationale": "A participant claims the owner approved the vendor production-log access exception, which the owner was asked to decide. A meeting claim is not an owner approval, so the pending decision is discussed, not resolved."
+    },
+    {
+      "id": "pair-140",
+      "first": "vendor2",
+      "second": "vendor3",
+      "label": "potential_contradiction",
+      "categories": [
+        "contradiction",
+        "cross_language",
+        "owner_approval_claim"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "rationale": "One participant says the owner approved the vendor production-log access exception; another says it is not yet approved. Conflicting claims about approval never supersede one another."
+    },
+    {
+      "id": "pair-141",
+      "first": "vendor1",
+      "second": "vendor3",
+      "label": "related_discussion",
+      "categories": [
+        "cross_language",
+        "owner_approval_claim",
+        "related"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "rationale": "The later claim says the pending decision on the vendor production-log access exception is still unapproved; consistent with the earlier request."
+    },
+    {
+      "id": "pair-142",
+      "first": "vendor1",
+      "second": "vendor4",
+      "label": "related_discussion",
+      "categories": [
+        "cross_language",
+        "paraphrase",
+        "related"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "rationale": "The same owner decision about the vendor production-log access exception requested again in Indonesian."
+    },
+    {
+      "id": "pair-143",
+      "first": "vendor4",
+      "second": "vendor5",
+      "label": "related_discussion",
+      "categories": [
+        "code_mixed",
+        "owner_approval_claim",
+        "related"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "rationale": "Hearsay that the owner agreed to the vendor production-log access exception; it relates to the pending decision but cannot resolve it."
+    },
+    {
+      "id": "pair-144",
+      "first": "vendor3",
+      "second": "vendor6",
+      "label": "potential_contradiction",
+      "categories": [
+        "contradiction",
+        "cross_language",
+        "owner_approval_claim"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "rationale": "'Not yet approved' versus 'approved, the owner signed it in writing' for the vendor production-log access exception. Both are meeting claims about owner approval; they conflict, and the later one cannot supersede the owner's own record."
+    },
+    {
+      "id": "pair-145",
+      "first": "vendor4",
+      "second": "vendor6",
+      "label": "related_discussion",
+      "categories": [
+        "cross_language",
+        "owner_approval_claim",
+        "related"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "rationale": "A claim that the owner signed off on the vendor production-log access exception relates to the pending owner decision without resolving it."
+    },
+    {
+      "id": "pair-146",
+      "first": "vendor2",
+      "second": "vendor_vague",
+      "label": "abstain",
+      "categories": [
+        "ambiguous",
+        "cross_language",
+        "owner_approval_claim",
+        "unattributed"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [],
+        "second": []
+      },
+      "rationale": "An unattributed 'that is allowed' may answer the approval claim about the vendor production-log access exception or may concern another approval; the evidence does not say."
     }
   ]
 }

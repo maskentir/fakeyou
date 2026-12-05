@@ -1,4 +1,5 @@
 import json
+import shutil
 import socket
 from pathlib import Path
 from typing import Any
@@ -8,11 +9,13 @@ from pydantic import ValidationError
 
 import evals._lineage_postmortem as postmortem
 from evals._decision_lineage import (
+    FIXTURE,
     Label,
     Prediction,
     PredictionSet,
     SidedEvidence,
     evidence_is_valid,
+    load_dataset,
     load_split,
     partition_claims,
     score,
@@ -558,23 +561,34 @@ def test_compare_cli_refuses_non_array_responses(
 def test_the_component_suite_forces_each_case_and_stays_in_development(pilot: Pilot) -> None:
     suite: Any = component_suite(pilot)
     development = partition_claims(load_split(), "development")
-    chosen = {resolved.pair.id: resolved for resolved in component_pairs(pilot.dataset, pilot)}
-    calls = component_calls(pilot.dataset, list(chosen.values()))
+    dataset = load_dataset()
+    chosen = {resolved.pair.id: resolved for resolved in component_pairs(dataset, pilot)}
+    calls = component_calls(dataset, list(chosen.values()))
     presented = {
         (record.record_id, call.later.record_id) for call in calls for record in call.candidates
     }
 
     assert suite["suite"] == "classifier_component"
     assert suite["provider_calls_authorized"] is False
-    assert suite["categories"]["owner_approval_claim"] == 0
-    assert suite["gaps"]
+    assert suite["categories"]["owner_approval_claim"] == 14
     assert {"pair-120", "pair-052", "pair-064", "pair-065"} <= set(suite["pairs"])
+    assert {"pair-132", "pair-136", "pair-140", "pair-144"} <= set(suite["pairs"])
     for resolved in chosen.values():
         assert {resolved.pair.first, resolved.pair.second} <= development
         assert resolved.first.record is not None
         assert resolved.second.record is not None
         assert (resolved.first.record.record_id, resolved.second.record.record_id) in presented
     assert all(1 <= len(call.candidates) <= 10 for call in calls)
+
+
+def test_the_pilot_replays_only_its_recorded_inputs(tmp_path: Path) -> None:
+    for name in ("manifest.json", "cassette.jsonl", "dataset.json", "split.json"):
+        shutil.copy(PILOT_1 / name, tmp_path / name)
+    load_pilot(tmp_path)
+    shutil.copy(FIXTURE, tmp_path / "dataset.json")
+
+    with pytest.raises(ValueError, match="dataset snapshot"):
+        load_pilot(tmp_path)
 
 
 def test_the_cli_writes_the_packet_and_key_apart(tmp_path: Path) -> None:
