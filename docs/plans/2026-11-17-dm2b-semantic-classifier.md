@@ -677,6 +677,13 @@ false). Its semantic review still needs a human reviewer.
 
 ## Pilot #4: v3 with the approval guard (pre-registered 2026-12-06)
 
+**Status: passed.** Run on 2026-12-06 (approval `dm2b-pilot-4-2026-12-06`, head
+`54167cc2`): 43 of 43 attempts, $0.128, no gate failure. Abstain 14/14 (all 5
+new vague pairs), contradiction 7/8 (pair 144 labelled related), supersession
+11/11, related 11/11, `none` 14/14, no supersession on an approval claim. The
+record is `evals/fixtures/lineage-pilot-4/`. Programme spend $0.60 metered. A
+development pass only; the next gate claim needs new held-out data.
+
 The configuration intended for use, never run live together: prompt
 `lineage-classifier/v3` with validator v3, on the 58 pilot #3 development pairs.
 `decision-lineage-pilot-4.json` equals the pilot #3 v3 plan except for the

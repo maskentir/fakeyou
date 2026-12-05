@@ -1,0 +1,64 @@
+{
+  "experiment": "dm2b-pilot-4",
+  "status": "PILOT COMPLETE; ALL PRESET CONDITIONS MET (development partition only)",
+  "immutable": "The originals stay read-only under .runtime/lineage-pilot/ on the executing machine. The committed cassette and replay report are byte-identical copies; the live report, stderr, receipt and approval are not committed. dataset.json and split.json are the exact inputs the run was approved for.",
+  "execution": {
+    "approval_id": "dm2b-pilot-4-2026-12-06",
+    "approval_sha256": "35e38593cea43765bcf2011a0071d69a646131d022f384f70e1f2dd877451492",
+    "approved_by": "harunnryd (full approval for the DM-2b development work, 2026-12-06)",
+    "head": "54167cc25496fa7af89aaaeba96c63181eafb514",
+    "plan": "evals/fixtures/decision-lineage-pilot-4.json",
+    "plan_sha256": "7cb42da725d46354bee235bda877af008289342121b6d1df51f5096998c1bf67",
+    "dataset_sha256": "389d65b9469e2e45a3b3eb6568bfd6b308310b6d1036204f7574794d23bd8bd5",
+    "split_sha256": "45e292fe25d927d927cb28752e2c241a8c66e9708b95765ccc4f2302f1dd2ea9",
+    "prompt_version": "lineage-classifier/v3",
+    "candidate_selection": "forced",
+    "provider": "google",
+    "model": "gemini-3.8-flash",
+    "service_tier": "standard",
+    "thinking_level": "low",
+    "claimed_at": "2026-12-05T18:42:17.330302+00:00",
+    "finished_at": "2026-12-05T18:45:18.902442+00:00",
+    "receipt_outcome": "completed",
+    "attempts": 43,
+    "failed_attempts": 0,
+    "input_tokens": 70716,
+    "output_tokens": 20066,
+    "thinking_tokens": 0,
+    "accounted_spend_usd": 0.128284,
+    "billing_reconciled": false
+  },
+  "original_gate_failures": [],
+  "artifacts": {
+    "cassette": {
+      "original": ".runtime/lineage-pilot/dm2b-pilot-4-2026-12-06.jsonl",
+      "committed": "cassette.jsonl",
+      "sha256": "d0b7457a9b8a1f877943be9306f3a77e4985b3436afa3942edf3044fe065099e"
+    },
+    "original_report": {
+      "original": ".runtime/lineage-pilot/dm2b-pilot-4-2026-12-06.replay.json",
+      "committed": "replay-report.json",
+      "sha256": "f0041823b34456932ee952c28d7db32fc2ecf11bdcb999b283fc299d1cedddb8"
+    },
+    "live_report": {
+      "original": ".runtime/lineage-pilot/dm2b-pilot-4-2026-12-06.report.json",
+      "committed": null,
+      "sha256": "dcb231cbccd3c8bf7a1e2b03ff3008c4bb4701052aa633c9f35e762e3badc396"
+    },
+    "stderr": {
+      "original": ".runtime/lineage-pilot/dm2b-pilot-4-2026-12-06.stderr",
+      "committed": null,
+      "sha256": "933e35ea6298ffefa3f98d1c1d6fd4babecfbe0bc6cea41b2e2cda247b0abb1a"
+    },
+    "receipt": {
+      "original": ".runtime/lineage-pilot/receipts/dm2b-pilot-4-2026-12-06.json",
+      "committed": null,
+      "sha256": "06410bb3b663843e3adf966caf647d4d187913e9224172871c08182bed9a613a"
+    },
+    "approval": {
+      "original": ".runtime/lineage-pilot/approvals/dm2b-pilot-4-2026-12-06.json",
+      "committed": null,
+      "sha256": "145d4c1885c4060eaeed9c380c95ee51b1ef89dbde79d5a361c187f1c09823ec"
+    }
+  }
+}
