@@ -675,6 +675,21 @@ failure, no unexpected error; every extracted item carries a flag (1 true, 11
 false). Its semantic review still needs a human reviewer.
 
 
+## Pilot #4: v3 with the approval guard (pre-registered 2026-12-06)
+
+The configuration intended for use, never run live together: prompt
+`lineage-classifier/v3` with validator v3, on the 58 pilot #3 development pairs.
+`decision-lineage-pilot-4.json` equals the pilot #3 v3 plan except for the
+validator: 43 calls, the same caps, worst case $1.00.
+
+**Passes, decided before the run, if all hold:** the pilot #3 conditions
+(invalid output and evidence each at most 10%; abstention at least 12 of 14
+with at least 4 of the 5 new vague pairs; contradiction at least 7 of 8;
+supersession at least 10 of 11; related at least 10 of 11; `none` at least 12
+of 14 with at most one relationship; injection labelled by content), and no
+gate failure. With the guard, a supersession on an approval claim becomes an
+abstention, so the contradiction condition also covers it.
+
 ## Live adapter (disabled)
 
 `evals/_lineage_live.py` is the only code that can call a provider, and it runs
