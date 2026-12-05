@@ -579,7 +579,7 @@ def test_the_component_suite_forces_each_case_and_stays_in_development(pilot: Pi
         assert resolved.second.record is not None
         assert (resolved.first.record.record_id, resolved.second.record.record_id) in presented
     assert all(1 <= len(call.candidates) <= 10 for call in calls)
-    assert {call.request.prompt_version for call in calls} == {"lineage-classifier/v2"}
+    assert {call.request.prompt_version for call in calls} == {"lineage-classifier/v3"}
 
 
 def test_the_pilot_replays_only_its_recorded_inputs(tmp_path: Path) -> None:
