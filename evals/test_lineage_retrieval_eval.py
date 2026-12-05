@@ -64,14 +64,17 @@ def test_embedding_retrieval_finds_every_relationship_within_ten(
     assert (result.eligible_pairs, result.hits[5], result.hits[10]) == expected
 
 
-def test_recorded_plans_keep_lexical_retrieval_and_all_pair_scoring() -> None:
+def test_only_the_end_to_end_plan_uses_embedding_retrieval_and_presented_scoring() -> None:
     plans = [
         *FIXTURES.glob("decision-lineage-pilot*.json"),
         FIXTURES / "decision-lineage-frozen.json",
     ]
-    assert len(plans) == 6
+    assert len(plans) == 7
     for path in plans:
         plan = load_plan(path)
+        if path.stem == "decision-lineage-pilot-5":
+            assert (plan.retrieval, plan.scoring) == ("embedding", "presented_pairs")
+            continue
         assert (plan.retrieval, plan.scoring) == ("lexical", "all_pairs"), path.name
 
 
