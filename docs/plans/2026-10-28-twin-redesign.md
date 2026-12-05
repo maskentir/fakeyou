@@ -3340,7 +3340,8 @@ smoke (kind tidak berjalan lokal) dan gate dua meeting bersamaan +
 kill pod menunggu sesi live.
 
 Bukti lokal takeover di luar cluster pada 2026-12-05: dua proses
-`WorkerConsumer` asli terhadap Postgres terisolasi (`fakeyou_probe`),
+`WorkerConsumer` asli (port sesi palsu, tanpa join Meet nyata)
+terhadap Postgres terisolasi (`fakeyou_probe`),
 Redis lokal, dan bucket RustFS khusus membuktikan jalur lease/segmen
 end-to-end. Worker A mengklaim sesi probe, menulis transkrip
 `Before kill.`, dan segmen `record`/`journal` terunggah; prosesnya
