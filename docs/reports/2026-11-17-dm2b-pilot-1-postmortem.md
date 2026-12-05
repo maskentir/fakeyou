@@ -180,8 +180,21 @@ folder.
   records each label, the revision evidence, the rationale and disagreements.
   It never edits gold labels.
 
-**Status:** not started. An independent second annotator is still required
-before any benchmark-based activation decision.
+**Status (2026-12-05):** all 10 items adjudicated by the decision owner, who
+adopted an AI-prepared draft; this is not an independent annotation. On the four
+labelled items (001, 051, 053, 060) the adjudication matches gold 4 of 4. The six
+unlabelled candidates: 2 supersession ("slips to December", "after all") and 4
+related (compatible milestones or responsibilities). No gold label changed. The
+two blind reviewer copies have not been sent, so inter-annotator agreement is
+unavailable and an independent second annotator is still required before any
+benchmark-based activation decision.
+
+**Taxonomy decision:** because the adjudication confirms gold, the prompt
+changes and the gold labels do not. `lineage-classifier/v2` requires a change
+marker in the later claim's own words for supersession; a later claim that
+states another value or that the old situation stays is a contradiction of an
+earlier decision. Pilot #1 replays under `v1` unchanged. With `v2` the component
+suite is 34 pairs, 26 calls, worst case $0.44 (offline estimate).
 
 ## Classifier-component suite (offline, not run)
 
@@ -198,7 +211,7 @@ results.
 | Owner-approval claims | 14 (pairs 131 to 146, except 134 and 142) |
 | Prompt injection | 1 |
 | Calls | 26 |
-| Worst case (offline estimate) | $0.43 |
+| Worst case (offline estimate, prompt v2) | $0.44 |
 
 Before the owner-approval cases were curated the suite had 20 pairs, 16 calls
 and no owner-approval claim. The suite reads the current benchmark; the pilot #1
@@ -211,9 +224,9 @@ benchmark pairs never change the recorded result.
 1. Merge the v2 evidence contract (this change), after review.
 2. Adjudicate items 1 to 10 with at least one human, and recruit the independent
    second annotator.
-3. Settle the contradiction/supersession definition from the adjudication. Then
-   change the prompt, or the gold labels through `label_corrections`, never both
-   silently.
+3. ~~Settle the contradiction/supersession definition from the adjudication.
+   Then change the prompt, or the gold labels through `label_corrections`, never
+   both silently.~~ Done: prompt `lineage-classifier/v2`, gold unchanged.
 4. ~~Curate development approval-claim cases and add them to the component
    suite.~~ Done: pairs 131 to 146, single curator, not yet independently
    reviewed.

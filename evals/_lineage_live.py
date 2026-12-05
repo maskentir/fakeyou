@@ -25,8 +25,6 @@ from evals._decision_lineage import (
 )
 from evals._lineage_classifier import (
     PILOT_FIXTURE,
-    PROMPT_VERSION,
-    SYSTEM_PROMPT,
     CallFailedError,
     CassetteEntry,
     CassetteFailure,
@@ -86,11 +84,13 @@ def response_schema(request: ClassifierRequest) -> dict[str, object]:
 
 
 def messages(request: ClassifierRequest) -> list[BaseMessage]:
-    return [SystemMessage(SYSTEM_PROMPT), HumanMessage(request.model_dump_json())]
+    return [SystemMessage(request.system_prompt), HumanMessage(request.model_dump_json())]
 
 
 def input_token_bound(request: ClassifierRequest, overhead: int) -> int:
-    payload = SYSTEM_PROMPT + request.model_dump_json() + json.dumps(response_schema(request))
+    payload = (
+        request.system_prompt + request.model_dump_json() + json.dumps(response_schema(request))
+    )
     return len(payload.encode("utf-8")) + overhead
 
 
@@ -224,7 +224,7 @@ class GeminiPilotProvider:
                 outcome=outcome,
                 request_digest=request.digest(self.plan.model),
                 model=self.plan.model,
-                prompt_version=PROMPT_VERSION,
+                prompt_version=request.prompt_version,
                 call=self.calls,
                 attempt=attempt,
                 error_kind=fault.kind if fault else None,
@@ -276,7 +276,7 @@ class GeminiPilotProvider:
         entry = CassetteEntry(
             request_digest=request.digest(self.plan.model),
             model=self.plan.model,
-            prompt_version=PROMPT_VERSION,
+            prompt_version=request.prompt_version,
             response=text,
             input_tokens=usage.input_tokens,
             output_tokens=usage.output_tokens,

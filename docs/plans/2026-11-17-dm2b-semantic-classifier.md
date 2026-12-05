@@ -291,12 +291,22 @@ The quarantined relationship pair (021) is in neither partition.
 `evals/_lineage_classifier.py` is the evaluation harness a model would plug
 into. It contains no live provider adapter.
 
-- **Request:** `ClassifierRequest` (`lineage-classifier/v1`). Per call, one later
+- **Request:** `ClassifierRequest` (`lineage-classifier/v2` by default). Per call, one later
   claim and up to 10 earlier candidates, chosen by lexical ranking inside the
   DM-2a `comparison_window` (same owner and twin, strictly earlier meetings).
   Candidates are named `c1` to `c10`. No record, meeting, owner or pair id, label,
   category or rationale is sent. Meeting content goes only in the user message;
-  the system prompt is a constant.
+  the system prompt is a constant chosen by the request's `prompt_version`.
+- **Prompt versions:** `SYSTEM_PROMPTS` keeps every version. `v1` is the prompt
+  pilot #1 ran with, byte for byte; a plan without `prompt_version` (the pilot #1
+  plan) uses it, so the recorded cassette still replays. `v2` follows the
+  adjudicated definition: supersession needs a change marker in the later
+  claim's own words (cancelled, changed, moved, postponed, reversed, reassigned,
+  replaced by naming the earlier position, no longer holds, after all), or an
+  earlier proposal settled differently. A later claim that only states another
+  value, or says the old situation stays, remains or is confirmed, contradicts an
+  earlier decision. A separate milestone or responsibility that leaves the
+  earlier one intact is related.
 - **Output:** `ClassifierOutput`, `extra=forbid`. For each candidate:
   `candidate`, `label` (four relationships or `abstain`), `earlier_evidence` and
   `later_evidence` entry ids. There is no free text.
