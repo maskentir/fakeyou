@@ -876,3 +876,14 @@ def test_the_third_pilot_compares_v2_and_v3_on_identical_development_pairs(
     for plan in (baseline, candidate):
         _, planned = pilot_scope(dataset, plan)
         assert preflight(plan, [call.request for call in planned])["within_caps"] is True
+
+
+def test_the_fourth_pilot_reruns_v3_with_the_approval_guard() -> None:
+    third = load_plan(PILOT_2.with_name("decision-lineage-pilot-3-v3.json"))
+    fourth = load_plan(PILOT_2.with_name("decision-lineage-pilot-4.json"))
+
+    assert fourth.stop_rules.validator == "v3"
+    assert third.stop_rules.validator == "v2"
+    assert fourth == third.model_copy(
+        update={"stop_rules": third.stop_rules.model_copy(update={"validator": "v3"})}
+    )
