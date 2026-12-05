@@ -234,3 +234,6 @@ benchmark pairs never change the recorded result.
    - It should be limited to the component suite plus the four presented
      contradiction pairs.
    - It needs a new approval and its own cost proposal.
+   - Proposal: "Pilot #2 proposal (not authorized)" in
+     `docs/plans/2026-11-17-dm2b-semantic-classifier.md`; it adds eight
+     supersession pairs so an over-corrected prompt shows up.

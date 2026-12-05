@@ -384,12 +384,25 @@ def approval_problems(approval: ExecutionApproval, plan: PilotPlan, inputs: RunI
     return problems
 
 
+def pricing_expired(plan: PilotPlan, today: date) -> str | None:
+    if today <= plan.pricing.valid_until:
+        return None
+    return (
+        f"the plan's {plan.model} pricing was valid until {plan.pricing.valid_until}; "
+        "re-verify the price and write a new plan"
+    )
+
+
 class ApprovalSpentError(Exception):
     pass
 
 
 def _now() -> str:
     return datetime.now(UTC).isoformat()
+
+
+def today() -> date:
+    return datetime.now(UTC).date()
 
 
 def claim_approval(approval: ExecutionApproval, receipts: Path, cassette: Path) -> Path:
@@ -443,7 +456,8 @@ def preflight(plan: PilotPlan, requests: Sequence[ClassifierRequest]) -> dict[st
             "output_tokens_including_thinking": worst_output,
             "spend_usd": round(spend(plan.pricing, worst_input, worst_output), 4),
         },
-        "within_caps": max(bounds, default=0) <= plan.live.max_input_tokens_per_call
+        "within_caps": len(requests) <= attempts
+        and max(bounds, default=0) <= plan.live.max_input_tokens_per_call
         and worst_input <= plan.caps.max_input_tokens
         and worst_output <= plan.caps.max_output_tokens
         and spend(plan.pricing, worst_input, worst_output) <= plan.caps.max_spend_usd,
@@ -507,6 +521,9 @@ def run_command(arguments: argparse.Namespace) -> int:
     approval = ExecutionApproval.model_validate_json(arguments.approval.read_text("utf-8"))
     inputs = observe_inputs(arguments.plan, arguments.dataset)
     problems = approval_problems(approval, plan, inputs)
+    expired = pricing_expired(plan, today())
+    if expired:
+        problems.append(expired)
     if problems:
         return _refuse("execution approval does not match this run", problems)
     dataset = load_dataset(arguments.dataset)
@@ -543,6 +560,7 @@ def preflight_command(arguments: argparse.Namespace) -> int:
             "plan_sha256": file_digest(arguments.plan),
             "dataset_sha256": file_digest(arguments.dataset),
             "split_sha256": file_digest(SPLIT_FIXTURE),
+            "pricing_valid_until": plan.pricing.valid_until.isoformat(),
         }
     )
     return 0

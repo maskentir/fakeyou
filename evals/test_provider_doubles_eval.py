@@ -6,6 +6,7 @@ import sys
 from collections.abc import Callable, Iterator
 from contextlib import suppress
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -59,8 +60,8 @@ FLASH_LITE = Pricing(
     input_per_million_usd=0.25,
     output_per_million_usd=1.5,
     source="test",
-    retrieved="2026-11-21",
-    valid_until="2026-12-31",
+    retrieved=date(2026, 11, 21),
+    valid_until=date(2026, 12, 31),
 )
 
 

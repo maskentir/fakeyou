@@ -30,15 +30,14 @@ from evals._decision_lineage import (
 )
 from evals._lineage_classifier import (
     MAX_CANDIDATES,
-    PROMPT_VERSION,
     ClassifierOutput,
-    ClassifierRequest,
     Decision,
     PreparedCall,
     ReplayProvider,
     ValidatorVersion,
     claim_view,
     estimate_input_tokens,
+    forced_calls,
     load_plan,
     pilot_scope,
     replay_report,
@@ -859,34 +858,7 @@ def component_pairs(dataset: LineageDataset, pilot: Pilot | None) -> tuple[Resol
 def component_calls(
     dataset: LineageDataset, pairs: Sequence[ResolvedPair]
 ) -> tuple[PreparedCall, ...]:
-    register = _development_register(dataset, load_split())
-    index = LexicalIndex([retrieval_text(record) for record in register.records])
-    by_id = {record.record_id: record for record in register.records}
-    forced: dict[str, set[str]] = {}
-    for resolved in pairs:
-        if resolved.first.record is not None and resolved.second.record is not None:
-            forced.setdefault(resolved.second.record.record_id, set()).add(
-                resolved.first.record.record_id
-            )
-    calls = []
-    for later_id in sorted(forced):
-        later = by_id[later_id]
-        window = comparison_window(later.scope, register)
-        ranked = sorted(
-            window - forced[later_id],
-            key=lambda i: (-index.similarity(retrieval_text(later), retrieval_text(by_id[i])), i),
-        )
-        chosen = sorted(forced[later_id] | set(ranked[: MAX_CANDIDATES - len(forced[later_id])]))
-        candidates = tuple(by_id[i] for i in chosen)
-        request = ClassifierRequest(
-            prompt_version=PROMPT_VERSION,
-            later=claim_view("later", later),
-            candidates=tuple(
-                claim_view(f"c{position}", record) for position, record in enumerate(candidates, 1)
-            ),
-        )
-        calls.append(PreparedCall(later, candidates, request))
-    return tuple(calls)
+    return forced_calls(dataset, pairs, partition_claims(load_split(), "development"))
 
 
 def component_suite(pilot: Pilot) -> dict[str, object]:

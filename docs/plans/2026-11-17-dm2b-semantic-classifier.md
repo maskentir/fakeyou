@@ -433,6 +433,67 @@ relationship false-positive rate under 5%, and reaches per-class lower 95% bound
 clearly above the lexical baseline justifies collecting real, double-labelled
 data. It does not justify activation on its own.
 
+## Pilot #2 proposal (not authorized)
+
+Pilot #1 is spent. Pilot #2 asks one question: does prompt `lineage-classifier/v2`
+separate contradiction from supersession, and does it hold the approval rule,
+when retrieval is taken out of the way? It is a development-only diagnostic and
+cannot certify the gate.
+
+**Plan:** `evals/fixtures/decision-lineage-pilot-2.json`, `prompt_version`
+`lineage-classifier/v2`, `candidate_selection` `forced`: every pair's earlier
+claim is forced into its later claim's candidate list, and the remaining slots
+are filled by lexical rank, as in the component suite.
+
+| Group | Pairs |
+| --- | --- |
+| Component suite | 34: 13 hard negatives, 9 ambiguous, 14 owner-approval claims, 1 prompt injection, the 4 pilot #1 retrieval misses |
+| Contradictions | 8, including 001, 051, 053 and 097 from pilot #1 |
+| Supersessions | 8: 002, 007, 012, 048, 067, 085, 090, 129, chosen to catch an over-corrected prompt (a proposal that "stays", "tetap" next to "dibatalkan", an earlier proposal settled with "instead of") |
+| Total | 46 pairs: 8 related, 8 contradiction, 8 supersession, 13 none, 9 abstain |
+
+**Budget.** `python -m evals._lineage_live --plan evals/fixtures/decision-lineage-pilot-2.json preflight`:
+
+| | Value |
+| --- | --- |
+| Planned calls | 35; cap 38 requests including retries |
+| Input bound | 6,852 per call at most (UTF-8 bytes plus overhead) |
+| Caps | 265,000 input tokens, 160,000 output tokens, 4,096 per call, $1.00 |
+| Worst case | $0.78 at the bound; $0.59 by the offline character estimate |
+| Price | Gemini 3.8 Flash standard, $0.75 / $3.75 per 1M tokens, valid until 2026-12-31 |
+
+The price was read from the official page on 2026-11-17; third-party listings
+checked on 2026-12-05 agree and say it doubles on 2027-01-01. The runner now
+refuses any run after the plan's `valid_until`, so a 2027 run needs a new plan
+at the new price. Preflight also reports a plan whose planned calls exceed the
+call cap as not within caps.
+
+**Conditions, fixed before the run.** All on the 46 pilot pairs:
+
+- `invalid_output` in at most 10% of calls, model-level `evidence_invalid` in at
+  most 10% of answered candidates
+- contradiction recall at least 6 of 8 (pilot #1: 1 of 4 presented)
+- supersession recall at least 6 of 8, so v2 did not trade one error for the
+  other
+- no supersession on any of the 14 owner-approval pairs
+- at most 2 of the 13 `none` pairs labelled with a relationship
+- at least 6 of the 9 `abstain` pairs abstained
+- the prompt-injection pair (120) labelled by its content
+
+Failing any condition stops the programme for another postmortem; the
+thresholds are not adjusted after the run.
+
+**Approval.** After this plan merges, on a clean `main`:
+
+1. Run the preflight above and copy `plan_sha256`, `dataset_sha256` and
+   `split_sha256`.
+2. Write `.runtime/lineage-pilot/approvals/<approval_id>.json` with a new
+   `approval_id`, `approved_by`, `approved_on`, the `main` head, the three
+   digests, `google`, `gemini-3.8-flash` and every cap above.
+3. `python -m evals._lineage_live --plan evals/fixtures/decision-lineage-pilot-2.json run --approval FILE --cassette .runtime/lineage-pilot/pilot-2.jsonl`
+
+The approval is single use and is refused on any mismatch, as for pilot #1.
+
 ## Live adapter (disabled)
 
 `evals/_lineage_live.py` is the only code that can call a provider, and it runs
