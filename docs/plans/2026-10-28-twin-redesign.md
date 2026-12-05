@@ -3339,6 +3339,22 @@ lolos deserialisasi model client resmi; belum ada cluster untuk
 smoke (kind tidak berjalan lokal) dan gate dua meeting bersamaan +
 kill pod menunggu sesi live.
 
+Bukti lokal takeover di luar cluster pada 2026-12-05: dua proses
+`WorkerConsumer` asli (port sesi palsu, tanpa join Meet nyata)
+terhadap Postgres terisolasi (`fakeyou_probe`),
+Redis lokal, dan bucket RustFS khusus membuktikan jalur lease/segmen
+end-to-end. Worker A mengklaim sesi probe, menulis transkrip
+`Before kill.`, dan segmen `record`/`journal` terunggah; prosesnya
+dimatikan dengan SIGKILL, lease dikedaluwarsakan di DB, lalu worker B
+dengan direktori record/journal terpisah mengklaim attempt berikutnya,
+merestorasi record dari segmen, menambahkan transkrip
+`After takeover.`, dan settle `ended` dengan lease terlepas. Restore
+ketiga byte-identik terhadap record worker B (908 byte, dua segmen
+record kontigu); artefak probe (baris DB, bucket, key Redis)
+dibersihkan setelah lulus. Ini membuktikan takeover level
+proses/worker, **bukan** gate cluster (Job Kubernetes, dua pod
+bersamaan, kill pod) yang tetap menunggu cluster + sesi live.
+
 Status (D2d): selesai untuk propagasi konteks. `observability/trace.py`
 memakai API propagasi OpenTelemetry (W3C traceparent): API create
 menerima `traceparent` masuk atau mencetak trace id baru, disimpan di
