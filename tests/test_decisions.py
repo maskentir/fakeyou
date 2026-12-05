@@ -10,7 +10,7 @@ from fakeyou.catalog.errors import FakeYouError
 from fakeyou.config.identifiers import SessionId
 from fakeyou.config.settings import Settings
 from fakeyou.db.session_status import PhaseUpdate
-from fakeyou.debrief.debrief_schema import DebriefValidationError
+from fakeyou.debrief.debrief_schema import DebriefReport, DebriefValidationError
 from fakeyou.debrief.register import MeetingScope, records_from_report, register_page
 from fakeyou.persistence.files import write_atomically
 from fakeyou.persistence.layout import MeetingDir
@@ -18,6 +18,8 @@ from tests._debrief_support import AT as RECORD_AT
 from tests._debrief_support import report_for
 from tests.test_api_memory import MemoryHarness
 from tests.test_api_sessions import AT, SESSION_PAYLOAD, STATUS_AT
+
+RECORD_ID = "cfa4023f176f5cb359901c47c6a6894e"
 
 MEETINGS: dict[str, dict[str, Any]] = {
     meeting["meeting_id"]: meeting
@@ -403,7 +405,7 @@ async def test_evidence_that_does_not_match_the_record_yields_no_record(
     }
 
 
-def test_report_evidence_must_resolve_inside_the_report_itself(tmp_path: Path) -> None:
+def first_meeting_report(tmp_path: Path) -> tuple[MeetingScope, DebriefReport]:
     record = tmp_path / FIRST / "record.jsonl"
     record.parent.mkdir()
     record.write_text(
@@ -427,6 +429,11 @@ def test_report_evidence_must_resolve_inside_the_report_itself(tmp_path: Path) -
     complete = report_for(
         record, owner_id="demo_owner", twin_id="demo_twin", meeting_id=FIRST, items=items
     )
+    return scope, complete
+
+
+def test_report_evidence_must_resolve_inside_the_report_itself(tmp_path: Path) -> None:
+    scope, complete = first_meeting_report(tmp_path)
     unsourced = complete.model_copy(update={"evidence_sources": ()})
 
     assert len(records_from_report(scope, complete)) == 1
@@ -434,6 +441,15 @@ def test_report_evidence_must_resolve_inside_the_report_itself(tmp_path: Path) -
         records_from_report(scope, unsourced)
     with pytest.raises(DebriefValidationError, match="canonical debrief"):
         records_from_report(MeetingScope("demo_owner", "side_twin", FIRST, AT), complete)
+
+
+def test_records_leave_the_approval_claim_unassessed_and_keep_their_ids(tmp_path: Path) -> None:
+    scope, complete = first_meeting_report(tmp_path)
+
+    (record,) = records_from_report(scope, complete)
+
+    assert record.approval_claim is None
+    assert record.record_id == RECORD_ID
 
 
 async def test_pages_are_stable_complete_and_do_not_overlap(api: MemoryHarness) -> None:

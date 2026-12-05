@@ -53,7 +53,7 @@ hard rule that depends on prompt adherence is not a hard rule.
 
 ## Decisions needed (none taken here)
 
-1. **Deterministic approval guard (recommended first).** Make the validator
+1. **Deterministic approval guard (recommended first; validator v3 done 2026-12-06, extraction flag pending).** Make the validator
    reject supersession when either claim asserts owner approval, independent of
    the prompt. This needs a way to recognise such claims (for example a
    structured flag from extraction, not keyword matching on free text) and its

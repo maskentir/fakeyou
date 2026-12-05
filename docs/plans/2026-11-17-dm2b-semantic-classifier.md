@@ -603,6 +603,41 @@ $0.98 and $1.00. Programme worst case: $0.21 spent plus at most $2.00.
 The v2 run is a baseline and decides nothing. A v3 pass would justify a new
 held-out evaluation, not a gate claim: the frozen partition is spent.
 
+## Approval guard (validator v3, 2026-12-06)
+
+Pilot #3 showed that the rule "a participant's approval claim never supersedes"
+held between two `decision_claim` items only as long as the model followed the
+prompt. Validator v3 enforces it without the model.
+
+- `DecisionRecord.approval_claim` (`bool | None`, default `None`) says whether
+  the item asserts that the owner approved something, or has not. It is not part
+  of the record id, the classifier request or the API view, so DM-1 ids, request
+  digests and recorded cassettes are unchanged.
+- Validator v3 turns a supersession into `abstain` with reason `approval_claim`
+  when either side is flagged, and `approval_unassessed` when either side has no
+  flag. It fails closed: production debriefs carry no flag yet, so v3 accepts no
+  supersession on them until extraction sets it.
+- Every benchmark item is annotated (17 approval claims). This is a curated
+  annotation standing in for extraction; it assumes extraction flags approval
+  claims correctly, which is not measured yet.
+- Plans choose their validator; recorded plans keep v2, so every record still
+  replays to its committed report.
+
+Offline rescoring of the recorded runs under v3 (diagnostic, not a new
+measurement):
+
+| Run | Gate failures under v2 | Under v3 |
+| --- | --- | --- |
+| Pilot #2 | none | none |
+| Frozen run 1 | `none` recall, abstention | unchanged |
+| Pilot #3 v2 | related precision | unchanged |
+| Pilot #3 v3 | `approval_resolutions 1 > 0` | none (pair 136 abstains) |
+
+No gold supersession is blocked in any record.
+
+**Not done:** extraction does not set the flag yet. Doing so changes the debrief
+structured-output schema and prompt, and needs its own live debrief evaluation.
+
 ## Live adapter (disabled)
 
 `evals/_lineage_live.py` is the only code that can call a provider, and it runs
