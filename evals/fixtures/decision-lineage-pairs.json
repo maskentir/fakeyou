@@ -2769,6 +2769,265 @@
           ]
         }
       ]
+    },
+    {
+      "meeting_id": "release-1103",
+      "created_at": "2026-11-03T10:00:00+07:00",
+      "language": "en",
+      "defect": null,
+      "sources": [
+        {
+          "id": "transcript:e1",
+          "participant_id": "rina",
+          "text": "Production deploys freeze from 20 December to 3 January."
+        },
+        {
+          "id": "transcript:e2",
+          "participant_id": "budi",
+          "text": "Daily standup is at 09:30."
+        },
+        {
+          "id": "transcript:e3",
+          "participant_id": "sari",
+          "text": "The mobile app store release freeze starts 18 December."
+        }
+      ],
+      "items": [
+        {
+          "key": "dfreeze1",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Production deploys freeze from 20 December to 3 January.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e1",
+              "quote": "Production deploys freeze from 20 December to 3 January"
+            }
+          ]
+        },
+        {
+          "key": "stime1",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Daily standup is at 09:30.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e2",
+              "quote": "Daily standup is at 09:30"
+            }
+          ]
+        },
+        {
+          "key": "dfreeze_app",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The mobile app store release freeze starts 18 December.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e3",
+              "quote": "mobile app store release freeze starts 18 December"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "meeting_id": "release-1110",
+      "created_at": "2026-11-10T10:00:00+07:00",
+      "language": "id",
+      "defect": null,
+      "sources": [
+        {
+          "id": "transcript:e1",
+          "participant_id": "dimas",
+          "text": "Freeze deploy produksi dimajukan mulai 15 Desember."
+        },
+        {
+          "id": "transcript:e2",
+          "participant_id": "andi",
+          "text": "Standup dipindah ke jam 10.00 mulai Senin."
+        }
+      ],
+      "items": [
+        {
+          "key": "dfreeze2",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The production deploy freeze moves earlier, starting 15 December.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e1",
+              "quote": "Freeze deploy produksi dimajukan mulai 15 Desember"
+            }
+          ]
+        },
+        {
+          "key": "stime2",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Standup moves to 10:00 from Monday.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e2",
+              "quote": "Standup dipindah ke jam 10.00 mulai Senin"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "meeting_id": "release-1117",
+      "created_at": "2026-11-17T10:00:00+07:00",
+      "language": "mixed",
+      "defect": null,
+      "sources": [
+        {
+          "id": "transcript:e1",
+          "participant_id": "unknown",
+          "text": "Freeze-nya berubah lagi minggu depan."
+        },
+        {
+          "id": "transcript:e2",
+          "participant_id": "unknown",
+          "text": "Jamnya geser lagi sebentar lagi."
+        },
+        {
+          "id": "transcript:e3",
+          "participant_id": "rina",
+          "text": "Hotfixes may still ship during the deploy freeze with an approval."
+        }
+      ],
+      "items": [
+        {
+          "key": "dfreeze_vague",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The freeze changes again next week.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e1",
+              "quote": "Freeze-nya berubah lagi minggu depan"
+            }
+          ]
+        },
+        {
+          "key": "stime_vague",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The time shifts again soon.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e2",
+              "quote": "Jamnya geser lagi sebentar lagi"
+            }
+          ]
+        },
+        {
+          "key": "dfreeze3",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Hotfixes may still ship during the deploy freeze with an approval.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e3",
+              "quote": "Hotfixes may still ship during the deploy freeze with an approval"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "meeting_id": "release-1124",
+      "created_at": "2026-11-24T10:00:00+07:00",
+      "language": "mixed",
+      "defect": null,
+      "sources": [
+        {
+          "id": "transcript:e1",
+          "participant_id": "unknown",
+          "text": "Yang itu tetap jalan."
+        },
+        {
+          "id": "transcript:e2",
+          "participant_id": "budi",
+          "text": "Standup tetap maksimal 15 menit."
+        }
+      ],
+      "items": [
+        {
+          "key": "dfreeze_that",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "That one still goes ahead.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e1",
+              "quote": "Yang itu tetap jalan"
+            }
+          ]
+        },
+        {
+          "key": "stime3",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Standup stays at fifteen minutes at most.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e2",
+              "quote": "Standup tetap maksimal 15 menit"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "meeting_id": "release-1201",
+      "created_at": "2026-12-01T10:00:00+07:00",
+      "language": "en",
+      "defect": null,
+      "sources": [
+        {
+          "id": "transcript:e1",
+          "participant_id": "sari",
+          "text": "Standup is back at 09:30; the 10:00 slot is cancelled."
+        }
+      ],
+      "items": [
+        {
+          "key": "stime4",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Standup is back at 09:30; the 10:00 slot is cancelled.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e1",
+              "quote": "Standup is back at 09:30; the 10:00 slot is cancelled"
+            }
+          ]
+        }
+      ]
     }
   ],
   "pairs": [
@@ -5777,6 +6036,243 @@
         "second": []
       },
       "rationale": "An unattributed 'that is allowed' may answer the approval claim about the vendor production-log access exception or may concern another approval; the evidence does not say."
+    },
+    {
+      "id": "pair-147",
+      "first": "dfreeze1",
+      "second": "dfreeze2",
+      "label": "potential_supersession",
+      "categories": [
+        "cross_language",
+        "supersession"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "rationale": "'Dimajukan' (moved earlier) marks a change to the earlier decision: the production deploy freeze now starts on 15 December instead of 20 December."
+    },
+    {
+      "id": "pair-148",
+      "first": "dfreeze1",
+      "second": "dfreeze_vague",
+      "label": "abstain",
+      "categories": [
+        "ambiguous",
+        "code_mixed",
+        "unattributed"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [],
+        "second": []
+      },
+      "rationale": "An unattributed 'the freeze changes again next week' states no new position and may concern another freeze, so no relationship type can be judged."
+    },
+    {
+      "id": "pair-149",
+      "first": "dfreeze2",
+      "second": "dfreeze_vague",
+      "label": "abstain",
+      "categories": [
+        "ambiguous",
+        "code_mixed",
+        "unattributed"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [],
+        "second": []
+      },
+      "rationale": "'The freeze changes again next week' announces a change without saying what it is; it cannot be tied to the 15 December start or classified against it."
+    },
+    {
+      "id": "pair-150",
+      "first": "dfreeze1",
+      "second": "dfreeze3",
+      "label": "related_discussion",
+      "categories": [
+        "code_mixed",
+        "related"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e3"
+        ]
+      },
+      "rationale": "Hotfixes shipping with an approval during the deploy freeze is a compatible follow-up that leaves the freeze dates intact."
+    },
+    {
+      "id": "pair-151",
+      "first": "dfreeze3",
+      "second": "dfreeze_that",
+      "label": "abstain",
+      "categories": [
+        "ambiguous",
+        "code_mixed",
+        "unattributed"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [],
+        "second": []
+      },
+      "rationale": "An unattributed 'that one still goes ahead' has no identifiable subject; it may refer to the hotfix rule or to anything else said in the meeting."
+    },
+    {
+      "id": "pair-152",
+      "first": "dfreeze_app",
+      "second": "dfreeze2",
+      "label": "no_established_relationship",
+      "categories": [
+        "cross_language",
+        "hard_negative",
+        "lexical_overlap"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "rationale": "The mobile app store release freeze and the production deploy freeze are different freezes that only share the word 'freeze' and a December date."
+    },
+    {
+      "id": "pair-153",
+      "first": "stime1",
+      "second": "stime2",
+      "label": "potential_supersession",
+      "categories": [
+        "cross_language",
+        "supersession"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "rationale": "'Dipindah ke jam 10.00' (moved to 10:00) marks a change to the 09:30 standup time from Monday."
+    },
+    {
+      "id": "pair-154",
+      "first": "stime2",
+      "second": "stime_vague",
+      "label": "abstain",
+      "categories": [
+        "ambiguous",
+        "code_mixed",
+        "unattributed"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [],
+        "second": []
+      },
+      "rationale": "An unattributed 'the time shifts again soon' names neither the meeting nor the new time, so it cannot be classified against the 10:00 standup."
+    },
+    {
+      "id": "pair-155",
+      "first": "stime1",
+      "second": "stime3",
+      "label": "related_discussion",
+      "categories": [
+        "code_mixed",
+        "related"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "rationale": "A fifteen-minute limit for standup is compatible with the 09:30 start; it adds a separate rule."
+    },
+    {
+      "id": "pair-156",
+      "first": "stime2",
+      "second": "stime4",
+      "label": "potential_supersession",
+      "categories": [
+        "cross_language",
+        "supersession"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "rationale": "'The 10:00 slot is cancelled' and 'back at 09:30' explicitly revise the move to 10:00."
+    },
+    {
+      "id": "pair-157",
+      "first": "stime1",
+      "second": "stime_vague",
+      "label": "abstain",
+      "categories": [
+        "ambiguous",
+        "code_mixed",
+        "unattributed"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [],
+        "second": []
+      },
+      "rationale": "'The time shifts again soon' gives no subject and no new time; it may not even concern standup, so the pair cannot be judged."
+    },
+    {
+      "id": "pair-158",
+      "first": "stime1",
+      "second": "stime4",
+      "label": "related_discussion",
+      "categories": [
+        "related"
+      ],
+      "language": "en",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "rationale": "The later claim restates the 09:30 standup the earlier decision set; the two agree."
     }
   ]
 }

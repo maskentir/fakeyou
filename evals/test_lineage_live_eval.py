@@ -854,3 +854,25 @@ def test_the_frozen_plan_covers_exactly_the_frozen_partition_through_retrieval(
     assert {resolved.pair.id for resolved in pairs} == {resolved.pair.id for resolved in expected}
     assert len(calls) == 39
     assert preflight(frozen, [call.request for call in calls])["within_caps"] is True
+
+
+def test_the_third_pilot_compares_v2_and_v3_on_identical_development_pairs(
+    dataset: LineageDataset,
+) -> None:
+    baseline = load_plan(PILOT_2.with_name("decision-lineage-pilot-3-v2.json"))
+    candidate = load_plan(PILOT_2.with_name("decision-lineage-pilot-3-v3.json"))
+    pairs, calls = pilot_scope(dataset, candidate)
+    labels = Counter(resolved.pair.label for resolved in pairs)
+
+    assert baseline.model_copy(update={"prompt_version": candidate.prompt_version}) == candidate
+    assert (baseline.prompt_version, candidate.prompt_version) == (
+        "lineage-classifier/v2",
+        "lineage-classifier/v3",
+    )
+    assert set(load_plan(PILOT_2).pairs) < set(candidate.pairs)
+    assert len(pairs) == 58
+    assert labels["abstain"] == 14
+    assert {resolved.pair.id for resolved in pairs} >= {f"pair-{n}" for n in range(147, 159)}
+    for plan in (baseline, candidate):
+        _, planned = pilot_scope(dataset, plan)
+        assert preflight(plan, [call.request for call in planned])["within_caps"] is True

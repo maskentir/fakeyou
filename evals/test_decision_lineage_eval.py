@@ -69,7 +69,7 @@ def test_dataset_covers_every_label_language_and_hard_case(dataset: LineageDatas
     languages = Counter(pair.language for pair in dataset.pairs)
     categories = Counter(category for pair in dataset.pairs for category in pair.categories)
 
-    assert 80 <= len(dataset.pairs) <= 146
+    assert 80 <= len(dataset.pairs) <= 158
     assert all(labels[label] >= 15 for label in LABELS), labels
     assert all(languages[language] >= 15 for language in get_args(Language)), languages
     assert set(get_args(Category)) <= set(categories), categories
@@ -358,7 +358,7 @@ def test_candidate_retrieval_stays_inside_the_dm2a_window_and_never_reads_labels
     assert result.eligible_pairs == result.positive_pairs - sum(
         len(ids) for ids in result.excluded.values()
     )
-    assert (result.eligible_pairs, result.hits[5], result.hits[10]) == (97, 84, 95)
+    assert (result.eligible_pairs, result.hits[5], result.hits[10]) == (103, 89, 101)
     assert result.misses[10] == ("pair-036", "pair-112")
     assert candidate_retrieval(dataset, relabelled) == result
 
@@ -381,7 +381,7 @@ def test_the_retrieval_command_reports_recall_and_exclusions(
     report = json.loads(capsys.readouterr().out)
 
     assert report["benchmark_status"].startswith("synthetic / single-curator")
-    assert report["eligible_pairs"] == 97
+    assert report["eligible_pairs"] == 103
     assert report["candidate_pool"] == "full_corpus_exploratory"
     assert set(report["recall"]) == {"at_5", "at_10"}
     assert report["excluded"]["not_strictly_earlier"]
@@ -390,7 +390,7 @@ def test_the_retrieval_command_reports_recall_and_exclusions(
 @pytest.mark.parametrize(
     ("partition", "expected"),
     [
-        ("development", (53, 49, 52, ("pair-036",))),
+        ("development", (59, 54, 58, ("pair-036",))),
         ("frozen_evaluation", (43, 38, 42, ("pair-112",))),
     ],
 )
@@ -444,7 +444,7 @@ def test_the_split_is_balanced_and_quarantines_only_cross_topic_pairs(
     groups = partition_pairs(load_split(), pairs)
 
     assert {name: len(members) for name, members in groups.items()} == {
-        "development": 80,
+        "development": 92,
         "frozen_evaluation": 64,
         "quarantined": 2,
     }

@@ -205,6 +205,17 @@
         "queue3"
       ]
     },
+    "release-freeze-window": {
+      "partition": "development",
+      "claims": [
+        "dfreeze_app",
+        "dfreeze1",
+        "dfreeze2",
+        "dfreeze3",
+        "dfreeze_that",
+        "dfreeze_vague"
+      ]
+    },
     "release-v2": {
       "partition": "frozen_evaluation",
       "claims": [
@@ -255,6 +266,16 @@
         "grpc2",
         "grpc3",
         "rest1"
+      ]
+    },
+    "standup-schedule": {
+      "partition": "development",
+      "claims": [
+        "stime1",
+        "stime2",
+        "stime3",
+        "stime4",
+        "stime_vague"
       ]
     },
     "static-assets": {

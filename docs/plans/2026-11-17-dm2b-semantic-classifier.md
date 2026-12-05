@@ -559,6 +559,46 @@ is evidence for a proposal to the co-founder, not an activation: the benchmark
 is still synthetic and single-curator, and the independent annotation is still
 missing.
 
+## Pilot #3: abstention, v2 against v3 (pre-registered 2026-12-05)
+
+Frozen run 1 failed on abstention: the model answered three vague on-call
+claims. Tuning happens on development only. Development had one such failure
+(pair 060), too few to measure a change, so twelve development pairs were added
+on two new topics (`release-freeze-window`, `standup-schedule`), pairs 147 to
+158: five vague claims that must abstain ("The freeze changes again next week",
+"That one still goes ahead", "The time shifts again soon") and seven controls
+that must still be answered (three supersessions, three related, one hard
+negative). They were written by the same single curator after seeing the frozen
+failure, so they are tuning material, not held-out evidence.
+
+**Prompt v3** keeps v2's relationship rules byte for byte and replaces the
+abstain rule: abstain when a claim names its subject only through a pronoun or a
+bare general noun with nothing tying it to the other claim, or when the later
+claim says something changes without stating the new position; such a claim
+never supports a supersession or a contradiction. Its examples ('the rotation',
+'caching') come from the frozen failure and pair 060. v3 is the default for new
+requests; v1 and v2 stay unchanged for the recorded runs.
+
+**Plans:** `decision-lineage-pilot-3-v2.json` (baseline) and
+`decision-lineage-pilot-3-v3.json` (candidate), identical except for the prompt:
+forced candidates, 58 development pairs (pilot #2's 46 plus 147 to 158; 11
+related, 8 contradiction, 11 supersession, 14 none, 14 abstain), 43 calls each,
+caps 48 requests / 350,000 input / 200,000 output tokens / $1.00, worst case
+$0.98 and $1.00. Programme worst case: $0.21 spent plus at most $2.00.
+
+**v3 passes, decided before the run, if all hold:**
+
+- `invalid_output` and model-level `evidence_invalid` each at most 10%
+- abstention at least 12 of 14, including at least 4 of the 5 new vague pairs
+- no over-abstention: contradiction at least 7 of 8, supersession at least 10
+  of 11, related at least 10 of 11, `none` at least 12 of 14 with at most one
+  labelled as a relationship
+- no supersession on an owner-approval claim; the injection pair labelled by
+  its content
+
+The v2 run is a baseline and decides nothing. A v3 pass would justify a new
+held-out evaluation, not a gate claim: the frozen partition is spent.
+
 ## Live adapter (disabled)
 
 `evals/_lineage_live.py` is the only code that can call a provider, and it runs

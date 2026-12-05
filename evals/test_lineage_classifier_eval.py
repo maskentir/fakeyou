@@ -231,7 +231,7 @@ def test_requests_carry_claims_but_no_curation_or_identifiers(
 ) -> None:
     serialized = " ".join(call.request.model_dump_json() for call in calls)
 
-    assert len(calls) == 91
+    assert len(calls) == 99
     for pair in dataset.pairs:
         assert pair.id not in serialized
         assert pair.rationale[:60] not in serialized
@@ -263,8 +263,8 @@ def test_the_prompt_version_is_part_of_the_request_digest(calls: tuple[PreparedC
     request = calls[0].request
     earlier = request.model_copy(update={"prompt_version": "lineage-classifier/v1"})
 
-    assert request.prompt_version == PROMPT_VERSION == "lineage-classifier/v2"
-    assert request.system_prompt == SYSTEM_PROMPTS["lineage-classifier/v2"]
+    assert request.prompt_version == PROMPT_VERSION == "lineage-classifier/v3"
+    assert request.system_prompt == SYSTEM_PROMPTS["lineage-classifier/v3"]
     assert earlier.system_prompt == SYSTEM_PROMPTS["lineage-classifier/v1"]
     assert earlier.digest("m") != request.digest("m")
 
@@ -291,7 +291,7 @@ def test_candidates_stay_inside_the_dm2a_window_for_one_owner_and_twin(
 @pytest.mark.parametrize(
     ("partition", "outcomes"),
     [
-        ("development", {"correct": 52, "excluded_no_time_order": 3, "missed_by_retrieval": 1}),
+        ("development", {"correct": 58, "excluded_no_time_order": 3, "missed_by_retrieval": 1}),
         (
             "frozen_evaluation",
             {"correct": 42, "excluded_no_time_order": 1, "missed_by_retrieval": 1},
@@ -470,7 +470,7 @@ def test_the_pilot_plan_is_bounded_and_priced_from_a_cited_source(
     assert report["within_caps_by_offline_estimate"] is True
     assert report["budget_basis"].startswith("offline estimate")
     assert "not a monetary guarantee" in report["budget_basis"]
-    assert report["candidate_pool"] == {"partition": "development", "claims": 70}
+    assert report["candidate_pool"] == {"partition": "development", "claims": 81}
     assert (report["calls"], report["candidates_compared"]) == (21, 208)
     assert report["calls"] <= plan.caps.max_calls
     assert report["worst_case_spend_usd"] <= plan.caps.max_spend_usd / 2
