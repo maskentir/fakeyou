@@ -1,6 +1,10 @@
+import hashlib
+import json
+from pathlib import Path
+
 import pytest
 
-from evals._approval_flag import ExtractedMeeting, score
+from evals._approval_flag import ExtractedMeeting, load_extracted, score
 from evals._decision_lineage import FixtureMeeting, LineageDataset, load_dataset
 from fakeyou.debrief.debrief_schema import DebriefDraft, DebriefItem
 
@@ -69,3 +73,16 @@ def test_a_failed_meeting_fails_the_run(dataset: LineageDataset) -> None:
     ]
 
     assert not score(dataset, extracted).passed
+
+
+def test_the_recorded_live_extraction_flags_every_approval_claim() -> None:
+    folder = Path(__file__).parent / "fixtures" / "approval-flag-live"
+    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    extract = folder / "extract.jsonl"
+
+    result = score(load_dataset(), load_extracted(extract))
+
+    assert hashlib.sha256(extract.read_bytes()).hexdigest() == manifest["extract_sha256"]
+    assert result.report() == manifest["report"]
+    assert result.passed
+    assert (result.hits, result.false_positives) == (17, ())

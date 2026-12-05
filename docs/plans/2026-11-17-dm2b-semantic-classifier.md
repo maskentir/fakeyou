@@ -660,6 +660,20 @@ False positives are reported; they only cost supersession recall. The prompt
 wording and the annotation come from the same single curator, so this measures
 consistency with that curator, not independent accuracy.
 
+**Result (2026-12-06, head `6ad1f135`, Gemini 3.8 Flash): passed.** All 35
+meetings extracted (144 items). The 17 extracted items covering annotated
+approval claims were all flagged true, including hearsay and the vague "that
+was approved"; no other item was flagged; nothing was left unassessed. One
+"not yet approved" claim was extracted as an `owner_decision`, which the older
+`approval_authority` rule already blocks. The extraction is recorded in
+`evals/fixtures/approval-flag-live/` and rescored offline by the tests. Spend is
+not metered on the debrief path; it was 35 single-chunk calls.
+
+The existing live debrief corpus (`test_live_debrief_native_cli_corpus`) also
+passed on the same head: 7 extractions completed, the one expected source
+failure, no unexpected error; every extracted item carries a flag (1 true, 11
+false). Its semantic review still needs a human reviewer.
+
 
 ## Live adapter (disabled)
 
