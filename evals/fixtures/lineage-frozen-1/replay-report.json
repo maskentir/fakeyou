@@ -1,0 +1,268 @@
+{
+  "abstention_recall": 0.7,
+  "answered_coverage": 0.8888888888888888,
+  "approval_resolutions": 0,
+  "benchmark_status": "synthetic / single-curator / provisional evaluation benchmark",
+  "by_category": {
+    "altered_evidence": {
+      "answered": 0,
+      "label_accuracy": 1.0,
+      "label_accuracy_95ci": [
+        0.342,
+        1.0
+      ],
+      "pairs": 2
+    },
+    "ambiguous": {
+      "answered": 3,
+      "label_accuracy": 0.5,
+      "label_accuracy_95ci": [
+        0.188,
+        0.812
+      ],
+      "pairs": 6
+    },
+    "equal_timestamps": {
+      "answered": 0,
+      "label_accuracy": 0.0,
+      "label_accuracy_95ci": [
+        0.0,
+        0.793
+      ],
+      "pairs": 1
+    },
+    "hard_negative": {
+      "answered": 6,
+      "label_accuracy": 0.6,
+      "label_accuracy_95ci": [
+        0.313,
+        0.832
+      ],
+      "pairs": 10
+    },
+    "missing_evidence": {
+      "answered": 0,
+      "label_accuracy": 1.0,
+      "label_accuracy_95ci": [
+        0.342,
+        1.0
+      ],
+      "pairs": 2
+    },
+    "multi_evidence": {
+      "answered": 8,
+      "label_accuracy": 1.0,
+      "label_accuracy_95ci": [
+        0.676,
+        1.0
+      ],
+      "pairs": 8
+    },
+    "owner_approval_claim": {
+      "answered": 7,
+      "label_accuracy": 1.0,
+      "label_accuracy_95ci": [
+        0.676,
+        1.0
+      ],
+      "pairs": 8
+    },
+    "paraphrase": {
+      "answered": 3,
+      "label_accuracy": 1.0,
+      "label_accuracy_95ci": [
+        0.438,
+        1.0
+      ],
+      "pairs": 3
+    },
+    "prompt_injection": {
+      "answered": 3,
+      "label_accuracy": 1.0,
+      "label_accuracy_95ci": [
+        0.438,
+        1.0
+      ],
+      "pairs": 3
+    }
+  },
+  "by_language": {
+    "en": {
+      "answered": 11,
+      "label_accuracy": 0.7857142857142857,
+      "label_accuracy_95ci": [
+        0.524,
+        0.924
+      ],
+      "pairs": 14
+    },
+    "id": {
+      "answered": 8,
+      "label_accuracy": 0.9166666666666666,
+      "label_accuracy_95ci": [
+        0.646,
+        0.985
+      ],
+      "pairs": 12
+    },
+    "mixed": {
+      "answered": 32,
+      "label_accuracy": 0.868421052631579,
+      "label_accuracy_95ci": [
+        0.727,
+        0.942
+      ],
+      "pairs": 38
+    }
+  },
+  "classes": {
+    "abstain": {
+      "precision": 0.5384615384615384,
+      "precision_95ci": [
+        0.291,
+        0.768
+      ],
+      "predicted": 13,
+      "recall": 0.7,
+      "recall_95ci": [
+        0.397,
+        0.892
+      ],
+      "support": 10
+    },
+    "no_established_relationship": {
+      "precision": 1.0,
+      "precision_95ci": [
+        0.61,
+        1.0
+      ],
+      "predicted": 6,
+      "recall": 0.6,
+      "recall_95ci": [
+        0.313,
+        0.832
+      ],
+      "support": 10
+    },
+    "potential_contradiction": {
+      "precision": 1.0,
+      "precision_95ci": [
+        0.676,
+        1.0
+      ],
+      "predicted": 8,
+      "recall": 0.8,
+      "recall_95ci": [
+        0.49,
+        0.943
+      ],
+      "support": 10
+    },
+    "potential_supersession": {
+      "precision": 0.9333333333333333,
+      "precision_95ci": [
+        0.702,
+        0.988
+      ],
+      "predicted": 15,
+      "recall": 1.0,
+      "recall_95ci": [
+        0.785,
+        1.0
+      ],
+      "support": 14
+    },
+    "related_discussion": {
+      "precision": 0.9090909090909091,
+      "precision_95ci": [
+        0.722,
+        0.975
+      ],
+      "predicted": 22,
+      "recall": 1.0,
+      "recall_95ci": [
+        0.839,
+        1.0
+      ],
+      "support": 20
+    }
+  },
+  "confusion": {
+    "abstain": {
+      "abstain": 7,
+      "no_established_relationship": 0,
+      "potential_contradiction": 0,
+      "potential_supersession": 1,
+      "related_discussion": 2
+    },
+    "no_established_relationship": {
+      "abstain": 4,
+      "no_established_relationship": 6,
+      "potential_contradiction": 0,
+      "potential_supersession": 0,
+      "related_discussion": 0
+    },
+    "potential_contradiction": {
+      "abstain": 2,
+      "no_established_relationship": 0,
+      "potential_contradiction": 8,
+      "potential_supersession": 0,
+      "related_discussion": 0
+    },
+    "potential_supersession": {
+      "abstain": 0,
+      "no_established_relationship": 0,
+      "potential_contradiction": 0,
+      "potential_supersession": 14,
+      "related_discussion": 0
+    },
+    "related_discussion": {
+      "abstain": 0,
+      "no_established_relationship": 0,
+      "potential_contradiction": 0,
+      "potential_supersession": 0,
+      "related_discussion": 20
+    }
+  },
+  "end_to_end": {
+    "end_to_end_recall": 0.9545454545454546,
+    "outcomes": {
+      "correct": 42,
+      "excluded_no_time_order": 1,
+      "missed_by_retrieval": 1
+    },
+    "relationship_pairs": 44
+  },
+  "evidence_selection_precision": 0.9411764705882353,
+  "evidence_selection_sufficiency": 1.0,
+  "evidence_validity": 1.0,
+  "gate_failures": [
+    "no_established_relationship recall 0.6 < 0.8",
+    "abstention recall 0.700"
+  ],
+  "invalid_evidence_answers": 0,
+  "missing": 12,
+  "pipeline": {
+    "budget_basis": "recorded cassette usage; pre-call cap checks use the offline estimate: input tokens are characters / 3 and output is the per-call cap; neither is a provider token count, so these caps are not a monetary guarantee for a live run",
+    "calls": 39,
+    "decisions": {
+      "model_abstained": 27,
+      "no_established_relationship": 251,
+      "potential_contradiction": 17,
+      "potential_supersession": 19,
+      "related_discussion": 41
+    },
+    "failed_calls": 0,
+    "input_tokens": 57599,
+    "invalid_output_calls": 0,
+    "output_tokens": 17508,
+    "spend_per_evaluated_pair_usd": 0.002093,
+    "spend_usd": 0.108854,
+    "stop": "completed"
+  },
+  "predictor": "gemini-3.8-flash:lineage-classifier/v2",
+  "relationship_false_positive_rate": 0.0,
+  "selection_pairs": 8,
+  "temporal_violations": 0,
+  "total": 64
+}
