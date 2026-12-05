@@ -747,6 +747,29 @@ classifier gate on presented pairs, including the hard rules, and the
 retrieval gate) and `invalid_output` is at most 10% of calls. It is still a
 development result; a gate claim needs held-out data.
 
+## Backfilling stored debriefs (designed, not built)
+
+Debriefs written before #308 have no approval flag, so validator v3 accepts no
+supersession on their records. Regenerating them is not an option: a new
+extraction rewrites item text, which changes record ids and breaks lineage
+sidecars that cite them.
+
+The backfill should therefore set only the flag:
+
+- a debrief-worker job (the `reembed` worker is the model), triggered through
+  the API like every other maintenance operation, holding the record's
+  `debrief` lock;
+- one structured call per debrief with the existing items (text and quotes) and
+  the same approval rule sentence as extraction, returning one boolean per item;
+  a count mismatch refuses the write;
+- `write_debrief` for the result, which revalidates against the sources and
+  writes atomically with rollback; item text, evidence and record ids stay
+  unchanged.
+
+It is not built yet because it adds an API and job contract while
+classification is off and only 9 test debriefs exist. Build it with the
+production integration of classification.
+
 ## Live adapter (disabled)
 
 `evals/_lineage_live.py` is the only code that can call a provider, and it runs
