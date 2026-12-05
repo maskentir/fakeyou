@@ -11,13 +11,13 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError
 
 from evals._decision_lineage import (
-    FIXTURE,
     LABELS,
     RELATIONSHIPS,
     FixtureMeeting,
     Label,
     LexicalIndex,
     LineageDataset,
+    LineageSplit,
     ResolvedPair,
     _tokens,
     dataset_register,
@@ -236,6 +236,7 @@ def _raw(trace: PairTrace) -> Label:
 @dataclass(frozen=True, slots=True)
 class Pilot:
     dataset: LineageDataset
+    split: LineageSplit
     pairs: tuple[ResolvedPair, ...]
     calls: tuple[PreparedCall, ...]
     candidates: tuple[CandidateTrace, ...]
@@ -243,13 +244,18 @@ class Pilot:
     provider: ReplayProvider
 
 
-def load_pilot(folder: Path = PILOT_1, dataset_path: Path = FIXTURE) -> Pilot:
-    dataset = load_dataset(dataset_path)
+def load_pilot(folder: Path = PILOT_1) -> Pilot:
+    execution = load_manifest(folder).execution
+    for name in ("dataset", "split"):
+        if _digest(folder / f"{name}.json") != execution[f"{name}_sha256"]:
+            raise ValueError(f"the pilot {name} snapshot differs from the recorded digest")
+    dataset = load_dataset(folder / "dataset.json")
+    split = load_split(folder / "split.json")
     plan = load_plan()
-    pairs, calls = pilot_scope(dataset, plan)
+    pairs, calls = pilot_scope(dataset, plan, split)
     provider = ReplayProvider.load(folder / "cassette.jsonl")
     candidates = candidate_traces(calls, provider, plan.model)
-    return Pilot(dataset, pairs, calls, candidates, pair_traces(pairs, candidates), provider)
+    return Pilot(dataset, split, pairs, calls, candidates, pair_traces(pairs, candidates), provider)
 
 
 def unlabeled_relationships(pilot: Pilot) -> tuple[CandidateTrace, ...]:
@@ -266,12 +272,12 @@ def unlabeled_relationships(pilot: Pilot) -> tuple[CandidateTrace, ...]:
     )
 
 
-def _development_register(dataset: LineageDataset) -> DecisionRegister:
-    return dataset_register(dataset, partition_claims(load_split(), "development"))
+def _development_register(dataset: LineageDataset, split: LineageSplit) -> DecisionRegister:
+    return dataset_register(dataset, partition_claims(split, "development"))
 
 
 def retrieval_diagnosis(pilot: Pilot) -> list[dict[str, object]]:
-    register = _development_register(pilot.dataset)
+    register = _development_register(pilot.dataset, pilot.split)
     index = LexicalIndex([retrieval_text(record) for record in register.records])
     by_id = {record.record_id: record for record in register.records}
     report: list[dict[str, object]] = []
@@ -320,7 +326,7 @@ def _decision_reasons(
 
 
 def _end_to_end(pilot: Pilot, version: ValidatorVersion) -> dict[str, object]:
-    report = replay_report(pilot.dataset, load_plan(), pilot.provider, version)
+    report = replay_report(pilot.dataset, load_plan(), pilot.provider, version, pilot.split)
     normalized: dict[str, object] = json.loads(json.dumps(report, sort_keys=True))
     return normalized
 
@@ -853,7 +859,7 @@ def component_pairs(dataset: LineageDataset, pilot: Pilot | None) -> tuple[Resol
 def component_calls(
     dataset: LineageDataset, pairs: Sequence[ResolvedPair]
 ) -> tuple[PreparedCall, ...]:
-    register = _development_register(dataset)
+    register = _development_register(dataset, load_split())
     index = LexicalIndex([retrieval_text(record) for record in register.records])
     by_id = {record.record_id: record for record in register.records}
     forced: dict[str, set[str]] = {}
@@ -884,8 +890,9 @@ def component_calls(
 
 
 def component_suite(pilot: Pilot) -> dict[str, object]:
-    pairs = component_pairs(pilot.dataset, pilot)
-    calls = component_calls(pilot.dataset, pairs)
+    dataset = load_dataset()
+    pairs = component_pairs(dataset, pilot)
+    calls = component_calls(dataset, pairs)
     plan = load_plan()
     tokens = sum(estimate_input_tokens(call.request) for call in calls)
     output = len(calls) * plan.caps.max_output_tokens_per_call
@@ -905,12 +912,6 @@ def component_suite(pilot: Pilot) -> dict[str, object]:
         "pairs": sorted(resolved.pair.id for resolved in pairs),
         "labels": dict(sorted(Counter(resolved.pair.label for resolved in pairs).items())),
         "categories": {name: categories[name] for name in COMPONENT_CATEGORIES},
-        "gaps": [
-            "owner_approval_claim pairs exist only in frozen_evaluation; the suite has none "
-            "until reviewed development cases are curated"
-        ]
-        if not categories["owner_approval_claim"]
-        else [],
         "calls": len(calls),
         "offline_estimate": {
             "input_tokens": tokens,

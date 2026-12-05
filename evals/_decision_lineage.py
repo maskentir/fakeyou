@@ -149,7 +149,7 @@ class LineageDataset(BaseModel):
     twin_id: _Text
     guidelines: dict[Label, _Text]
     meetings: tuple[FixtureMeeting, ...]
-    pairs: Annotated[tuple[LabeledPair, ...], Field(min_length=80, max_length=130)]
+    pairs: Annotated[tuple[LabeledPair, ...], Field(min_length=80, max_length=146)]
 
 
 class Prediction(BaseModel):

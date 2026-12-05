@@ -24,6 +24,7 @@ from evals._decision_lineage import (
     Label,
     LexicalIndex,
     LineageDataset,
+    LineageSplit,
     Partition,
     Prediction,
     PredictionSet,
@@ -604,9 +605,9 @@ def load_plan(path: Path = PILOT_FIXTURE) -> PilotPlan:
 
 
 def pilot_scope(
-    dataset: LineageDataset, plan: PilotPlan
+    dataset: LineageDataset, plan: PilotPlan, split: LineageSplit | None = None
 ) -> tuple[tuple[ResolvedPair, ...], tuple[PreparedCall, ...]]:
-    split = load_split()
+    split = split or load_split()
     development = partition_pairs(split, resolve_pairs(dataset))[plan.partition]
     chosen = set(plan.pairs)
     pairs = tuple(resolved for resolved in development if resolved.pair.id in chosen)
@@ -654,8 +655,9 @@ def replay_report(
     plan: PilotPlan,
     provider: Provider,
     version: ValidatorVersion = VALIDATOR_VERSION,
+    split: LineageSplit | None = None,
 ) -> dict[str, object]:
-    pairs, calls = pilot_scope(dataset, plan)
+    pairs, calls = pilot_scope(dataset, plan, split)
     result = run_pipeline(
         calls,
         pairs,

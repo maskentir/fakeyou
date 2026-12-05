@@ -21,11 +21,11 @@ classifier is.
 
 **Contents**
 
-- 130 pairs over 112 claims in 24 meetings, all for one owner and twin.
-- Labels: 38 `related_discussion`, 21 `potential_contradiction`,
+- 146 pairs over 126 claims in 30 meetings, all for one owner and twin.
+- Labels: 48 `related_discussion`, 25 `potential_contradiction`,
   28 `potential_supersession`, 24 `no_established_relationship` and
-  19 `abstain`.
-- Languages: 28 English, 20 Indonesian and 82 mixed (code-mixed or
+  21 `abstain`.
+- Languages: 30 English, 20 Indonesian and 96 mixed (code-mixed or
   cross-language).
 - Covered cases:
   - paraphrases
@@ -37,7 +37,9 @@ classifier is.
   - prompt injection inside meeting content (4 pairs)
   - multi-evidence claims where only some quotes support the pair (10 pairs)
 - Pairs 001 to 120 are unchanged from the first revision. Pairs 121 to 130 add
-  the multi-evidence cases.
+  the multi-evidence cases. Pairs 131 to 146 add development owner-approval
+  claims on two new topics (GPU procurement and a vendor log-access exception);
+  pairs 001 to 130 are unchanged.
 - Every claim goes through the real DM-1 `records_from_report`. Items whose
   evidence is altered or missing produce no record, and their pairs are
   labelled `abstain`.
@@ -233,15 +235,15 @@ revision rules.
 
 ## Leakage-resistant split
 
-`evals/fixtures/decision-lineage-split.json` assigns each of the 112 claims to one
-of 28 engineering topics, and each topic to one partition. A pair belongs to the
+`evals/fixtures/decision-lineage-split.json` assigns each of the 126 claims to one
+of 30 engineering topics, and each topic to one partition. A pair belongs to the
 partition of its two claims; a pair whose claims fall in different partitions is
 quarantined. Meetings are not the unit, because every lineage pair spans two
 meetings. The benchmark fixture itself is unchanged.
 
 | Partition | Pairs | Labels (rel / contra / super / none / abstain) | Languages (en / id / mixed) |
 | --- | --- | --- | --- |
-| development | 64 | 17 / 11 / 14 / 13 / 9 | 14 / 8 / 42 |
+| development | 80 | 27 / 15 / 14 / 13 / 11 | 16 / 8 / 56 |
 | frozen_evaluation | 64 | 20 / 10 / 14 / 10 / 10 | 14 / 12 / 38 |
 | quarantined | 2 | 1 related, 1 none (pairs 021 and 089) | mixed |
 | real_world_validation | 0 | reserved for consented real records labelled by two humans | none |
@@ -251,10 +253,10 @@ meetings. The benchmark fixture itself is unchanged.
 
 **Limitations.**
 
-- All eight owner-approval-claim pairs belong to one thread (the Kafka budget),
-  so they sit in the frozen partition only. The development partition, and so
-  the pilot, cannot exercise them; the deterministic validator enforces the
-  approval rule regardless.
+- The eight frozen owner-approval-claim pairs belong to one thread (the Kafka
+  budget). Fourteen development pairs (131 to 146) on two other topics cover the
+  same rule; pilot #1 ran before they existed and could not exercise it. The
+  deterministic validator enforces the approval rule regardless.
 - Only one prompt-injection pair is in development, against three in the frozen
   partition.
 - The partitions are too small for statistical confidence. Even a perfect
@@ -481,15 +483,16 @@ participant saying "the owner signed off" in a plain `decision_claim` (pairs 040
 and 044) is not detectable deterministically. A test labels those as
 supersession: they pass the validator and are counted as `approval_resolutions`,
 which fails the gate. Either way a prediction stays an unreviewed derived
-candidate with no owner authority. These pairs are frozen-only, so the pilot
-cannot measure this; the frozen run will.
+candidate with no owner authority. Pilot #1 could not measure this; the
+development pairs 132, 136, 140 and 144 exercise it in the component suite,
+and the frozen run will measure it.
 
 ## Independent annotation status
 
 **Second annotation pending.**
 
 - `python -m evals._lineage_annotation export` writes a leak-checked package:
-  130 pairs and 7 worked examples on topics the benchmark does not use, with no
+  146 pairs and 7 worked examples on topics the benchmark does not use, with no
   ids, labels, rationale or categories. The coordinator key is written
   separately.
 - `verify` re-checks an exported package.

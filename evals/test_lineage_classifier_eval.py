@@ -230,7 +230,7 @@ def test_requests_carry_claims_but_no_curation_or_identifiers(
 ) -> None:
     serialized = " ".join(call.request.model_dump_json() for call in calls)
 
-    assert len(calls) == 79
+    assert len(calls) == 91
     for pair in dataset.pairs:
         assert pair.id not in serialized
         assert pair.rationale[:60] not in serialized
@@ -271,7 +271,7 @@ def test_candidates_stay_inside_the_dm2a_window_for_one_owner_and_twin(
 @pytest.mark.parametrize(
     ("partition", "outcomes"),
     [
-        ("development", {"correct": 38, "excluded_no_time_order": 3, "missed_by_retrieval": 1}),
+        ("development", {"correct": 52, "excluded_no_time_order": 3, "missed_by_retrieval": 1}),
         (
             "frozen_evaluation",
             {"correct": 42, "excluded_no_time_order": 1, "missed_by_retrieval": 1},
@@ -450,8 +450,8 @@ def test_the_pilot_plan_is_bounded_and_priced_from_a_cited_source(
     assert report["within_caps_by_offline_estimate"] is True
     assert report["budget_basis"].startswith("offline estimate")
     assert "not a monetary guarantee" in report["budget_basis"]
-    assert report["candidate_pool"] == {"partition": "development", "claims": 56}
-    assert (report["calls"], report["candidates_compared"]) == (21, 204)
+    assert report["candidate_pool"] == {"partition": "development", "claims": 70}
+    assert (report["calls"], report["candidates_compared"]) == (21, 208)
     assert report["calls"] <= plan.caps.max_calls
     assert report["worst_case_spend_usd"] <= plan.caps.max_spend_usd / 2
     assert set(report["pilot_labels"]) == {
