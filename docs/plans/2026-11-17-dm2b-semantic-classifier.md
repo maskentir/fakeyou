@@ -524,6 +524,12 @@ What this does not show:
 
 ## Frozen evaluation (pre-registered 2026-12-05)
 
+**Status: run 1 failed the gate (`none` recall 0.60, abstention recall 0.70);
+the stability reruns were not made.** See
+`docs/reports/2026-12-05-dm2b-frozen-1-postmortem.md`. The `none` misses are all
+retrieval misses scored as abstentions; the abstention misses are three
+ambiguous on-call claims the model answered. The frozen partition is spent.
+
 The frozen partition has not been sent to any model. It is run once with the
 prompt and pipeline that passed pilot #2, unchanged, through natural retrieval:
 the path a worker would use.
