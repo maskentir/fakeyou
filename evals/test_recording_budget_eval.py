@@ -1,5 +1,6 @@
 import asyncio
 import json
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -32,8 +33,8 @@ def _budget(tmp_path: Path, *, attempts: int = 100, spend: float = 0.25) -> Reco
                 input_per_million_usd=0.25,
                 output_per_million_usd=1.5,
                 source="test",
-                retrieved="2026-11-21",
-                valid_until="2026-12-31",
+                retrieved=date(2026, 11, 21),
+                valid_until=date(2026, 12, 31),
             )
         },
     )

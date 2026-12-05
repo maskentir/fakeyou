@@ -6,6 +6,7 @@ import sys
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from datetime import date
 from pathlib import Path
 from typing import Annotated, Literal, Protocol
 
@@ -402,8 +403,8 @@ class Pricing(BaseModel):
     input_per_million_usd: float
     output_per_million_usd: float
     source: str
-    retrieved: str
-    valid_until: str
+    retrieved: date
+    valid_until: date
 
 
 class RunCaps(BaseModel):
@@ -480,12 +481,7 @@ def _pair_index(pairs: Sequence[ResolvedPair]) -> dict[tuple[str, str], Resolved
     }
 
 
-def planned_calls(
-    dataset: LineageDataset,
-    pairs: Sequence[ResolvedPair],
-    claims: Collection[str],
-    prompt_version: PromptVersion = PROMPT_VERSION,
-) -> tuple[PreparedCall, ...]:
+def _require_inside(pairs: Sequence[ResolvedPair], claims: Collection[str]) -> None:
     outside = sorted(
         resolved.pair.id
         for resolved in pairs
@@ -493,6 +489,15 @@ def planned_calls(
     )
     if outside:
         raise ValueError(f"pairs reach outside the candidate pool: {outside}")
+
+
+def planned_calls(
+    dataset: LineageDataset,
+    pairs: Sequence[ResolvedPair],
+    claims: Collection[str],
+    prompt_version: PromptVersion = PROMPT_VERSION,
+) -> tuple[PreparedCall, ...]:
+    _require_inside(pairs, claims)
     register = dataset_register(dataset, claims)
     index = LexicalIndex([retrieval_text(record) for record in register.records])
     later = {
@@ -505,6 +510,42 @@ def planned_calls(
         for record_id in sorted(later)
     )
     return tuple(call for call in calls if call is not None)
+
+
+def forced_calls(
+    dataset: LineageDataset,
+    pairs: Sequence[ResolvedPair],
+    claims: Collection[str],
+    prompt_version: PromptVersion = PROMPT_VERSION,
+) -> tuple[PreparedCall, ...]:
+    _require_inside(pairs, claims)
+    register = dataset_register(dataset, claims)
+    index = LexicalIndex([retrieval_text(record) for record in register.records])
+    by_id = {record.record_id: record for record in register.records}
+    forced: dict[str, set[str]] = {}
+    for resolved in pairs:
+        if resolved.first.record is not None and resolved.second.record is not None:
+            forced.setdefault(resolved.second.record.record_id, set()).add(
+                resolved.first.record.record_id
+            )
+    calls = []
+    for later_id in sorted(forced):
+        later = by_id[later_id]
+        ranked = sorted(
+            comparison_window(later.scope, register) - forced[later_id],
+            key=lambda i: (-index.similarity(retrieval_text(later), retrieval_text(by_id[i])), i),
+        )
+        chosen = sorted(forced[later_id] | set(ranked[: MAX_CANDIDATES - len(forced[later_id])]))
+        candidates = tuple(by_id[i] for i in chosen)
+        request = ClassifierRequest(
+            prompt_version=prompt_version,
+            later=claim_view("later", later),
+            candidates=tuple(
+                claim_view(f"c{position}", record) for position, record in enumerate(candidates, 1)
+            ),
+        )
+        calls.append(PreparedCall(later, candidates, request))
+    return tuple(calls)
 
 
 def partition_scope(
@@ -640,6 +681,7 @@ class PilotPlan(BaseModel):
     model: Literal["gemini-3.8-flash"]
     reasoning_effort: Literal["low"]
     prompt_version: PromptVersion = "lineage-classifier/v1"
+    candidate_selection: Literal["retrieval", "forced"] = "retrieval"
     partition: Literal["development"]
     pairs: Annotated[tuple[str, ...], Field(min_length=1)]
     pricing: Pricing
@@ -662,7 +704,8 @@ def pilot_scope(
     missing = chosen - {resolved.pair.id for resolved in pairs}
     if missing:
         raise ValueError(f"pilot pairs outside the {plan.partition} partition: {sorted(missing)}")
-    return pairs, planned_calls(
+    build = forced_calls if plan.candidate_selection == "forced" else planned_calls
+    return pairs, build(
         dataset, pairs, partition_claims(split, plan.partition), plan.prompt_version
     )
 
@@ -692,7 +735,7 @@ def plan_report(dataset: LineageDataset, plan: PilotPlan) -> dict[str, object]:
         "worst_case_output_tokens": worst_output,
         "worst_case_spend_usd": round(spend(plan.pricing, worst_input, worst_output), 4),
         "caps": plan.caps.model_dump(),
-        "pricing": plan.pricing.model_dump(),
+        "pricing": plan.pricing.model_dump(mode="json"),
         "within_caps_by_offline_estimate": len(calls) <= plan.caps.max_calls
         and worst_input <= plan.caps.max_input_tokens
         and worst_output <= plan.caps.max_output_tokens

@@ -3,8 +3,10 @@ import socket
 import subprocess
 import sys
 import threading
+from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -54,10 +56,12 @@ from evals._lineage_live import (
     file_digest,
     input_token_bound,
     preflight,
+    pricing_expired,
     response_schema,
 )
 
 SECRET = "AIzaPlaceholderNeverARealKey0000000000"
+PILOT_2 = Path(live.__file__).parent / "fixtures" / "decision-lineage-pilot-2.json"
 Script = list[AIMessage | BaseException | str]
 
 
@@ -779,3 +783,56 @@ def test_a_mismatched_or_dirty_run_never_claims_or_reads_credentials(
     assert harness.receipts() == []
     with pytest.raises(SystemExit):
         live.main(["run", "--cassette", str(harness.tmp_path / "pilot.jsonl")])
+
+
+def test_the_second_pilot_forces_every_pair_into_a_v2_request(dataset: LineageDataset) -> None:
+    second = load_plan(PILOT_2)
+    pairs, calls = pilot_scope(dataset, second)
+    presented = {
+        (record.record_id, call.later.record_id) for call in calls for record in call.candidates
+    }
+    labels = Counter(resolved.pair.label for resolved in pairs)
+
+    assert (second.candidate_selection, second.prompt_version) == (
+        "forced",
+        "lineage-classifier/v2",
+    )
+    assert len(pairs) == len(second.pairs) == 46
+    assert labels["potential_contradiction"] == labels["potential_supersession"] == 8
+    assert sum("owner_approval_claim" in resolved.pair.categories for resolved in pairs) == 14
+    for resolved in pairs:
+        if resolved.first.record is not None and resolved.second.record is not None:
+            assert (resolved.first.record.record_id, resolved.second.record.record_id) in presented
+    assert {call.request.prompt_version for call in calls} == {"lineage-classifier/v2"}
+    assert preflight(second, [call.request for call in calls])["within_caps"] is True
+    assert load_plan().candidate_selection == "retrieval"
+
+
+def test_more_planned_calls_than_the_call_cap_are_not_within_caps(
+    plan: PilotPlan, pilot: tuple[tuple[ResolvedPair, ...], tuple[PreparedCall, ...]]
+) -> None:
+    _, calls = pilot
+    requests = [call.request for call in calls]
+
+    assert preflight(plan, requests)["within_caps"] is True
+    assert preflight(capped(plan, max_calls=len(calls) - 1), requests)["within_caps"] is False
+
+
+def test_pricing_holds_through_its_last_day_and_not_after(plan: PilotPlan) -> None:
+    assert pricing_expired(plan, plan.pricing.valid_until) is None
+    assert "re-verify the price" in str(
+        pricing_expired(plan, date.fromordinal(plan.pricing.valid_until.toordinal() + 1))
+    )
+
+
+def test_expired_pricing_refuses_the_run_before_any_claim_or_credential(
+    harness: Harness, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(live, "today", lambda: date(2027, 1, 1))
+
+    assert harness.run(harness.approval(), "pilot.jsonl") == 2
+    refusal = json.loads(capsys.readouterr().out)
+
+    assert any("valid until 2026-12-31" in problem for problem in refusal["problems"])
+    assert harness.credentials == []
+    assert harness.receipts() == []
