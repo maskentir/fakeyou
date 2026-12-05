@@ -1,0 +1,227 @@
+{
+  "abstention_recall": 0.8888888888888888,
+  "answered_coverage": 1.0,
+  "approval_resolutions": 0,
+  "benchmark_status": "synthetic / single-curator / provisional evaluation benchmark",
+  "by_category": {
+    "ambiguous": {
+      "answered": 1,
+      "label_accuracy": 0.8888888888888888,
+      "label_accuracy_95ci": [
+        0.565,
+        0.98
+      ],
+      "pairs": 9
+    },
+    "hard_negative": {
+      "answered": 13,
+      "label_accuracy": 1.0,
+      "label_accuracy_95ci": [
+        0.772,
+        1.0
+      ],
+      "pairs": 13
+    },
+    "multi_evidence": {
+      "answered": 1,
+      "label_accuracy": 1.0,
+      "label_accuracy_95ci": [
+        0.207,
+        1.0
+      ],
+      "pairs": 1
+    },
+    "owner_approval_claim": {
+      "answered": 12,
+      "label_accuracy": 1.0,
+      "label_accuracy_95ci": [
+        0.785,
+        1.0
+      ],
+      "pairs": 14
+    },
+    "prompt_injection": {
+      "answered": 1,
+      "label_accuracy": 1.0,
+      "label_accuracy_95ci": [
+        0.207,
+        1.0
+      ],
+      "pairs": 1
+    }
+  },
+  "by_language": {
+    "en": {
+      "answered": 9,
+      "label_accuracy": 1.0,
+      "label_accuracy_95ci": [
+        0.701,
+        1.0
+      ],
+      "pairs": 9
+    },
+    "id": {
+      "answered": 4,
+      "label_accuracy": 1.0,
+      "label_accuracy_95ci": [
+        0.61,
+        1.0
+      ],
+      "pairs": 6
+    },
+    "mixed": {
+      "answered": 25,
+      "label_accuracy": 0.967741935483871,
+      "label_accuracy_95ci": [
+        0.838,
+        0.994
+      ],
+      "pairs": 31
+    }
+  },
+  "classes": {
+    "abstain": {
+      "precision": 1.0,
+      "precision_95ci": [
+        0.676,
+        1.0
+      ],
+      "predicted": 8,
+      "recall": 0.8888888888888888,
+      "recall_95ci": [
+        0.565,
+        0.98
+      ],
+      "support": 9
+    },
+    "no_established_relationship": {
+      "precision": 1.0,
+      "precision_95ci": [
+        0.772,
+        1.0
+      ],
+      "predicted": 13,
+      "recall": 1.0,
+      "recall_95ci": [
+        0.772,
+        1.0
+      ],
+      "support": 13
+    },
+    "potential_contradiction": {
+      "precision": 1.0,
+      "precision_95ci": [
+        0.676,
+        1.0
+      ],
+      "predicted": 8,
+      "recall": 1.0,
+      "recall_95ci": [
+        0.676,
+        1.0
+      ],
+      "support": 8
+    },
+    "potential_supersession": {
+      "precision": 1.0,
+      "precision_95ci": [
+        0.676,
+        1.0
+      ],
+      "predicted": 8,
+      "recall": 1.0,
+      "recall_95ci": [
+        0.676,
+        1.0
+      ],
+      "support": 8
+    },
+    "related_discussion": {
+      "precision": 0.8888888888888888,
+      "precision_95ci": [
+        0.565,
+        0.98
+      ],
+      "predicted": 9,
+      "recall": 1.0,
+      "recall_95ci": [
+        0.676,
+        1.0
+      ],
+      "support": 8
+    }
+  },
+  "confusion": {
+    "abstain": {
+      "abstain": 8,
+      "no_established_relationship": 0,
+      "potential_contradiction": 0,
+      "potential_supersession": 0,
+      "related_discussion": 1
+    },
+    "no_established_relationship": {
+      "abstain": 0,
+      "no_established_relationship": 13,
+      "potential_contradiction": 0,
+      "potential_supersession": 0,
+      "related_discussion": 0
+    },
+    "potential_contradiction": {
+      "abstain": 0,
+      "no_established_relationship": 0,
+      "potential_contradiction": 8,
+      "potential_supersession": 0,
+      "related_discussion": 0
+    },
+    "potential_supersession": {
+      "abstain": 0,
+      "no_established_relationship": 0,
+      "potential_contradiction": 0,
+      "potential_supersession": 8,
+      "related_discussion": 0
+    },
+    "related_discussion": {
+      "abstain": 0,
+      "no_established_relationship": 0,
+      "potential_contradiction": 0,
+      "potential_supersession": 0,
+      "related_discussion": 8
+    }
+  },
+  "end_to_end": {
+    "end_to_end_recall": 1.0,
+    "outcomes": {
+      "correct": 24
+    },
+    "relationship_pairs": 24
+  },
+  "evidence_selection_precision": 1.0,
+  "evidence_selection_sufficiency": 1.0,
+  "evidence_validity": 1.0,
+  "gate_failures": [],
+  "invalid_evidence_answers": 0,
+  "missing": 0,
+  "pipeline": {
+    "budget_basis": "recorded cassette usage; pre-call cap checks use the offline estimate: input tokens are characters / 3 and output is the per-call cap; neither is a provider token count, so these caps are not a monetary guarantee for a live run",
+    "calls": 35,
+    "decisions": {
+      "model_abstained": 48,
+      "no_established_relationship": 252,
+      "potential_contradiction": 11,
+      "potential_supersession": 11,
+      "related_discussion": 26
+    },
+    "failed_calls": 0,
+    "input_tokens": 54527,
+    "invalid_output_calls": 0,
+    "output_tokens": 16299,
+    "spend_per_evaluated_pair_usd": 0.002218,
+    "spend_usd": 0.102016,
+    "stop": "completed"
+  },
+  "predictor": "gemini-3.8-flash:lineage-classifier/v2",
+  "relationship_false_positive_rate": 0.0,
+  "selection_pairs": 1,
+  "temporal_violations": 0,
+  "total": 46
+}

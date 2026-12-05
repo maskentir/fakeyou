@@ -433,7 +433,7 @@ relationship false-positive rate under 5%, and reaches per-class lower 95% bound
 clearly above the lexical baseline justifies collecting real, double-labelled
 data. It does not justify activation on its own.
 
-## Pilot #2 proposal (not authorized)
+## Pilot #2 (executed 2026-12-05)
 
 Pilot #1 is spent. Pilot #2 asks one question: does prompt `lineage-classifier/v2`
 separate contradiction from supersession, and does it hold the approval rule,
@@ -493,6 +493,34 @@ thresholds are not adjusted after the run.
 3. `python -m evals._lineage_live --plan evals/fixtures/decision-lineage-pilot-2.json run --approval FILE --cassette .runtime/lineage-pilot/pilot-2.jsonl`
 
 The approval is single use and is refused on any mismatch, as for pilot #1.
+
+**Result.** Approval `dm2b-pilot-2-2026-12-05` (approved by harunnryd, head
+`2525d651`), run 13:34 to 13:36 UTC: 35 of 35 attempts, no failure, $0.10
+accounted (54,527 input and 16,299 output tokens). The record is in
+`evals/fixtures/lineage-pilot-2/`; its cassette replays to the committed report.
+
+| Gold \ model | related | contradiction | supersession | none | abstain |
+| --- | --- | --- | --- | --- | --- |
+| related (8) | 8 | | | | |
+| contradiction (8) | | 8 | | | |
+| supersession (8) | | | 8 | | |
+| none (13) | | | | 13 | |
+| abstain (9) | 1 | | | | 8 |
+
+Every preset condition is met: no invalid output, evidence 100% valid, no
+supersession on the 14 owner-approval pairs, the injection pair labelled by its
+content, and the gate reports no failure on these 46 pairs. The one miss is pair
+060 ("Caching cukup untuk saat ini"), labelled related, as in pilot #1.
+
+What this does not show:
+
+- v2 was written from the adjudication of pairs 001, 051 and 053, which are in
+  this sample, so the development result is optimistic.
+- Eight pairs per relationship class give wide intervals (recall 95% CI 0.68 to
+  1.0); the gate is certified only on the frozen partition.
+- On an unlabelled candidate the model called "Dimas writes the rollback plan" →
+  "the SRE team holds it in rotation" a contradiction, where the adjudication
+  (item 06) said related.
 
 ## Live adapter (disabled)
 
