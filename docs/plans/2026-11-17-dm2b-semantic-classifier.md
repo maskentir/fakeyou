@@ -728,6 +728,19 @@ failure left is abstention 0.625, and retrieval recall is 0.977.
 Recorded plans keep `lexical` and `all_pairs`, so every record replays as
 committed.
 
+## Pilot #5: the full configuration end to end (pre-registered 2026-12-06)
+
+Everything chosen so far, together, through natural retrieval: prompt v3,
+validator v3, embedding retrieval, presented-pair scoring, on all 92
+development pairs (`decision-lineage-pilot-5.json`): 60 calls, caps 64 requests
+/ 470,000 input / 265,000 output tokens / $1.50, worst case $1.33. Programme
+worst case after it: $0.60 metered + $1.33, under $3.
+
+**Passes, decided before the run, if:** the report has no gate failure (the
+classifier gate on presented pairs, including the hard rules, and the
+retrieval gate) and `invalid_output` is at most 10% of calls. It is still a
+development result; a gate claim needs held-out data.
+
 ## Live adapter (disabled)
 
 `evals/_lineage_live.py` is the only code that can call a provider, and it runs

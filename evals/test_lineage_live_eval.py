@@ -887,3 +887,19 @@ def test_the_fourth_pilot_reruns_v3_with_the_approval_guard() -> None:
     assert fourth == third.model_copy(
         update={"stop_rules": third.stop_rules.model_copy(update={"validator": "v3"})}
     )
+
+
+def test_the_fifth_pilot_runs_every_development_pair_end_to_end(dataset: LineageDataset) -> None:
+    fifth = load_plan(PILOT_2.with_name("decision-lineage-pilot-5.json"))
+    pairs, calls = pilot_scope(dataset, fifth)
+    expected, _ = partition_scope(dataset, "development")
+
+    assert (fifth.prompt_version, fifth.stop_rules.validator) == ("lineage-classifier/v3", "v3")
+    assert (fifth.candidate_selection, fifth.retrieval, fifth.scoring) == (
+        "retrieval",
+        "embedding",
+        "presented_pairs",
+    )
+    assert {resolved.pair.id for resolved in pairs} == {resolved.pair.id for resolved in expected}
+    assert len(calls) == 60
+    assert preflight(fifth, [call.request for call in calls])["within_caps"] is True
