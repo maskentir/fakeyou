@@ -682,7 +682,7 @@ class PilotPlan(BaseModel):
     reasoning_effort: Literal["low"]
     prompt_version: PromptVersion = "lineage-classifier/v1"
     candidate_selection: Literal["retrieval", "forced"] = "retrieval"
-    partition: Literal["development"]
+    partition: Partition
     pairs: Annotated[tuple[str, ...], Field(min_length=1)]
     pricing: Pricing
     caps: RunCaps
@@ -698,9 +698,9 @@ def pilot_scope(
     dataset: LineageDataset, plan: PilotPlan, split: LineageSplit | None = None
 ) -> tuple[tuple[ResolvedPair, ...], tuple[PreparedCall, ...]]:
     split = split or load_split()
-    development = partition_pairs(split, resolve_pairs(dataset))[plan.partition]
+    members = partition_pairs(split, resolve_pairs(dataset))[plan.partition]
     chosen = set(plan.pairs)
-    pairs = tuple(resolved for resolved in development if resolved.pair.id in chosen)
+    pairs = tuple(resolved for resolved in members if resolved.pair.id in chosen)
     missing = chosen - {resolved.pair.id for resolved in pairs}
     if missing:
         raise ValueError(f"pilot pairs outside the {plan.partition} partition: {sorted(missing)}")

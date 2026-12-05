@@ -62,6 +62,7 @@ from evals._lineage_live import (
 
 SECRET = "AIzaPlaceholderNeverARealKey0000000000"
 PILOT_2 = Path(live.__file__).parent / "fixtures" / "decision-lineage-pilot-2.json"
+FROZEN = PILOT_2.with_name("decision-lineage-frozen.json")
 Script = list[AIMessage | BaseException | str]
 
 
@@ -836,3 +837,20 @@ def test_expired_pricing_refuses_the_run_before_any_claim_or_credential(
     assert any("valid until 2026-12-31" in problem for problem in refusal["problems"])
     assert harness.credentials == []
     assert harness.receipts() == []
+
+
+def test_the_frozen_plan_covers_exactly_the_frozen_partition_through_retrieval(
+    dataset: LineageDataset,
+) -> None:
+    frozen = load_plan(FROZEN)
+    pairs, calls = pilot_scope(dataset, frozen)
+    expected, _ = partition_scope(dataset, "frozen_evaluation")
+
+    assert (frozen.partition, frozen.candidate_selection, frozen.prompt_version) == (
+        "frozen_evaluation",
+        "retrieval",
+        "lineage-classifier/v2",
+    )
+    assert {resolved.pair.id for resolved in pairs} == {resolved.pair.id for resolved in expected}
+    assert len(calls) == 39
+    assert preflight(frozen, [call.request for call in calls])["within_caps"] is True
