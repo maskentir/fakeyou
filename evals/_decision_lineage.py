@@ -1,5 +1,6 @@
 import argparse
 import functools
+import hashlib
 import json
 import math
 import re
@@ -8,7 +9,7 @@ from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Annotated, Literal, get_args
+from typing import Annotated, Literal, Protocol, get_args
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 
@@ -29,6 +30,7 @@ from fakeyou.debrief.register import (
 
 FIXTURE = Path(__file__).parent / "fixtures" / "decision-lineage-pairs.json"
 SPLIT_FIXTURE = Path(__file__).parent / "fixtures" / "decision-lineage-split.json"
+EMBEDDINGS = Path(__file__).parent / "fixtures" / "decision-lineage-embeddings.json"
 
 Label = Literal[
     "related_discussion",
@@ -614,6 +616,52 @@ class LexicalIndex:
         return sum(self._weight(token) for token in left & right) / union if union else 0.0
 
 
+class SimilarityIndex(Protocol):
+    def similarity(self, first: str, second: str) -> float: ...
+
+
+Retrieval = Literal["lexical", "embedding"]
+
+
+class EmbeddingStore(BaseModel):
+    model_config = _STRICT
+
+    model: str
+    dim: int
+    vectors: dict[str, tuple[float, ...]]
+
+
+def text_digest(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+@functools.cache
+def load_embeddings(path: Path = EMBEDDINGS) -> EmbeddingStore:
+    return EmbeddingStore.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+class EmbeddingIndex:
+    def __init__(self, store: EmbeddingStore) -> None:
+        self._vectors = store.vectors
+
+    def _vector(self, text: str) -> tuple[float, ...]:
+        vector = self._vectors.get(text_digest(text))
+        if vector is None:
+            raise ValueError("a claim has no stored embedding; rebuild the embedding fixture")
+        return vector
+
+    def similarity(self, first: str, second: str) -> float:
+        return math.fsum(
+            a * b for a, b in zip(self._vector(first), self._vector(second), strict=True)
+        )
+
+
+def similarity_index(texts: Sequence[str], retrieval: Retrieval) -> SimilarityIndex:
+    if retrieval == "embedding":
+        return EmbeddingIndex(load_embeddings())
+    return LexicalIndex(texts)
+
+
 def lexical_predictions(pairs: Sequence[ResolvedPair], *, threshold: float = 0.2) -> PredictionSet:
     texts = {
         side.item.key: side.item.text
@@ -716,10 +764,11 @@ def candidate_retrieval(
     dataset: LineageDataset,
     pairs: Sequence[ResolvedPair],
     claims: Collection[str] | None = None,
+    retrieval: Retrieval = "lexical",
 ) -> RetrievalResult:
     register = dataset_register(dataset, claims)
     by_id = {record.record_id: record for record in register.records}
-    index = LexicalIndex([retrieval_text(record) for record in register.records])
+    index = similarity_index([retrieval_text(record) for record in register.records], retrieval)
     cached: dict[str, frozenset[str]] = {}
 
     def window(later: DecisionRecord) -> frozenset[str]:
@@ -928,19 +977,20 @@ def _retrieval_command(arguments: argparse.Namespace) -> int:
     dataset = load_dataset(arguments.dataset)
     pairs = resolve_pairs(dataset)
     if arguments.partition is None:
-        result = candidate_retrieval(dataset, pairs)
+        result = candidate_retrieval(dataset, pairs, retrieval=arguments.index)
         pool = "full_corpus_exploratory"
     else:
         split = load_split()
         claims = partition_claims(split, arguments.partition)
         result = candidate_retrieval(
-            dataset, partition_pairs(split, pairs)[arguments.partition], claims
+            dataset, partition_pairs(split, pairs)[arguments.partition], claims, arguments.index
         )
         pool = arguments.partition
     report = {
         **result.summary(),
         "benchmark_status": dataset.benchmark_status,
         "candidate_pool": pool,
+        "index": arguments.index,
     }
     sys.stdout.write(json.dumps(report, indent=2, sort_keys=True) + "\n")
     return 0
@@ -966,6 +1016,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "retrieval", help="Recall of lexical candidate ranking inside the DM-2a window"
     )
     retrieval.add_argument("--partition", choices=PARTITIONS)
+    retrieval.add_argument("--index", choices=get_args(Retrieval), default="lexical")
     retrieval.set_defaults(run=_retrieval_command)
     arguments = parser.parse_args(argv)
     run: Callable[[argparse.Namespace], int] = arguments.run

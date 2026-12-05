@@ -8,7 +8,7 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
-from typing import Annotated, Literal, Protocol
+from typing import Annotated, Literal, Protocol, cast
 
 from pydantic import (
     BaseModel,
@@ -23,14 +23,15 @@ from evals._decision_lineage import (
     FIXTURE,
     RELATIONSHIPS,
     Label,
-    LexicalIndex,
     LineageDataset,
     LineageSplit,
     Partition,
     Prediction,
     PredictionSet,
     ResolvedPair,
+    Retrieval,
     SidedEvidence,
+    SimilarityIndex,
     dataset_register,
     evaluation_report,
     load_dataset,
@@ -39,6 +40,7 @@ from evals._decision_lineage import (
     partition_pairs,
     resolve_pairs,
     retrieval_text,
+    similarity_index,
 )
 from fakeyou.debrief.lineage import comparison_window, strictly_earlier
 from fakeyou.debrief.register import DecisionRecord, DecisionRegister, is_anonymous_speaker
@@ -238,7 +240,7 @@ def claim_view(ref: str, record: DecisionRecord) -> ClaimView:
 def prepare_call(
     later: DecisionRecord,
     register: DecisionRegister,
-    index: LexicalIndex,
+    index: SimilarityIndex,
     top_k: int = MAX_CANDIDATES,
     prompt_version: PromptVersion = PROMPT_VERSION,
 ) -> PreparedCall | None:
@@ -521,10 +523,11 @@ def planned_calls(
     pairs: Sequence[ResolvedPair],
     claims: Collection[str],
     prompt_version: PromptVersion = PROMPT_VERSION,
+    retrieval: Retrieval = "lexical",
 ) -> tuple[PreparedCall, ...]:
     _require_inside(pairs, claims)
     register = dataset_register(dataset, claims)
-    index = LexicalIndex([retrieval_text(record) for record in register.records])
+    index = similarity_index([retrieval_text(record) for record in register.records], retrieval)
     later = {
         resolved.second.record.record_id: resolved.second.record
         for resolved in pairs
@@ -542,10 +545,11 @@ def forced_calls(
     pairs: Sequence[ResolvedPair],
     claims: Collection[str],
     prompt_version: PromptVersion = PROMPT_VERSION,
+    retrieval: Retrieval = "lexical",
 ) -> tuple[PreparedCall, ...]:
     _require_inside(pairs, claims)
     register = dataset_register(dataset, claims)
-    index = LexicalIndex([retrieval_text(record) for record in register.records])
+    index = similarity_index([retrieval_text(record) for record in register.records], retrieval)
     by_id = {record.record_id: record for record in register.records}
     forced: dict[str, set[str]] = {}
     for resolved in pairs:
@@ -659,6 +663,52 @@ def run_pipeline(
     return result
 
 
+RETRIEVAL_RECALL_GATE = 0.95
+
+
+def unpresented(pairs: Sequence[ResolvedPair], calls: Sequence[PreparedCall]) -> frozenset[str]:
+    compared = {
+        (record.record_id, call.later.record_id) for call in calls for record in call.candidates
+    }
+    return frozenset(
+        resolved.pair.id
+        for resolved in pairs
+        if resolved.first.record is not None
+        and resolved.second.record is not None
+        and resolved.pair.temporal_order == "strictly_earlier"
+        and (resolved.first.record.record_id, resolved.second.record.record_id) not in compared
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class RetrievalGate:
+    relationship_recall: float | None
+    unpresented_pairs: tuple[str, ...]
+
+    @property
+    def failures(self) -> tuple[str, ...]:
+        recall = self.relationship_recall
+        if recall is None or recall >= RETRIEVAL_RECALL_GATE:
+            return ()
+        return (f"relationship retrieval recall {recall} < {RETRIEVAL_RECALL_GATE}",)
+
+
+def retrieval_gate(pairs: Sequence[ResolvedPair], missed: frozenset[str]) -> RetrievalGate:
+    eligible = [
+        resolved
+        for resolved in pairs
+        if resolved.pair.label in RELATIONSHIPS
+        and resolved.first.record is not None
+        and resolved.second.record is not None
+        and resolved.pair.temporal_order == "strictly_earlier"
+    ]
+    found = sum(resolved.pair.id not in missed for resolved in eligible)
+    return RetrievalGate(
+        relationship_recall=found / len(eligible) if eligible else None,
+        unpresented_pairs=tuple(sorted(missed)),
+    )
+
+
 def end_to_end(
     pairs: Sequence[ResolvedPair], calls: Sequence[PreparedCall], result: PipelineResult
 ) -> dict[str, object]:
@@ -707,6 +757,8 @@ class PilotPlan(BaseModel):
     reasoning_effort: Literal["low"]
     prompt_version: PromptVersion = "lineage-classifier/v1"
     candidate_selection: Literal["retrieval", "forced"] = "retrieval"
+    retrieval: Retrieval = "lexical"
+    scoring: Literal["all_pairs", "presented_pairs"] = "all_pairs"
     partition: Partition
     pairs: Annotated[tuple[str, ...], Field(min_length=1)]
     pricing: Pricing
@@ -731,7 +783,7 @@ def pilot_scope(
         raise ValueError(f"pilot pairs outside the {plan.partition} partition: {sorted(missing)}")
     build = forced_calls if plan.candidate_selection == "forced" else planned_calls
     return pairs, build(
-        dataset, pairs, partition_claims(split, plan.partition), plan.prompt_version
+        dataset, pairs, partition_claims(split, plan.partition), plan.prompt_version, plan.retrieval
     )
 
 
@@ -787,8 +839,20 @@ def replay_report(
         predictions=tuple(result.predictions.values()),
     )
     evaluated = len(result.predictions)
+    report = evaluation_report(predictions, pairs, dataset.benchmark_status)
+    if plan.scoring == "presented_pairs":
+        missed = unpresented(pairs, calls)
+        gate = retrieval_gate(pairs, missed)
+        scored = tuple(resolved for resolved in pairs if resolved.pair.id not in missed)
+        report = evaluation_report(predictions, scored, dataset.benchmark_status)
+        report["gate_failures"] = [*cast(list[str], report["gate_failures"]), *gate.failures]
+        report["scoring"] = {
+            "rule": plan.scoring,
+            "relationship_retrieval_recall": gate.relationship_recall,
+            "unpresented_pairs": list(gate.unpresented_pairs),
+        }
     return {
-        **evaluation_report(predictions, pairs, dataset.benchmark_status),
+        **report,
         "pipeline": {
             "budget_basis": "recorded cassette usage; pre-call cap checks use the "
             + OFFLINE_ESTIMATE,
