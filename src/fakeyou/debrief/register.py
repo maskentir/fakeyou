@@ -69,6 +69,7 @@ class DecisionRecord:
     evidence: tuple[RegisterEvidence, ...]
     generated_at: datetime
     source_fingerprint: str
+    approval_claim: bool | None = None
 
     @property
     def position(self) -> RegisterPosition:

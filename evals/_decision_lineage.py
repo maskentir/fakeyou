@@ -6,7 +6,7 @@ import re
 import sys
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Annotated, Literal, get_args
 
@@ -93,6 +93,7 @@ class FixtureItem(BaseModel):
     assignee_claim: str | None
     due_text: str | None
     evidence: tuple[FixtureEvidence, ...]
+    approval_claim: bool | None = None
 
 
 class FixtureMeeting(BaseModel):
@@ -207,7 +208,7 @@ def _report(dataset: LineageDataset, meeting: FixtureMeeting) -> DebriefReport:
             "chunk_count": 1,
             "status": "completed",
             "review_status": "unreviewed",
-            "items": [item.model_dump(exclude={"key"}) for item in meeting.items],
+            "items": [item.model_dump(exclude={"key", "approval_claim"}) for item in meeting.items],
             "findings": [],
             "evidence_sources": [
                 {
@@ -238,7 +239,11 @@ def meeting_records(
     except DebriefValidationError:
         return dict.fromkeys((item.key for item in meeting.items), None)
     by_index = {record.index: record for record in records}
-    return {item.key: by_index.get(index) for index, item in enumerate(meeting.items)}
+    flagged: dict[str, DecisionRecord | None] = {}
+    for index, item in enumerate(meeting.items):
+        record = by_index.get(index)
+        flagged[item.key] = record and replace(record, approval_claim=item.approval_claim)
+    return flagged
 
 
 def resolve_pairs(dataset: LineageDataset) -> tuple[ResolvedPair, ...]:

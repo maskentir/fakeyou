@@ -185,11 +185,13 @@ AbstainReason = Literal[
     "evidence_invalid",
     "order_unverified",
     "approval_authority",
+    "approval_claim",
+    "approval_unassessed",
     "model_abstained",
 ]
 
 
-ValidatorVersion = Literal["v1", "v2"]
+ValidatorVersion = Literal["v1", "v2", "v3"]
 VALIDATOR_VERSION: ValidatorVersion = "v2"
 
 
@@ -278,7 +280,7 @@ def _evidence_acceptable(
         call.later
     ):
         return False
-    if version == "v2" and item.label == "no_established_relationship":
+    if version != "v1" and item.label == "no_established_relationship":
         return bool(earlier) == bool(later)
     return bool(earlier) and bool(later)
 
@@ -295,6 +297,12 @@ def _judge(call: PreparedCall, item: ComparisonOutput, version: ValidatorVersion
             return _abstain("order_unverified")
         if "owner_decision" in (earlier.kind, call.later.kind):
             return _abstain("approval_authority")
+        if version == "v3":
+            flags = {earlier.approval_claim, call.later.approval_claim}
+            if True in flags:
+                return _abstain("approval_claim")
+            if None in flags:
+                return _abstain("approval_unassessed")
     return Decision(item.label, evidence, None)
 
 
@@ -764,17 +772,16 @@ def replay_report(
     dataset: LineageDataset,
     plan: PilotPlan,
     provider: Provider,
-    version: ValidatorVersion = VALIDATOR_VERSION,
+    version: ValidatorVersion | None = None,
     split: LineageSplit | None = None,
 ) -> dict[str, object]:
     pairs, calls = pilot_scope(dataset, plan, split)
-    result = run_pipeline(
-        calls,
-        pairs,
-        provider,
-        (plan.model, plan.pricing, plan.caps),
-        plan.stop_rules.model_copy(update={"validator": version}),
+    rules = (
+        plan.stop_rules
+        if version is None
+        else plan.stop_rules.model_copy(update={"validator": version})
     )
+    result = run_pipeline(calls, pairs, provider, (plan.model, plan.pricing, plan.caps), rules)
     predictions = PredictionSet(
         predictor=f"{plan.model}:{plan.prompt_version}",
         predictions=tuple(result.predictions.values()),
