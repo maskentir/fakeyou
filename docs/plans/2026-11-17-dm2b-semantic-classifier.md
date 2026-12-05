@@ -697,6 +697,37 @@ of 14 with at most one relationship; injection labelled by content), and no
 gate failure. With the guard, a supersession on an approval claim becomes an
 abstention, so the contradiction condition also covers it.
 
+## Embedding retrieval and presented-pair scoring (2026-12-06)
+
+**Retrieval.** Lexical ranking already found most relationship pairs; its
+misses were pairs 036 (development) and 112 (frozen), and it ranked several
+cross-language pairs low. Plans can now choose `retrieval: embedding`, which
+ranks the DM-2a window by cosine similarity of the claim texts embedded with the
+configured memory embedder (`granite-embedding-97m-multilingual-r2`, local).
+The vectors are a fixture, `decision-lineage-embeddings.json`, built by
+`python -m evals._lineage_embeddings`, so every eval stays offline; a claim
+without a vector is refused, not ranked last.
+
+| Partition | Lexical @5 / @10 | Embedding @5 / @10 |
+| --- | --- | --- |
+| development (59 relationship pairs) | 54 / 58 | 57 / 59 |
+| frozen (43, diagnostic only) | 38 / 42 | 43 / 43 |
+
+A hybrid of both (reciprocal rank fusion) tied with embedding alone on
+development, so the simpler one was kept.
+
+**Scoring.** The original rule scores every pair, and a pair retrieval never
+presented counts as an abstention. That scored a gold `none` pair the system
+correctly never related as a miss, which is why frozen run 1 failed `none`
+recall. Plans can now choose `scoring: presented_pairs`: the classifier is
+scored only on the pairs it was shown (plus the deterministic broken-evidence
+and time-order outcomes), and retrieval gets its own gate, relationship recall
+at least 0.95. Rescoring frozen run 1 this way (diagnostic): the only gate
+failure left is abstention 0.625, and retrieval recall is 0.977.
+
+Recorded plans keep `lexical` and `all_pairs`, so every record replays as
+committed.
+
 ## Live adapter (disabled)
 
 `evals/_lineage_live.py` is the only code that can call a provider, and it runs
