@@ -135,7 +135,12 @@ def short_digest(value: object) -> str:
 
 def _record_id(scope: MeetingScope, item: DebriefItem) -> str:
     return short_digest(
-        [scope.owner_id, scope.twin_id, scope.meeting_id, item.model_dump(mode="json")]
+        [
+            scope.owner_id,
+            scope.twin_id,
+            scope.meeting_id,
+            item.model_dump(mode="json", exclude={"approval_claim"}),
+        ]
     )
 
 
@@ -200,6 +205,7 @@ def records_from_report(scope: MeetingScope, report: DebriefReport) -> tuple[Dec
             evidence=_evidence(item, sources),
             generated_at=report.generated_at,
             source_fingerprint=_source_fingerprint(record_id, scope, item, sources),
+            approval_claim=item.approval_claim,
         )
         records.setdefault(record.record_id, record)
     return tuple(records.values())

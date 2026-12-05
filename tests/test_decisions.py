@@ -452,6 +452,25 @@ def test_records_leave_the_approval_claim_unassessed_and_keep_their_ids(tmp_path
     assert record.record_id == RECORD_ID
 
 
+@pytest.mark.parametrize("flag", [True, False])
+def test_an_approval_flag_reaches_the_record_without_changing_its_id(
+    tmp_path: Path, *, flag: bool
+) -> None:
+    scope, complete = first_meeting_report(tmp_path)
+    flagged = complete.model_copy(
+        update={
+            "items": tuple(
+                item.model_copy(update={"approval_claim": flag}) for item in complete.items
+            )
+        }
+    )
+
+    (record,) = records_from_report(scope, flagged)
+
+    assert record.approval_claim is flag
+    assert record.record_id == RECORD_ID
+
+
 async def test_pages_are_stable_complete_and_do_not_overlap(api: MemoryHarness) -> None:
     seed_two_meetings(api)
     everything = [item["record_id"] for item in (await register(api))["records"]]
