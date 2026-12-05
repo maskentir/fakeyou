@@ -522,6 +522,37 @@ What this does not show:
   "the SRE team holds it in rotation" a contradiction, where the adjudication
   (item 06) said related.
 
+## Frozen evaluation (pre-registered 2026-12-05)
+
+The frozen partition has not been sent to any model. It is run once with the
+prompt and pipeline that passed pilot #2, unchanged, through natural retrieval:
+the path a worker would use.
+
+**Plan:** `evals/fixtures/decision-lineage-frozen.json`, `lineage-classifier/v2`,
+`candidate_selection` `retrieval`, all 64 frozen pairs (20 related, 10
+contradiction, 14 supersession, 10 none, 10 abstain), 39 calls.
+
+| | Value |
+| --- | --- |
+| Caps | 42 requests, 300,000 input tokens, 175,000 output tokens, $1.00 |
+| Worst case per run | $0.86 at the input bound |
+| Programme worst case | pilot #2 $0.10 accounted + three frozen runs at most $2.57, under $3 |
+
+**Pass, decided before the run:**
+
+1. The first frozen run reports no gate failure (the gate table above, including
+   the hard rules).
+2. Two stability reruns of the same plan, each under its own approval, also
+   report no gate failure.
+3. Across the three runs, the raw label of each answered pair agrees in at least
+   90% of pairs.
+
+If run 1 fails the gate, the reruns are not made and the result goes to a
+postmortem. Neither the prompt nor the thresholds change between runs. A pass
+is evidence for a proposal to the co-founder, not an activation: the benchmark
+is still synthetic and single-curator, and the independent annotation is still
+missing.
+
 ## Live adapter (disabled)
 
 `evals/_lineage_live.py` is the only code that can call a provider, and it runs
