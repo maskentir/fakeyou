@@ -730,6 +730,12 @@ committed.
 
 ## Pilot #5: the full configuration end to end (pre-registered 2026-12-06)
 
+**Status: failed by one prediction.** Supersession precision 0.889 (16/18)
+against 0.90; every other measure passed, including retrieval recall 1.0,
+abstention 12/12 and the hard rules. One false supersession is a model error
+(pair 055), the other has a contestable gold label (pair 036). See
+`docs/reports/2026-12-06-dm2b-pilot-5-postmortem.md`.
+
 Everything chosen so far, together, through natural retrieval: prompt v3,
 validator v3, embedding retrieval, presented-pair scoring, on all 92
 development pairs (`decision-lineage-pilot-5.json`): 60 calls, caps 64 requests
