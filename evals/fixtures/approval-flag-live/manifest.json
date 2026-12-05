@@ -1,0 +1,24 @@
+{
+  "experiment": "debrief-approval-flag-live-1",
+  "run_on": "2026-12-06",
+  "head": "6ad1f135c19fa9c85264762ae300d3103dca4197",
+  "provider": "google",
+  "model": "gemini-3.8-flash",
+  "reasoning_effort": "low",
+  "meetings": 35,
+  "extracted_items": 144,
+  "dataset_sha256": "389d65b9469e2e45a3b3eb6568bfd6b308310b6d1036204f7574794d23bd8bd5",
+  "extract_sha256": "e9c69b28fee54bb11e9c0881957417837fa7a5e75f03a33e131f02c284cd9c13",
+  "report": {
+    "approval_claims_not_extracted": [],
+    "approval_recall": 1.0,
+    "failed_meetings": [],
+    "false_positives": [],
+    "hits": 17,
+    "misses": [],
+    "passed": true,
+    "unassessed": [],
+    "unmatched_flags": []
+  },
+  "spend": "not metered: the debrief path exposes no usage; 35 single-chunk calls"
+}

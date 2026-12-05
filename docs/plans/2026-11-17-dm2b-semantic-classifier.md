@@ -635,8 +635,45 @@ measurement):
 
 No gold supersession is blocked in any record.
 
-**Not done:** extraction does not set the flag yet. Doing so changes the debrief
-structured-output schema and prompt, and needs its own live debrief evaluation.
+### Extraction sets the flag (2026-12-06)
+
+`DebriefItem.approval_claim` (`bool | None`, default `None`) is part of the
+debrief structured output, and the extraction rules ask for it on every item:
+true when the item reports whether the owner, or an unnamed authority, approved,
+signed off on, agreed to or has not yet approved something; false otherwise,
+including requests for approval, approval-count rules and agreement among
+participants. It is excluded from the record id, so stored and new debriefs keep
+their ids; a stored debrief without it reads as unassessed. Records carry the
+flag into validator v3.
+
+**Live check, pre-registered before the run.** `python -m evals._approval_flag
+run --out FILE` runs the production extraction (`debrief_models`, grounding and
+validation) on all 35 benchmark meetings and matches extracted items to the
+annotated items through their evidence entry ids. It passes only if:
+
+- no extracted item covering an annotated approval claim is flagged false
+  (a miss lets a supersession through the guard),
+- no extracted item is left unassessed,
+- no meeting fails to extract.
+
+False positives are reported; they only cost supersession recall. The prompt
+wording and the annotation come from the same single curator, so this measures
+consistency with that curator, not independent accuracy.
+
+**Result (2026-12-06, head `6ad1f135`, Gemini 3.8 Flash): passed.** All 35
+meetings extracted (144 items). The 17 extracted items covering annotated
+approval claims were all flagged true, including hearsay and the vague "that
+was approved"; no other item was flagged; nothing was left unassessed. One
+"not yet approved" claim was extracted as an `owner_decision`, which the older
+`approval_authority` rule already blocks. The extraction is recorded in
+`evals/fixtures/approval-flag-live/` and rescored offline by the tests. Spend is
+not metered on the debrief path; it was 35 single-chunk calls.
+
+The existing live debrief corpus (`test_live_debrief_native_cli_corpus`) also
+passed on the same head: 7 extractions completed, the one expected source
+failure, no unexpected error; every extracted item carries a flag (1 true, 11
+false). Its semantic review still needs a human reviewer.
+
 
 ## Live adapter (disabled)
 

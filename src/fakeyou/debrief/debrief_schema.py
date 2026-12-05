@@ -44,6 +44,7 @@ class DebriefItem(BaseModel):
     evidence: Annotated[tuple[EvidenceRef, ...], Field(min_length=1, max_length=10)]
     assignee_claim: ClaimText = None
     due_text: ClaimText = None
+    approval_claim: bool | None = None
 
     @model_validator(mode="after")
     def kind_matches_status(self) -> Self:

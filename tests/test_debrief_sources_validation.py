@@ -273,12 +273,14 @@ def test_draft_claims_must_come_from_the_item_quotes(
     entry = source()
     draft = DebriefDraft(
         items=(
-            DebriefItem(
-                kind="action_item",
-                text="Ask about the deadline.",
-                status="stated",
-                evidence=(EvidenceRef(entry_id=entry.id, quote="Please ask"),),
-                **{field: value},
+            DebriefItem.model_validate(
+                {
+                    "kind": "action_item",
+                    "text": "Ask about the deadline.",
+                    "status": "stated",
+                    "evidence": (EvidenceRef(entry_id=entry.id, quote="Please ask"),),
+                    field: value,
+                }
             ),
         ),
         findings=(),
