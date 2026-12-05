@@ -561,6 +561,10 @@ missing.
 
 ## Pilot #3: abstention, v2 against v3 (pre-registered 2026-12-05)
 
+**Status: v3 failed one pre-registered condition.** It abstained on all 14
+abstain pairs (v2: 12), but labelled pair 136, a participant approval claim, as
+superseding. See `docs/reports/2026-12-05-dm2b-pilot-3-postmortem.md`.
+
 Frozen run 1 failed on abstention: the model answered three vague on-call
 claims. Tuning happens on development only. Development had one such failure
 (pair 060), too few to measure a change, so twelve development pairs were added
