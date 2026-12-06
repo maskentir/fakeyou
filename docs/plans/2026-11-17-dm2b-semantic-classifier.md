@@ -885,6 +885,38 @@ writing, and the curator (the AI assistant) must not write or edit held-out
 claims or labels. A held-out set is scored once per approved classifier
 version, like the frozen partition was.
 
+## Cross-model held-out set (owner decision 2026-12-06, pre-registered)
+
+The owner chose speed over a human author: the held-out set is written by
+another model and reviewed by the assistant. This replaces the rule above that
+the assistant must not write held-out claims or labels, for this set only, and
+the dataset carries its own status,
+`synthetic / cross-model-author / held-out evaluation benchmark`, so no report
+can present it as independent human data.
+
+- **Author.** MiniMax (`mmx text chat`), not Gemini (the classifier under test)
+  and not the assistant (author of the prompt and the reference benchmark). The
+  author sees only the label guidelines, the worked examples from the annotation
+  package (topics the reference benchmark does not use) and the JSON format; never
+  the reference benchmark, its pairs or its labels. It writes topic clusters of
+  three or four meetings with sources, items (with `approval_claim`) and labelled
+  pairs, about 100 pairs in all across every label, with cross-language,
+  code-mixed, lexical-overlap, approval-claim, equal-timestamp, defect and
+  injection cases.
+- **Mechanical repair only.** The assistant may fix ids, enum spellings and JSON
+  structure, and may return a topic to the author to regenerate. It does not
+  write or reword claims, quotes or labels.
+- **Blind review.** A separate reviewer agent (Opus) that never sees the
+  author's labels labels every pair from the guidelines and worked examples.
+  Pairs where the two labels agree keep the label. Every disagreement goes to the
+  owner, who keeps the author's label, picks another, or drops the pair; the
+  assistant does not decide them. Agreement is reported.
+- **Gate run, once.** The pilot-5 configuration (Gemini 3.8 Flash low, prompt v3,
+  validator v3, embedding retrieval, presented-pair scoring) on every pair of the
+  `frozen_evaluation` partition of this set, caps 160 calls and $1.50. **Passes**
+  if the report has no gate failure. The result is recorded as a cross-model
+  held-out result; it does not retroactively make the set independent.
+
 ## Production integration
 
 Authorized to build on 2026-12-06 with classification disabled; see
