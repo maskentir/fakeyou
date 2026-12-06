@@ -9,6 +9,7 @@ from openai import AsyncOpenAI
 from fakeyou.catalog.config import ConfigKey
 from fakeyou.config.settings import Settings, require_secret
 from fakeyou.debrief.approval_backfill import ApprovalRequest, approval_schema
+from fakeyou.debrief.decision_answers import AnswerPorts, AnswerRequest, answer_schema
 from fakeyou.debrief.lineage_classifier import (
     PROMPT_VERSION,
     ClassifierRequest,
@@ -21,13 +22,13 @@ from fakeyou.orchestration.providers import create_debrief_chat_model
 EMBEDDING_BATCH = 32
 
 
-def messages(request: ClassifierRequest | ApprovalRequest) -> list[BaseMessage]:
+def messages(request: ClassifierRequest | ApprovalRequest | AnswerRequest) -> list[BaseMessage]:
     return [SystemMessage(request.system_prompt), HumanMessage(request.model_dump_json())]
 
 
 async def _structured(
     model: BaseChatModel,
-    request: ClassifierRequest | ApprovalRequest,
+    request: ClassifierRequest | ApprovalRequest | AnswerRequest,
     schema: dict[str, Any],
 ) -> str:
     structured = model.with_structured_output(schema, method="json_schema", include_raw=True)
@@ -52,6 +53,14 @@ class ChatApprovalModel:
         return await _structured(self._model, request, approval_schema(request))
 
 
+class ChatAnswerModel:
+    def __init__(self, model: BaseChatModel) -> None:
+        self._model = model
+
+    async def answer(self, request: AnswerRequest) -> str:
+        return await _structured(self._model, request, answer_schema(request))
+
+
 class OpenAITextEmbedder:
     def __init__(self, client: AsyncOpenAI, model: str) -> None:
         self._client = client
@@ -66,8 +75,7 @@ class OpenAITextEmbedder:
         return vectors
 
 
-def lineage_ports(settings: Settings) -> LineagePorts:
-    role = settings.debrief or settings.reply
+def memory_text_embedder(settings: Settings) -> OpenAITextEmbedder:
     embedder = settings.memory.embedder
     client = AsyncOpenAI(
         base_url=str(embedder.resolved_base_url),
@@ -75,9 +83,14 @@ def lineage_ports(settings: Settings) -> LineagePorts:
         timeout=embedder.timeout_seconds,
         max_retries=embedder.max_retries,
     )
+    return OpenAITextEmbedder(client, embedder.model)
+
+
+def lineage_ports(settings: Settings) -> LineagePorts:
+    role = settings.debrief or settings.reply
     return LineagePorts(
         model=ChatLineageModel(create_debrief_chat_model(settings)),
-        embedder=OpenAITextEmbedder(client, embedder.model),
+        embedder=memory_text_embedder(settings),
         classifier=ClassifierIdentity(
             provider=role.provider,
             model=role.model,
@@ -91,3 +104,10 @@ def lineage_ports(settings: Settings) -> LineagePorts:
 
 def approval_model(settings: Settings) -> ChatApprovalModel:
     return ChatApprovalModel(create_debrief_chat_model(settings))
+
+
+def answer_ports(settings: Settings) -> AnswerPorts:
+    return AnswerPorts(
+        model=ChatAnswerModel(create_debrief_chat_model(settings)),
+        embedder=memory_text_embedder(settings),
+    )

@@ -131,6 +131,24 @@ and the rest of the debrief stay as they were, and items that already carry a
 flag are neither sent nor changed. Output that is unreadable, misses or repeats
 an item, or arrives after the debrief changed is refused and nothing is written.
 
+### Asking about decisions
+
+`POST /v1/decisions/ask` with `{"question": "..."}` (1 to 500 characters) answers
+from the owner's recorded decisions. The memory embedder ranks every decision
+record against the question; the twelve closest go to the debrief model with
+their meeting time, quotes, approval flag and the lineage between them (owner
+curations, and machine suggestions not rejected, marked as such). The answer is a
+few statements, each citing the records it rests on. Statements citing no record
+it was given are dropped; when none remain, or the owner has no decisions, the
+status is `no_evidence` and nothing is invented. `records` holds every cited
+record with its evidence, and `owner_approved` is always `false`: an answer
+reports what meetings said, never an approval.
+Record embeddings are cached in the API process, so only new records are embedded
+for later questions; when no record resembles the question at all, the model is
+not called. A blank question is refused (400). Missing answer configuration, a
+provider failure and unusable model output answer `provider.unavailable` (503),
+never `no_evidence`.
+
 ## Owner model and persona
 
 The owner model is what the twin may stand behind on the owner's behalf:
