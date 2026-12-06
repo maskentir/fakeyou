@@ -11,7 +11,14 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Annotated, Literal, Protocol, get_args
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationError,
+)
 
 from fakeyou.debrief.debrief_schema import (
     DebriefReport,
@@ -130,6 +137,12 @@ class LabeledPair(BaseModel):
     rationale: Annotated[str, StringConstraints(min_length=40)]
 
 
+BenchmarkStatus = Literal[
+    "synthetic / single-curator / provisional evaluation benchmark",
+    "synthetic / independent-author / held-out evaluation benchmark",
+]
+
+
 class LabelCorrection(BaseModel):
     model_config = _STRICT
 
@@ -145,14 +158,14 @@ class LineageDataset(BaseModel):
     version: Literal[1]
     label_authority: Literal["curated_evaluation_judgment"]
     synthetic: Literal[True]
-    benchmark_status: Literal["synthetic / single-curator / provisional evaluation benchmark"]
+    benchmark_status: BenchmarkStatus
     provenance: Annotated[str, StringConstraints(min_length=80)]
     label_corrections: tuple[LabelCorrection, ...]
     owner_id: _Text
     twin_id: _Text
     guidelines: dict[Label, _Text]
     meetings: tuple[FixtureMeeting, ...]
-    pairs: Annotated[tuple[LabeledPair, ...], Field(min_length=80, max_length=158)]
+    pairs: Annotated[tuple[LabeledPair, ...], Field(min_length=30, max_length=158)]
 
 
 class Prediction(BaseModel):
@@ -838,7 +851,7 @@ class LineageSplit(BaseModel):
     model_config = _STRICT
 
     version: Literal[1]
-    benchmark: Literal["decision-lineage-pairs.json"]
+    benchmark: _Text
     unit: Literal["topic"]
     rationale: Annotated[str, StringConstraints(min_length=80)]
     partitions: dict[Literal["development", "frozen_evaluation", "real_world_validation"], _Text]
@@ -941,11 +954,67 @@ def evaluation_report(
     }
 
 
+def _normalized(text: str) -> str:
+    return " ".join(text.casefold().split())
+
+
+def _item_texts(dataset: LineageDataset) -> set[str]:
+    return {_normalized(item.text) for meeting in dataset.meetings for item in meeting.items}
+
+
+def authoring_report(
+    dataset: LineageDataset,
+    split: LineageSplit,
+    reference: LineageDataset,
+    embeddings: EmbeddingStore,
+) -> dict[str, object]:
+    claims = {item.key for meeting in dataset.meetings for item in meeting.items}
+    owners = split.claim_partitions()
+    without_topic = sorted(claims - owners.keys())
+    unknown = sorted(owners.keys() - claims)
+    issues: dict[str, list[str]] = {}
+    if without_topic:
+        issues["claims_without_topic"] = without_topic
+    if unknown:
+        issues["topic_claims_not_in_dataset"] = unknown
+    shared = sorted(_item_texts(dataset) & _item_texts(reference)) if dataset != reference else []
+    if shared:
+        issues["claims_copied_from_reference_benchmark"] = shared
+    report: dict[str, object] = {"benchmark_status": dataset.benchmark_status}
+    if not without_topic:
+        groups = partition_pairs(split, resolve_pairs(dataset))
+        report["partitions"] = {name: describe(members) for name, members in groups.items()}
+        if groups["quarantined"]:
+            issues["quarantined_pairs"] = [resolved.pair.id for resolved in groups["quarantined"]]
+    texts = {retrieval_text(record) for record in dataset_register(dataset).records}
+    report["embeddings_missing"] = sum(
+        text_digest(text) not in embeddings.vectors for text in texts
+    )
+    report["issues"] = issues
+    return report
+
+
+def _check_command(arguments: argparse.Namespace) -> int:
+    try:
+        dataset = load_dataset(arguments.dataset)
+        split = load_split(arguments.split)
+    except ValidationError as error:
+        failures = [
+            {"at": ".".join(map(str, detail["loc"])), "problem": detail["msg"]}
+            for detail in error.errors()
+        ]
+        sys.stdout.write(json.dumps({"invalid": failures}, indent=2) + "\n")
+        return 1
+    report = authoring_report(dataset, split, load_dataset(), load_embeddings())
+    sys.stdout.write(json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
+    return 1 if report["issues"] else 0
+
+
 def _score_command(arguments: argparse.Namespace) -> int:
     dataset = load_dataset(arguments.dataset)
     pairs = resolve_pairs(dataset)
     if arguments.partition is not None:
-        pairs = partition_pairs(load_split(), pairs)[arguments.partition]
+        pairs = partition_pairs(load_split(arguments.split), pairs)[arguments.partition]
     predictions = (
         PredictionSet.model_validate_json(arguments.predictions.read_text(encoding="utf-8"))
         if arguments.predictions is not None
@@ -960,7 +1029,7 @@ def _score_command(arguments: argparse.Namespace) -> int:
 
 def _split_command(arguments: argparse.Namespace) -> int:
     dataset = load_dataset(arguments.dataset)
-    split = load_split()
+    split = load_split(arguments.split)
     groups = partition_pairs(split, resolve_pairs(dataset))
     report = {
         "benchmark_status": dataset.benchmark_status,
@@ -980,7 +1049,7 @@ def _retrieval_command(arguments: argparse.Namespace) -> int:
         result = candidate_retrieval(dataset, pairs, retrieval=arguments.index)
         pool = "full_corpus_exploratory"
     else:
-        split = load_split()
+        split = load_split(arguments.split)
         claims = partition_claims(split, arguments.partition)
         result = candidate_retrieval(
             dataset, partition_pairs(split, pairs)[arguments.partition], claims, arguments.index
@@ -1002,7 +1071,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         description="Offline decision lineage benchmark: scoring and candidate retrieval",
     )
     parser.add_argument("--dataset", type=Path, default=FIXTURE)
+    parser.add_argument("--split", type=Path, default=SPLIT_FIXTURE)
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser(
+        "check", help="Validate an authored dataset and split before it is used"
+    ).set_defaults(run=_check_command)
     scoring = commands.add_parser("score", help="Score predictions against the curated labels")
     source = scoring.add_mutually_exclusive_group(required=True)
     source.add_argument("--predictions", type=Path)

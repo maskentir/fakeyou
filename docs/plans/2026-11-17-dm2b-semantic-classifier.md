@@ -857,6 +857,34 @@ and the frozen run will measure it.
 
 No second human annotator has labelled the benchmark; agreement is unmeasured.
 
+## Held-out data intake (2026-12-06)
+
+The frozen partition is spent, and every existing label comes from one curator,
+so the next gate claim needs a second dataset written by someone else. The
+pipeline now evaluates any dataset and split, not only the reference benchmark:
+
+- **Format.** The author writes a dataset in the same schema as
+  `decision-lineage-pairs.json`, with `benchmark_status` set to
+  `synthetic / independent-author / held-out evaluation benchmark`, at least 30
+  pairs, and a split file whose `benchmark` names that dataset and whose topics
+  are all `frozen_evaluation`. The author learns the labels from the guidelines
+  and the worked examples in the annotation package (`_lineage_annotation
+  export`), whose topics the benchmark does not use, not from the fixture.
+- **Check.** `python -m evals._decision_lineage --dataset FILE --split FILE
+  check` reports schema errors per field, claims without a topic, topic claims
+  that do not exist, quarantined pairs, claim texts copied from the reference
+  benchmark, and claims without an embedding, and exits non-zero on any issue.
+- **Embeddings.** `python -m evals._lineage_embeddings --dataset FILE` adds only
+  the missing vectors to the shared store; existing vectors are untouched, so
+  recorded runs still replay.
+- **Runs.** `--split` on `_lineage_classifier` and `_lineage_live` scores and
+  runs against that split; an execution approval binds its digest as before.
+
+The author must not see the reference benchmark's pairs or labels before
+writing, and the curator (the AI assistant) must not write or edit held-out
+claims or labels. A held-out set is scored once per approved classifier
+version, like the frozen partition was.
+
 ## Explicitly out of scope until authorized
 
 - provider requests
