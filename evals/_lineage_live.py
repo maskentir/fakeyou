@@ -21,7 +21,9 @@ from evals._decision_lineage import (
     LABELS,
     SPLIT_FIXTURE,
     LineageDataset,
+    LineageSplit,
     load_dataset,
+    load_split,
 )
 from evals._lineage_classifier import (
     PILOT_FIXTURE,
@@ -347,12 +349,12 @@ def tracked_modifications() -> tuple[str, ...]:
     return tuple(_git("status", "--porcelain", "--untracked-files=no").splitlines())
 
 
-def observe_inputs(plan_path: Path, dataset_path: Path) -> RunInputs:
+def observe_inputs(plan_path: Path, dataset_path: Path, split_path: Path) -> RunInputs:
     return RunInputs(
         head=git_head(),
         plan_sha256=file_digest(plan_path),
         dataset_sha256=file_digest(dataset_path),
-        split_sha256=file_digest(SPLIT_FIXTURE),
+        split_sha256=file_digest(split_path),
         modified=tracked_modifications(),
     )
 
@@ -502,6 +504,7 @@ def _refuse(reason: str, problems: Sequence[str] = ()) -> int:
 def _execute(
     plan: PilotPlan,
     dataset: LineageDataset,
+    split: LineageSplit,
     cassette_path: Path,
     provenance: Provenance,
 ) -> tuple[dict[str, object], Ledger]:
@@ -513,13 +516,13 @@ def _execute(
             cassette.flush()
 
         provider = GeminiPilotProvider(create_model(plan, secret), plan, provenance, sink, secret)
-        return replay_report(dataset, plan, provider), provider.ledger
+        return replay_report(dataset, plan, provider, split=split), provider.ledger
 
 
 def run_command(arguments: argparse.Namespace) -> int:
     plan = load_plan(arguments.plan)
     approval = ExecutionApproval.model_validate_json(arguments.approval.read_text("utf-8"))
-    inputs = observe_inputs(arguments.plan, arguments.dataset)
+    inputs = observe_inputs(arguments.plan, arguments.dataset, arguments.split)
     problems = approval_problems(approval, plan, inputs)
     expired = pricing_expired(plan, today())
     if expired:
@@ -538,7 +541,11 @@ def run_command(arguments: argparse.Namespace) -> int:
     outcome = "aborted"
     try:
         report, ledger = _execute(
-            plan, dataset, arguments.cassette, provenance_for(plan, inputs, approval.approval_id)
+            plan,
+            dataset,
+            load_split(arguments.split),
+            arguments.cassette,
+            provenance_for(plan, inputs, approval.approval_id),
         )
         pipeline = report["pipeline"]
         outcome = str(pipeline["stop"]) if isinstance(pipeline, Mapping) else "unknown"
@@ -553,13 +560,13 @@ def run_command(arguments: argparse.Namespace) -> int:
 
 def preflight_command(arguments: argparse.Namespace) -> int:
     plan = load_plan(arguments.plan)
-    _, calls = pilot_scope(load_dataset(arguments.dataset), plan)
+    _, calls = pilot_scope(load_dataset(arguments.dataset), plan, load_split(arguments.split))
     _write(
         {
             **preflight(plan, [call.request for call in calls]),
             "plan_sha256": file_digest(arguments.plan),
             "dataset_sha256": file_digest(arguments.dataset),
-            "split_sha256": file_digest(SPLIT_FIXTURE),
+            "split_sha256": file_digest(arguments.split),
             "pricing_valid_until": plan.pricing.valid_until.isoformat(),
         }
     )
@@ -572,6 +579,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         description="Gemini pilot adapter for lineage classification; runs only with an approval",
     )
     parser.add_argument("--dataset", type=Path, default=FIXTURE)
+    parser.add_argument("--split", type=Path, default=SPLIT_FIXTURE)
     parser.add_argument("--plan", type=Path, default=PILOT_FIXTURE)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser(

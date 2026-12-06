@@ -32,15 +32,21 @@ def unit(vector: Sequence[float]) -> tuple[float, ...]:
     return tuple(round(value / norm, 6) for value in vector)
 
 
-def build(texts: Sequence[str], settings: Settings) -> EmbeddingStore:
+def build(
+    texts: Sequence[str], settings: Settings, existing: EmbeddingStore | None = None
+) -> EmbeddingStore:
     embedder = settings.memory.embedder
+    if existing is not None and (existing.model, existing.dim) != (embedder.model, embedder.dim):
+        raise ValueError("the stored embeddings come from another model; rebuild into a new file")
+    known = existing.vectors if existing is not None else {}
+    texts = [text for text in texts if text_digest(text) not in known]
     client = OpenAI(
         base_url=str(embedder.resolved_base_url),
         api_key=require_secret(embedder.api_key, ConfigKey.MEMORY_EMBEDDER_API_KEY),
         timeout=embedder.timeout_seconds,
         max_retries=embedder.max_retries,
     )
-    vectors: dict[str, tuple[float, ...]] = {}
+    vectors: dict[str, tuple[float, ...]] = dict(known)
     for start in range(0, len(texts), BATCH):
         batch = texts[start : start + BATCH]
         response = client.embeddings.create(model=embedder.model, input=list(batch))
@@ -54,7 +60,12 @@ def missing(dataset: LineageDataset, store: EmbeddingStore) -> tuple[str, ...]:
 
 
 def _build_command(arguments: argparse.Namespace) -> int:
-    store = build(claim_texts(load_dataset(arguments.dataset)), Settings())
+    existing = (
+        EmbeddingStore.model_validate_json(arguments.out.read_text(encoding="utf-8"))
+        if arguments.out.exists()
+        else None
+    )
+    store = build(claim_texts(load_dataset(arguments.dataset)), Settings(), existing)
     arguments.out.write_text(store.model_dump_json() + "\n", encoding="utf-8")
     sys.stdout.write(json.dumps({"model": store.model, "vectors": len(store.vectors)}) + "\n")
     return 0
@@ -63,7 +74,7 @@ def _build_command(arguments: argparse.Namespace) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m evals._lineage_embeddings",
-        description="Embed every benchmark claim with the configured memory embedder",
+        description="Add embeddings for the claims of a dataset that the store does not hold yet",
     )
     parser.add_argument("--dataset", type=Path, default=FIXTURE)
     parser.add_argument("--out", type=Path, default=EMBEDDINGS)

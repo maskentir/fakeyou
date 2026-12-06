@@ -22,6 +22,7 @@ from pydantic import (
 from evals._decision_lineage import (
     FIXTURE,
     RELATIONSHIPS,
+    SPLIT_FIXTURE,
     Label,
     LineageDataset,
     LineageSplit,
@@ -787,8 +788,11 @@ def pilot_scope(
     )
 
 
-def plan_report(dataset: LineageDataset, plan: PilotPlan) -> dict[str, object]:
-    pairs, calls = pilot_scope(dataset, plan)
+def plan_report(
+    dataset: LineageDataset, plan: PilotPlan, split: LineageSplit | None = None
+) -> dict[str, object]:
+    split = split or load_split()
+    pairs, calls = pilot_scope(dataset, plan, split)
     inputs = [estimate_input_tokens(call.request) for call in calls]
     worst_input = sum(inputs)
     worst_output = len(calls) * plan.caps.max_output_tokens_per_call
@@ -803,7 +807,7 @@ def plan_report(dataset: LineageDataset, plan: PilotPlan) -> dict[str, object]:
         ),
         "candidate_pool": {
             "partition": plan.partition,
-            "claims": len(partition_claims(load_split(), plan.partition)),
+            "claims": len(partition_claims(split, plan.partition)),
         },
         "calls": len(calls),
         "candidates_compared": sum(len(call.candidates) for call in calls),
@@ -882,6 +886,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         description="Offline lineage classifier pilot: plan and cassette replay, no provider calls",
     )
     parser.add_argument("--dataset", type=Path, default=FIXTURE)
+    parser.add_argument("--split", type=Path, default=SPLIT_FIXTURE)
     parser.add_argument("--plan", type=Path, default=PILOT_FIXTURE)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("plan", help="Calls, token estimates and worst-case spend of the pilot")
@@ -890,9 +895,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     arguments = parser.parse_args(argv)
     dataset = load_dataset(arguments.dataset)
     plan = load_plan(arguments.plan)
+    split = load_split(arguments.split)
     commands_run: dict[str, Callable[[], Mapping[str, object]]] = {
-        "plan": lambda: plan_report(dataset, plan),
-        "replay": lambda: replay_report(dataset, plan, ReplayProvider.load(arguments.cassette)),
+        "plan": lambda: plan_report(dataset, plan, split),
+        "replay": lambda: replay_report(
+            dataset, plan, ReplayProvider.load(arguments.cassette), split=split
+        ),
     }
     _write(commands_run[arguments.command]())
     return 0
