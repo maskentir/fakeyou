@@ -110,6 +110,15 @@ with the review time. Repeating the same review is `unchanged` and writes
 nothing; a different review replaces the earlier one. An unknown meeting,
 suggestion or missing file answers 404.
 
+`GET /v1/decisions/lineage/review-statistics` measures the classifier by the
+owner's reviews across all of the owner's meetings, one tally per classifier
+identity (provider, model, prompt and validator version, retrieval) and
+relationship: `accepted`, `rejected`, `pending` and `stale` (pending, but its
+source changed since it was suggested), with `acceptance_rate` =
+accepted / (accepted + rejected), `null` before the first review. A review keeps
+counting after its source changes, because it judged what was suggested.
+`unreadable_suggestion_files` counts suggestion files that fail validation.
+
 Debriefs written before extraction set `approval_claim` leave it unassessed, and
 the classifier abstains on every supersession that touches them.
 `POST /v1/decisions/lineage/{meeting_id}/approval-flags` queues a

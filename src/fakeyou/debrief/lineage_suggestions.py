@@ -351,6 +351,69 @@ def load_record_view(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class ReviewTally:
+    classifier: ClassifierIdentity
+    relationship: SuggestedRelationship
+    accepted: int
+    rejected: int
+    pending: int
+    stale: int
+
+    @property
+    def acceptance(self) -> float | None:
+        reviewed = self.accepted + self.rejected
+        return self.accepted / reviewed if reviewed else None
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewStatistics:
+    tallies: tuple[ReviewTally, ...]
+    meetings: int
+    unreadable: int
+
+
+def review_statistics(
+    scopes: Sequence[MeetingScope], record_path_for: Callable[[str], Path]
+) -> ReviewStatistics:
+    register = build_register(scopes, record_path_for, RegisterQuery())
+    records = {record.record_id: record for record in register.records}
+    counts: dict[tuple[ClassifierIdentity, SuggestedRelationship], Counter[str]] = {}
+    sources = [read_suggestions(scope, record_path_for(scope.meeting_id)) for scope in scopes]
+    for source in sources:
+        document = source.document
+        if document is None:
+            continue
+        for suggestion in document.suggestions:
+            tally = counts.setdefault((document.classifier, suggestion.relationship), Counter())
+            review = suggestion.review.state
+            current = suggestion_state(document, suggestion, records) == "current"
+            tally[review if review != "pending" or current else "stale"] += 1
+    return ReviewStatistics(
+        tallies=tuple(
+            ReviewTally(
+                classifier=classifier,
+                relationship=relationship,
+                accepted=tally["accepted"],
+                rejected=tally["rejected"],
+                pending=tally["pending"],
+                stale=tally["stale"],
+            )
+            for (classifier, relationship), tally in sorted(
+                counts.items(),
+                key=lambda item: (
+                    item[0][0].model,
+                    item[0][0].prompt_version,
+                    item[0][0].validator_version,
+                    item[0][1],
+                ),
+            )
+        ),
+        meetings=sum(source.document is not None for source in sources),
+        unreadable=sum(source.availability == "invalid" for source in sources),
+    )
+
+
 ReviewDecision = Literal["accepted", "rejected"]
 ReviewOutcome = Literal["reviewed", "unchanged"]
 

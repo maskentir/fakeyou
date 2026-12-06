@@ -13,6 +13,9 @@
     "/v1/decisions": [
       "get"
     ],
+    "/v1/decisions/lineage/review-statistics": [
+      "get"
+    ],
     "/v1/decisions/lineage/{meeting_id}": [
       "put"
     ],
@@ -131,6 +134,7 @@
     "LineageImported",
     "LineageMeetingView",
     "LineageQueued",
+    "LineageReviewStatistics",
     "LineageSuggestionView",
     "MeetingCoverageView",
     "MemoryInitView",
@@ -141,6 +145,7 @@
     "OwnerModelView",
     "PersonaProfile",
     "ProposalEvidenceView",
+    "ReviewTallyView",
     "RevisionEvidenceView",
     "SessionCreate",
     "SessionView",
