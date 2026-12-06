@@ -215,3 +215,13 @@ items, so a pass shows the prompt fixes the observed cases without broad
 over-flagging; it does not show it generalizes. A held-out approval set is still
 needed before the backfill counts as measured. A failure ends this prompt line
 for now: no v3 without a new owner decision.
+
+**Result B2 (run after pre-registration commit 9a3cff49): passed.** 17/17
+approval claims flagged, including `inj1` and `vendor_vague`; 0 refused, 35/35
+answered; 1 false positive, `dfreeze_that` ("Yang itu tetap jalan", "That one
+still goes ahead"), the price of the "may go ahead" clause. 35 calls, 14,430
+input and 2,460 output tokens, $0.0200. Record:
+`evals/fixtures/lineage-production-adapters/backfill-v2-*`.
+
+The backfill may run on stored debriefs once the flag is turned on; until a
+held-out approval set exists it is a development result, as stated above.
