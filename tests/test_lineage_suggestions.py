@@ -16,6 +16,7 @@ from fakeyou.debrief.lineage_suggestions import (
     Suggestion,
     SuggestionReview,
     publish_suggestions,
+    read_suggestions,
     suggestion_for,
     suggestions_path,
 )
@@ -35,6 +36,14 @@ from tests.test_lineage import (
     imported,
     lineage,
     seed,
+)
+from tests.test_lineage_suggest import (
+    IDENTITY,
+    SCOPES,
+    ScriptedModel,
+    paths,
+    postgres_versus_mysql,
+    suggest,
 )
 
 GENERATED = datetime(2026, 10, 11, tzinfo=UTC)
@@ -332,3 +341,63 @@ async def test_a_locked_meeting_refuses_the_review_and_keeps_the_file(
 
     assert body["error"]["code"] == "decision_lineage.locked"
     assert suggestions_path(later_path).read_bytes() == stored
+
+
+async def review_statistics_view(api: MemoryHarness) -> dict[str, Any]:
+    response = await api.get("/v1/decisions/lineage/review-statistics")
+    assert response.status_code == 200, response.text
+    body: dict[str, Any] = response.json()
+    return body
+
+
+async def test_review_statistics_count_reviews_per_classifier_and_label(
+    api: MemoryHarness,
+) -> None:
+    seed(api, FIRST, EARLY)
+    seed(api, SECOND, LATE)
+    first = await suggest(api, ScriptedModel(postgres_versus_mysql("potential_contradiction")))
+
+    pending = await review_statistics_view(api)
+    document = read_suggestions(SCOPES[1], paths(api)(SECOND)).document
+    assert document is not None
+    [suggestion] = document.suggestions
+    reviewed = await api.post(
+        f"/v1/decisions/lineage/{SECOND}/suggestions/{suggestion.suggestion_id}",
+        json={"review": "rejected", "replaces": first.revision},
+    )
+    assert reviewed.status_code == 200, reviewed.text
+    after = await review_statistics_view(api)
+
+    assert (pending["meetings_with_suggestions"], pending["unreadable_suggestion_files"]) == (1, 0)
+    [before_tally] = pending["tallies"]
+    assert (before_tally["pending"], before_tally["acceptance_rate"]) == (1, None)
+    [tally] = after["tallies"]
+    assert {key: tally[key] for key in ("relationship", "prompt_version", "model")} == {
+        "relationship": "potential_contradiction",
+        "prompt_version": IDENTITY.prompt_version,
+        "model": IDENTITY.model,
+    }
+    assert (tally["accepted"], tally["rejected"], tally["pending"], tally["acceptance_rate"]) == (
+        0,
+        1,
+        0,
+        0.0,
+    )
+
+
+async def test_a_pending_suggestion_whose_source_changed_counts_as_stale(
+    api: MemoryHarness,
+) -> None:
+    seed(api, FIRST, EARLY)
+    seed(api, SECOND, LATE)
+    await suggest(api, ScriptedModel(postgres_versus_mysql("related_discussion")))
+    seed(
+        api,
+        SECOND,
+        LATE,
+        items=[item for item in MEETINGS[SECOND]["items"] if item["text"] != MYSQL],
+    )
+
+    [tally] = (await review_statistics_view(api))["tallies"]
+
+    assert (tally["pending"], tally["stale"]) == (0, 1)

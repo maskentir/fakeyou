@@ -33,11 +33,13 @@ from fakeyou.debrief.lineage_suggestions import (
     ReviewCommand,
     ReviewOutcome,
     ReviewState,
+    ReviewStatistics,
     SuggestionAccounting,
     SuggestionCoverage,
     SuggestionEntry,
     SuggestionReviewRequest,
     load_record_view,
+    review_statistics,
     review_suggestion,
 )
 from fakeyou.debrief.register import (
@@ -542,3 +544,54 @@ async def backfill_decision_approval_flags(
         raise FakeYouError(ErrorCode.DECISION_LINEAGE_DISABLED)
     job_id = await require_jobs(queue).defer_approval_backfill(meeting_id=meeting_id)
     return LineageQueued(meeting_id=meeting_id, status="queued", job_id=job_id)
+
+
+class ReviewTallyView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    provider: str
+    model: str
+    prompt_version: str
+    validator_version: str
+    retrieval: str
+    relationship: str
+    accepted: int
+    rejected: int
+    pending: int
+    stale: int
+    acceptance_rate: float | None
+
+
+class LineageReviewStatistics(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    meetings_with_suggestions: int
+    unreadable_suggestion_files: int
+    tallies: tuple[ReviewTallyView, ...]
+
+    @classmethod
+    def of(cls, statistics: ReviewStatistics) -> "LineageReviewStatistics":
+        return cls(
+            meetings_with_suggestions=statistics.meetings,
+            unreadable_suggestion_files=statistics.unreadable,
+            tallies=tuple(
+                ReviewTallyView(
+                    **tally.classifier.model_dump(),
+                    relationship=tally.relationship,
+                    accepted=tally.accepted,
+                    rejected=tally.rejected,
+                    pending=tally.pending,
+                    stale=tally.stale,
+                    acceptance_rate=tally.acceptance,
+                )
+                for tally in statistics.tallies
+            ),
+        )
+
+
+@router.get("/lineage/review-statistics", response_model=LineageReviewStatistics)
+async def read_lineage_review_statistics(
+    owner: Annotated[OwnerRecords, Depends(owner_records)],
+) -> LineageReviewStatistics:
+    statistics = await asyncio.to_thread(review_statistics, owner.scopes, owner.record_path_for)
+    return LineageReviewStatistics.of(statistics)
