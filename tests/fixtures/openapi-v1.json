@@ -16,6 +16,9 @@
     "/v1/decisions/lineage/{meeting_id}": [
       "put"
     ],
+    "/v1/decisions/lineage/{meeting_id}/suggestions/{suggestion_id}": [
+      "post"
+    ],
     "/v1/decisions/{record_id}/lineage": [
       "get"
     ],
@@ -136,6 +139,8 @@
     "SessionView",
     "SkippedImportView",
     "SuggestionAccountingView",
+    "SuggestionReviewRequest",
+    "SuggestionReviewed",
     "TypedAssertionView",
     "ValidationError"
   ]

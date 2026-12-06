@@ -87,6 +87,17 @@ comparisons; those are not listed. Each meeting reports `suggestions` and
 reviewed the relationship, not that any decision was approved. Nothing writes
 suggestions yet; the classifier is disabled.
 
+The owner reviews one suggestion with
+`POST /v1/decisions/lineage/{meeting_id}/suggestions/{suggestion_id}` and
+`{"review": "accepted" | "rejected", "replaces": <suggestions_revision>}`. The
+review holds the meeting's `lineage` lock (`decision_lineage.locked`, 409, while
+another operation holds it), refuses a stale revision
+(`decision_lineage.revision_stale`, 409) and a suggestion that is no longer
+current (`lineage_suggestion_not_current`, 400), and writes the file atomically
+with the review time. Repeating the same review is `unchanged` and writes
+nothing; a different review replaces the earlier one. An unknown meeting,
+suggestion or missing file answers 404.
+
 ## Owner model and persona
 
 The owner model is what the twin may stand behind on the owner's behalf:

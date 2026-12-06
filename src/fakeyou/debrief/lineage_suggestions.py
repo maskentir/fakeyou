@@ -41,6 +41,7 @@ from fakeyou.debrief.register import (
     short_digest,
 )
 from fakeyou.persistence.files import write_atomically
+from fakeyou.persistence.ingestion_status import RecordLockError, record_lock
 from fakeyou.persistence.layout import MeetingDir
 
 SUGGESTIONS_SCHEMA_VERSION = "decision_lineage_suggestions/v1"
@@ -344,3 +345,108 @@ def load_record_view(
             [read_suggestions(scope, record_path_for(scope.meeting_id)) for scope in twin_scopes],
         ),
     )
+
+
+ReviewDecision = Literal["accepted", "rejected"]
+ReviewOutcome = Literal["reviewed", "unchanged"]
+
+
+class SuggestionReviewRequest(BaseModel):
+    model_config = _STRICT
+
+    review: ReviewDecision
+    replaces: _Digest
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewCommand:
+    meeting_id: str
+    suggestion_id: str
+    request: SuggestionReviewRequest
+    reviewed_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewReceipt:
+    meeting_id: str
+    suggestion_id: str
+    review: SuggestionReview
+    revision: str
+    outcome: ReviewOutcome
+
+
+def _rejected(reason: str) -> FakeYouError:
+    return FakeYouError(ErrorCode.INPUT_INVALID, reason=reason)
+
+
+def _current_document(
+    scope: MeetingScope, record_path: Path, replaces: str
+) -> tuple[LineageSuggestions, str]:
+    source = read_suggestions(scope, record_path)
+    if source.availability == "missing":
+        raise FakeYouError(ErrorCode.API_NOT_FOUND)
+    if source.document is None or source.revision is None:
+        raise _rejected("lineage_suggestions_invalid")
+    if replaces != source.revision:
+        raise FakeYouError(
+            ErrorCode.DECISION_LINEAGE_REVISION_STALE,
+            meeting_id=scope.meeting_id,
+            revision=source.revision,
+            expected=replaces,
+        )
+    return source.document, source.revision
+
+
+def _review_locked(
+    scopes: Sequence[MeetingScope],
+    record_path_for: Callable[[str], Path],
+    scope: MeetingScope,
+    command: ReviewCommand,
+) -> ReviewReceipt:
+    record_path = record_path_for(scope.meeting_id)
+    document, revision = _current_document(scope, record_path, command.request.replaces)
+    position = next(
+        (
+            index
+            for index, item in enumerate(document.suggestions)
+            if item.suggestion_id == command.suggestion_id
+        ),
+        None,
+    )
+    if position is None:
+        raise FakeYouError(ErrorCode.API_NOT_FOUND)
+    suggestion = document.suggestions[position]
+    register = build_register(scopes, record_path_for, RegisterQuery())
+    records = {record.record_id: record for record in register.records}
+    if suggestion_state(document, suggestion, records) != "current":
+        raise _rejected("lineage_suggestion_not_current")
+    if suggestion.review.state == command.request.review:
+        return ReviewReceipt(
+            scope.meeting_id, command.suggestion_id, suggestion.review, revision, "unchanged"
+        )
+    review = SuggestionReview(state=command.request.review, reviewed_at=command.reviewed_at)
+    reviewed = list(document.suggestions)
+    reviewed[position] = suggestion.model_copy(update={"review": review})
+    published = publish_suggestions(
+        record_path, document.model_copy(update={"suggestions": tuple(reviewed)})
+    )
+    return ReviewReceipt(scope.meeting_id, command.suggestion_id, review, published, "reviewed")
+
+
+def review_suggestion(
+    scopes: Sequence[MeetingScope],
+    record_path_for: Callable[[str], Path],
+    command: ReviewCommand,
+) -> ReviewReceipt:
+    scope = next((item for item in scopes if item.meeting_id == command.meeting_id), None)
+    if scope is None:
+        raise FakeYouError(ErrorCode.API_NOT_FOUND)
+    try:
+        with record_lock(record_path_for(command.meeting_id), purpose="lineage"):
+            return _review_locked(scopes, record_path_for, scope, command)
+    except RecordLockError as error:
+        if error.code is not ErrorCode.RECORD_LOCKED:
+            raise
+        raise FakeYouError(
+            ErrorCode.DECISION_LINEAGE_LOCKED, meeting_id=command.meeting_id
+        ) from None
