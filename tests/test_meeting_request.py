@@ -153,11 +153,6 @@ def test_a_request_that_honours_every_rule_raises_nothing() -> None:
             id="memory-without-converse",
         ),
         pytest.param(
-            {"conversation": False},
-            ErrorCode.MEETING_PERSONA_REQUIRES_CONVERSE,
-            id="persona-without-converse",
-        ),
-        pytest.param(
             {"memory": True, "persona_path": None},
             ErrorCode.MEETING_MEMORY_REQUIRES_PERSONA,
             id="memory-without-persona",

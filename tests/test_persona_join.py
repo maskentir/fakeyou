@@ -61,24 +61,6 @@ def replying(reply: str) -> ToolCallingFakeModel:
     return ToolCallingFakeModel(responses=[AIMessage(content=reply)])
 
 
-async def test_join_persona_requires_converse(
-    join: Callable[..., Any], settings: Settings, tmp_path: Path
-) -> None:
-    with pytest.raises(
-        FakeYouError, match=message_pattern(ErrorCode.MEETING_PERSONA_REQUIRES_CONVERSE)
-    ) as caught:
-        await join(
-            MEET_LINK,
-            **persona_join_arguments(
-                settings,
-                audio_enabled=False,
-                conversation_enabled=False,
-                persona_path=write_persona(tmp_path),
-            ),
-        )
-    assert caught.value.code is ErrorCode.MEETING_PERSONA_REQUIRES_CONVERSE
-
-
 async def test_join_memory_requires_persona(
     join: Callable[..., Any], settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:

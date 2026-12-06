@@ -40,7 +40,6 @@ class ErrorCode(StrEnum):
     MEETING_SPEAK_REQUIRES_AUDIO = "meeting.speak_requires_audio"
     MEETING_CONVERSE_REQUIRES_AUDIO = "meeting.converse_requires_audio"
     MEETING_MEMORY_REQUIRES_CONVERSE = "meeting.memory_requires_converse"
-    MEETING_PERSONA_REQUIRES_CONVERSE = "meeting.persona_requires_converse"
     MEETING_MEMORY_REQUIRES_PERSONA = "meeting.memory_requires_persona"
     MEETING_BRIEF_REQUIRES_CONVERSE = "meeting.brief_requires_converse"
     MEETING_BRIEF_REQUIRES_PERSONA = "meeting.brief_requires_persona"
@@ -322,9 +321,6 @@ CATALOG: dict[ErrorCode, ErrorSpec] = {
     ),
     ErrorCode.MEETING_MEMORY_REQUIRES_CONVERSE: ErrorSpec(
         "--memory requires --converse", ExitCode.INPUT_REJECTED
-    ),
-    ErrorCode.MEETING_PERSONA_REQUIRES_CONVERSE: ErrorSpec(
-        "--persona requires --converse", ExitCode.INPUT_REJECTED
     ),
     ErrorCode.MEETING_MEMORY_REQUIRES_PERSONA: ErrorSpec(
         "--memory requires --persona", ExitCode.INPUT_REJECTED

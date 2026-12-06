@@ -119,20 +119,35 @@ async def _load_join_context(
                     brief.permissions & {"meet_act", "meet_chat", "meet_leave"}
                 ),
             )
-            owner_model = request.owner_model
-            meeting_context = MeetingContext(
-                schema_version="meeting_context/v1",
-                brief=brief,
-                brief_sha256=brief_digest(brief),
-                persona_sha256=persona_digest(profile),
-                owner_model_version=owner_model.version if owner_model is not None else None,
-                owner_model_sha256=(
-                    owner_model_digest(owner_model) if owner_model is not None else None
+            meeting_context = _meeting_context(brief, profile, request)
+        elif not request.conversation_enabled:
+            meeting_context = _meeting_context(
+                MeetingBrief(
+                    schema_version="meeting_brief/v2",
+                    owner_id=config.owner_id,
+                    twin_id=config.twin_id,
+                    meeting_id=config.meeting_id,
                 ),
+                profile,
+                request,
             )
         if not request.twin_name:
             config = replace(config, twin_name=profile.display_name)
     return profile, brief, meeting_context, config
+
+
+def _meeting_context(
+    brief: MeetingBrief, profile: PersonaProfile, request: JoinRequest
+) -> MeetingContext:
+    owner_model = request.owner_model
+    return MeetingContext(
+        schema_version="meeting_context/v1",
+        brief=brief,
+        brief_sha256=brief_digest(brief),
+        persona_sha256=persona_digest(profile),
+        owner_model_version=owner_model.version if owner_model is not None else None,
+        owner_model_sha256=owner_model_digest(owner_model) if owner_model is not None else None,
+    )
 
 
 async def _load_brief(path: Path, config: SessionConfig) -> MeetingBrief:

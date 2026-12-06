@@ -78,8 +78,6 @@ def _check_conversation_flags(
         raise FakeYouError(ErrorCode.MEETING_CONVERSE_REQUIRES_AUDIO)
     if memory and not conversation:
         raise FakeYouError(ErrorCode.MEETING_MEMORY_REQUIRES_CONVERSE)
-    if persona_path is not None and not conversation:
-        raise FakeYouError(ErrorCode.MEETING_PERSONA_REQUIRES_CONVERSE)
     if memory and persona_path is None:
         raise FakeYouError(ErrorCode.MEETING_MEMORY_REQUIRES_PERSONA)
 
