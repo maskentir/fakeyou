@@ -73,9 +73,13 @@ async def run_lineage_job(deps: LineageDeps, meeting_id: str) -> SuggestOutcome 
     if not settings.lineage.enabled:
         logger.info("lineage suggestion for %s skipped: classification is disabled", meeting_id)
         return None
+    scopes = await owner_scopes(deps.store, meeting_id)
+    if not scopes:
+        logger.warning("lineage suggestion for %s skipped: the meeting has no session", meeting_id)
+        return None
     root = settings.paths.record_dir
     return await suggest_lineage(
-        await owner_scopes(deps.store, meeting_id),
+        scopes,
         lambda meeting: meeting_record_path(root, parse_session_id(meeting, field="meeting_id")),
         meeting_id,
         deps.ports(settings),

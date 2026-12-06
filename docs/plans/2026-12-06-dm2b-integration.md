@@ -225,3 +225,21 @@ input and 2,460 output tokens, $0.0200. Record:
 
 The backfill may run on stored debriefs once the flag is turned on; until a
 held-out approval set exists it is a development result, as stated above.
+
+## Activation in local development (owner override, 2026-12-06)
+
+The cross-model held-out gate failed (see the classifier plan). The owner then
+approved turning `FAKEYOU_LINEAGE__ENABLED` on in local development anyway:
+suggestions stay pending and owner-reviewed, never approvals, and the owner's
+accept/reject decisions become real evaluation data. The status is "gate failed,
+owner override"; no other environment is affected.
+
+- `.env` backed up and the flag set; the image rebuilt from 66639d21; `api`,
+  `worker-debrief` and the new `worker-lineage` recreated (`worker-sessions` was
+  left running).
+- The approval backfill (prompt v2) ran on the 9 stored debriefs: 9 jobs
+  succeeded, 18 items assessed, 1 approval claim, none left unassessed.
+- Suggestion jobs found no session for any of the 9 meetings: `meeting_sessions`
+  is empty in the dev database, so those records have no owner and cannot be
+  scoped. Lineage will run on debriefs of new sessions. A job for a meeting
+  without a session now finishes without retrying instead of failing three times.
