@@ -51,7 +51,9 @@ def test_the_gate_run_replays_to_its_committed_failure() -> None:
     committed = json.loads((record / "replay-report.json").read_text(encoding="utf-8"))
 
     assert json.loads(json.dumps(report, sort_keys=True)) == committed
-    assert report["pipeline"]["calls"] == 93  # type: ignore[index]
+    pipeline = report["pipeline"]
+    assert isinstance(pipeline, dict)
+    assert pipeline["calls"] == 93
     assert report["gate_failures"] == [
         "potential_supersession precision 0.8571428571428571 < 0.9",
         "no_established_relationship precision 0.7777777777777778 < 0.8",
