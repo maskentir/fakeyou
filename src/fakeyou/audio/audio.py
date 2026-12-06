@@ -837,6 +837,14 @@ def _on_stt_lost(
     session.stt_lost(fault)
 
 
+def _initialization_failure(error: Exception, faults: FaultReporter | None) -> MeetingAudioError:
+    if not isinstance(error, SttProviderRejected):
+        return MeetingAudioError("meeting audio initialization failed")
+    if faults is not None:
+        faults.record(error.fault)
+    return MeetingAudioError(f"meeting audio initialization failed: STT {error.fault.kind}")
+
+
 def _stt_fault(error: BaseException) -> ProviderFault:
     if isinstance(error, SttProviderRejected):
         return error.fault
@@ -996,7 +1004,7 @@ async def open_meeting_audio(
         except TimeoutError:
             raise MeetingAudioError("meeting audio startup timed out") from None
         except (OSError, RuntimeError, ValueError, CaptureError, TranscriptionError) as error:
-            raise MeetingAudioError("meeting audio initialization failed") from error
+            raise _initialization_failure(error, diagnostics.faults) from error
         session.raise_if_failed()
         yield session
     finally:
@@ -1137,7 +1145,7 @@ async def open_stream_audio(
         except TimeoutError:
             raise MeetingAudioError("meeting audio startup timed out") from None
         except (OSError, RuntimeError, ValueError, CaptureError, TranscriptionError) as error:
-            raise MeetingAudioError("meeting audio initialization failed") from error
+            raise _initialization_failure(error, diagnostics.faults) from error
         session.raise_if_failed()
         yield session
     finally:

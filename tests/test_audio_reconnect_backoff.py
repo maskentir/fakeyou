@@ -278,3 +278,40 @@ async def test_a_provider_quota_rejection_fails_the_session_on_the_first_reconne
     finally:
         gate.set()
         await runner_task
+
+
+class _QuotaRejectedAtStartSTT(FakeSTT):
+    @override
+    async def start(self) -> None:
+        self.started += 1
+        raise SttProviderRejected(
+            rejection_fault("rate_limit_error", "subscription_quota_exceeded")
+        )
+
+
+async def test_a_provider_quota_rejection_at_start_names_the_fault(
+    journal: RecordingJournal,
+) -> None:
+    from fakeyou.observability.faults import FaultReporter
+
+    reporter = FaultReporter(journal=journal)
+
+    async def on_transcript(frame: TranscriptUpdate) -> None:
+        del frame
+
+    with pytest.raises(MeetingAudioError, match="STT payment_required"):
+        async with open_meeting_audio(
+            source=FakeCapture(),
+            callbacks=StreamCallbacks(on_transcript),
+            components=StreamComponents(stt=_QuotaRejectedAtStartSTT(), playback=FakePlayback()),
+            diagnostics=Diagnostics(faults=reporter),
+            policy=StreamPolicy(
+                speech=SpeechPipelineSettings(
+                    stt_settings=STTSettings(api_key=SecretStr("muse-secret")),
+                    tts_settings=OpenAITTS(api_key=SecretStr("openai-secret")),
+                )
+            ),
+        ):
+            pass
+
+    assert reporter.total() == 1
