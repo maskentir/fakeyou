@@ -24,7 +24,14 @@ from fakeyou.debrief.lineage import (
     LineageOutcome,
     Relationship,
     import_lineage,
-    load_record_lineage,
+)
+from fakeyou.debrief.lineage_suggestions import (
+    ClassifierIdentity,
+    ReviewState,
+    SuggestionAccounting,
+    SuggestionCoverage,
+    SuggestionEntry,
+    load_record_view,
 )
 from fakeyou.debrief.register import (
     Attribution,
@@ -207,6 +214,62 @@ class LineageAccountingView(BaseModel):
         return cls.model_validate(accounting, from_attributes=True)
 
 
+class LineageSuggestionView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    suggestion_id: str
+    relationship: Relationship
+    direction: Direction
+    earlier_record_id: str
+    later_record_id: str
+    other: DecisionRecordView
+    earlier_evidence: tuple[str, ...]
+    later_evidence: tuple[str, ...]
+    method: Literal["machine_suggested"]
+    classifier: ClassifierIdentity
+    generated_at: AwareDatetime
+    revision: str
+    review_status: ReviewState
+    reviewed_at: AwareDatetime | None
+    authority: Literal["derived_candidate"]
+    owner_approved: Literal[False]
+
+    @classmethod
+    def of(cls, entry: SuggestionEntry) -> "LineageSuggestionView":
+        return cls(
+            suggestion_id=entry.suggestion_id,
+            relationship=entry.relationship,
+            direction=entry.direction,
+            earlier_record_id=entry.earlier.record_id,
+            later_record_id=entry.later.record_id,
+            other=DecisionRecordView.of(entry.other),
+            earlier_evidence=entry.earlier_evidence,
+            later_evidence=entry.later_evidence,
+            method="machine_suggested",
+            classifier=entry.classifier,
+            generated_at=entry.generated_at,
+            revision=entry.revision,
+            review_status=entry.review.state,
+            reviewed_at=entry.review.reviewed_at,
+            authority="derived_candidate",
+            owner_approved=False,
+        )
+
+
+class SuggestionAccountingView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    pending: int
+    accepted: int
+    rejected: int
+    invalidated: int
+    unresolved: int
+
+    @classmethod
+    def of(cls, accounting: SuggestionAccounting) -> "SuggestionAccountingView":
+        return cls.model_validate(accounting, from_attributes=True)
+
+
 class LineageMeetingView(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -215,16 +278,22 @@ class LineageMeetingView(BaseModel):
     debrief: DebriefAvailability
     lineage: LineageAvailability
     lineage_revision: str | None
+    suggestions: LineageAvailability
+    suggestions_revision: str | None
     source_limitations: tuple[str, ...]
 
     @classmethod
-    def of(cls, coverage: LineageCoverage) -> "LineageMeetingView":
+    def of(
+        cls, coverage: LineageCoverage, suggestions: SuggestionCoverage | None
+    ) -> "LineageMeetingView":
         return cls(
             meeting_id=coverage.scope.meeting_id,
             meeting_created_at=coverage.scope.created_at,
             debrief=coverage.debrief,
             lineage=coverage.lineage,
             lineage_revision=coverage.lineage_revision,
+            suggestions=suggestions.availability if suggestions is not None else "missing",
+            suggestions_revision=suggestions.revision if suggestions is not None else None,
             source_limitations=coverage.source_limitations,
         )
 
@@ -235,6 +304,8 @@ class DecisionLineageView(BaseModel):
     record: DecisionRecordView
     comparisons: tuple[LineageComparisonView, ...]
     accounting: LineageAccountingView
+    suggestions: tuple[LineageSuggestionView, ...]
+    suggestion_accounting: SuggestionAccountingView
     meetings: tuple[LineageMeetingView, ...]
     next_cursor: str | None
 
@@ -321,9 +392,11 @@ async def read_decision_lineage(
     filters: Annotated[LineageFilter, Query()],
 ) -> DecisionLineageView:
     owner_id = _owner_id(principal)
-    lineage = await asyncio.to_thread(
-        load_record_lineage, await _scopes(store, owner_id), _record_paths(request), record_id
+    view = await asyncio.to_thread(
+        load_record_view, await _scopes(store, owner_id), _record_paths(request), record_id
     )
+    lineage, suggestions = view.lineage, view.suggestions
+    suggested = {coverage.scope.meeting_id: coverage for coverage in suggestions.meetings}
     page = register_page(
         lineage.entries,
         cursor=filters.cursor,
@@ -334,7 +407,12 @@ async def read_decision_lineage(
         record=DecisionRecordView.of(lineage.record),
         comparisons=tuple(LineageComparisonView.of(entry) for entry in page.records),
         accounting=LineageAccountingView.of(lineage.accounting),
-        meetings=tuple(LineageMeetingView.of(coverage) for coverage in lineage.meetings),
+        suggestions=tuple(LineageSuggestionView.of(entry) for entry in suggestions.entries),
+        suggestion_accounting=SuggestionAccountingView.of(suggestions.accounting),
+        meetings=tuple(
+            LineageMeetingView.of(coverage, suggested.get(coverage.scope.meeting_id))
+            for coverage in lineage.meetings
+        ),
         next_cursor=page.next_cursor,
     )
 

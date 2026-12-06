@@ -100,6 +100,7 @@
     "BriefItem",
     "ChatTurn",
     "ChatTurnView",
+    "ClassifierIdentity",
     "CuratedComparison",
     "DebriefQueued",
     "DebriefSubmit",
@@ -120,6 +121,7 @@
     "LineageImport",
     "LineageImported",
     "LineageMeetingView",
+    "LineageSuggestionView",
     "MeetingCoverageView",
     "MemoryInitView",
     "OwnerModelImportBody",
@@ -133,6 +135,7 @@
     "SessionCreate",
     "SessionView",
     "SkippedImportView",
+    "SuggestionAccountingView",
     "TypedAssertionView",
     "ValidationError"
   ]

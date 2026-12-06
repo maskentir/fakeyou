@@ -17,6 +17,7 @@ REPORT_FILE_NAME = "debrief.json"
 MARKDOWN_FILE_NAME = "debrief.md"
 ATTEMPT_FILE_NAME = "debrief-attempt.json"
 LINEAGE_FILE_NAME = "decision-lineage.json"
+SUGGESTIONS_FILE_NAME = "decision-lineage-suggestions.json"
 SLOTS_FILE_NAME = "slots.json"
 ANCHORS_FILE_NAME = "anchors.jsonl"
 AUDIO_DIR_NAME = "audio"
@@ -92,6 +93,10 @@ class MeetingDir:
     @property
     def decision_lineage(self) -> Path:
         return self.dir / LINEAGE_FILE_NAME
+
+    @property
+    def lineage_suggestions(self) -> Path:
+        return self.dir / SUGGESTIONS_FILE_NAME
 
     @property
     def debrief_attempt(self) -> Path:
