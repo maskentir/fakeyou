@@ -4,7 +4,14 @@
   "synthetic": true,
   "benchmark_status": "synthetic / single-curator / provisional evaluation benchmark",
   "provenance": "Claims, evidence and labels were written by a single curator (an AI coding assistant working for the engineering team, 2026-11-17) from invented meeting content. No second annotator has reviewed them, so agreement is unmeasured. Gold labels are curated evaluation judgments, not organizational decisions, and an oracle scoring well against them says nothing about a classifier's quality.",
-  "label_corrections": [],
+  "label_corrections": [
+    {
+      "pair_id": "pair-036",
+      "previous_label": "related_discussion",
+      "corrected_label": "potential_contradiction",
+      "reason": "Owner adjudication 2026-12-06: opening two SRE positions on 21 September means recruiting into Q4, which conflicts with the Q4 hiring freeze; the later meeting does not say the freeze was lifted."
+    }
+  ],
   "owner_id": "eval_owner",
   "twin_id": "eval_twin",
   "guidelines": {
@@ -3893,10 +3900,10 @@
       "id": "pair-036",
       "first": "hire1",
       "second": "hire3",
-      "label": "related_discussion",
+      "label": "potential_contradiction",
       "categories": [
         "cross_language",
-        "related"
+        "contradiction"
       ],
       "language": "mixed",
       "temporal_order": "strictly_earlier",
@@ -3908,7 +3915,7 @@
           "transcript:e5"
         ]
       },
-      "rationale": "Opening two SRE positions in September falls before the Q4 freeze; both discuss hiring and both can hold."
+      "rationale": "Positions opened in late September are filled during Q4, so opening them collides with the Q4 hiring freeze; neither meeting says which one stands."
     },
     {
       "id": "pair-037",

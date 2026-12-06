@@ -13,7 +13,8 @@ fixture records this as `benchmark_status`, with a `provenance` note. One
 curator wrote every claim, label and rationale. No second annotator has
 reviewed them, so agreement is unmeasured. The labels are curated evaluation
 judgments, not organizational decisions, and corrections to them must be
-recorded in `label_corrections` (there are none).
+recorded in `label_corrections`. There is one: the owner adjudicated pair 036
+from `related_discussion` to `potential_contradiction` on 2026-12-06.
 
 An oracle that replays the gold labels scores perfectly by construction. That
 only shows the scorer and gate work; it says nothing about how good any
@@ -735,6 +736,12 @@ against 0.90; every other measure passed, including retrieval recall 1.0,
 abstention 12/12 and the hard rules. One false supersession is a model error
 (pair 055), the other has a contestable gold label (pair 036). See
 `docs/reports/2026-12-06-dm2b-pilot-5-postmortem.md`.
+
+The owner adjudicated pair 036 as `potential_contradiction` on 2026-12-06. The
+correction does not change the outcome: the model's supersession is still
+wrong, so rescoring the recorded cassette against the corrected label gives the
+same precision, 16/18. The record keeps its pinned dataset and its committed
+report.
 
 Everything chosen so far, together, through natural retrieval: prompt v3,
 validator v3, embedding retrieval, presented-pair scoring, on all 92
