@@ -12,6 +12,8 @@ REEMBED_QUEUE = "reembed"
 REEMBED_TASK = "reembed_twin"
 DEBRIEF_QUEUE = "debrief"
 DEBRIEF_TASK = "debrief_meeting"
+LINEAGE_QUEUE = "lineage"
+LINEAGE_TASK = "suggest_lineage"
 INGEST_QUEUE = "ingestion"
 INGEST_TASK = "ingest_meeting"
 INGEST_KINDS = ("ingest", "correct")
@@ -63,6 +65,13 @@ class JobQueue:
             DEBRIEF_TASK, queue=DEBRIEF_QUEUE, lock=f"debrief:{meeting_id}"
         )
         return await task.defer_async(meeting_id=meeting_id, force=force)
+
+    async def defer_lineage(self, *, meeting_id: str) -> int:
+        await self.open()
+        task = self._app.configure_task(
+            LINEAGE_TASK, queue=LINEAGE_QUEUE, lock=f"lineage:{meeting_id}"
+        )
+        return await task.defer_async(meeting_id=meeting_id)
 
     async def defer_ingest(self, *, meeting_id: str, kind: str, delay_seconds: float = 0) -> int:
         if kind not in INGEST_KINDS:

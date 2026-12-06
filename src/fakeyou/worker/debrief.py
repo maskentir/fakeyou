@@ -169,7 +169,16 @@ class DebriefWorker:
         finally:
             await self._push_journal_segments(meeting_id)
         logger.info("debrief job for %s finished", job.meeting_id)
+        if self._deps.settings.lineage.enabled and not outcome.cached:
+            await self._queue_lineage(job.meeting_id)
         return outcome
+
+    async def _queue_lineage(self, meeting_id: str) -> None:
+        _queued, error = await capture_error(
+            partial(self._queue.defer_lineage, meeting_id=meeting_id)
+        )
+        if error is not None:
+            logger.warning("queueing lineage for meeting %s failed: %s", meeting_id, error)
 
     async def _await_ingestion(self, meeting_id: str) -> None:
         deadline = time.monotonic() + DEBRIEF_INGESTION_WAIT_SECONDS

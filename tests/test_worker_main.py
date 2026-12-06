@@ -14,6 +14,7 @@ from fakeyou.transport.streams import StreamTransport
 from fakeyou.worker.consumer import WorkerConsumer
 from fakeyou.worker.debrief import DebriefWorker
 from fakeyou.worker.ingestion import IngestionWorker
+from fakeyou.worker.lineage import LineageWorker
 from fakeyou.worker.reembed import ReembedWorker
 from tests._session_status_fakes import MemorySessionStatus
 
@@ -89,17 +90,31 @@ async def test_debrief_role_runs_only_the_debrief_worker(
 
 
 @pytest.mark.usefixtures("settings")
+async def test_lineage_role_runs_only_the_lineage_worker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert await _started_roles(monkeypatch, "lineage") == [LineageWorker]
+
+
+@pytest.mark.usefixtures("settings")
 async def test_reembed_role_runs_only_the_reembed_worker(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     assert await _started_roles(monkeypatch, "reembed") == [ReembedWorker]
 
 
-@pytest.mark.parametrize("role", ["sessions", "ingestion", "debrief", "reembed"])
+@pytest.mark.parametrize("role", ["sessions", "ingestion", "debrief", "reembed", "lineage"])
 async def test_no_role_runs_more_than_one_consumer(
     monkeypatch: pytest.MonkeyPatch, role: str
 ) -> None:
-    assert worker_main.ROLES == ("sessions", "launcher", "ingestion", "debrief", "reembed")
+    assert worker_main.ROLES == (
+        "sessions",
+        "launcher",
+        "ingestion",
+        "debrief",
+        "reembed",
+        "lineage",
+    )
     assert len(await _started_roles(monkeypatch, role)) == 1
 
 

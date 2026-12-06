@@ -10,9 +10,11 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from fakeyou.api.auth import Principal, require_owner
 from fakeyou.api.sessions import SessionStore, now_iso, snapshot_store
+from fakeyou.api.status import queued_jobs, require_jobs
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.identifiers import IDENTIFIER_BODY, parse_session_id
 from fakeyou.config.settings import Settings
+from fakeyou.db.jobs import JobQueue
 from fakeyou.debrief.debrief_schema import ItemKind, ItemStatus, SourceKind
 from fakeyou.debrief.lineage import (
     Direction,
@@ -327,6 +329,14 @@ class LineageImported(BaseModel):
     outcome: LineageOutcome
 
 
+class LineageQueued(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    meeting_id: str
+    status: Literal["queued"]
+    job_id: int
+
+
 class SuggestionReviewed(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -500,3 +510,19 @@ async def review_lineage_suggestion(
         outcome=receipt.outcome,
         owner_approved=False,
     )
+
+
+@router.post("/lineage/{meeting_id}/suggest", status_code=202, response_model=LineageQueued)
+async def suggest_decision_lineage(
+    request: Request,
+    owner: Annotated[OwnerRecords, Depends(owner_records)],
+    meeting_id: str,
+    queue: Annotated[JobQueue | None, Depends(queued_jobs)],
+) -> LineageQueued:
+    if not any(scope.meeting_id == meeting_id for scope in owner.scopes):
+        raise FakeYouError(ErrorCode.API_NOT_FOUND)
+    settings: Settings = request.app.state.settings
+    if not settings.lineage.enabled:
+        raise FakeYouError(ErrorCode.DECISION_LINEAGE_DISABLED)
+    job_id = await require_jobs(queue).defer_lineage(meeting_id=meeting_id)
+    return LineageQueued(meeting_id=meeting_id, status="queued", job_id=job_id)

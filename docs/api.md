@@ -86,8 +86,18 @@ that are `invalidated` or `unresolved` by the same rules as curated
 comparisons; those are not listed. Each meeting reports `suggestions` and
 `suggestions_revision` next to `lineage`. A suggestion is a derived candidate:
 `owner_approved` is always false, and accepting one records that the owner
-reviewed the relationship, not that any decision was approved. Nothing writes
-suggestions yet; the classifier is disabled.
+reviewed the relationship, not that any decision was approved.
+
+Suggestions are written only while `FAKEYOU_LINEAGE__ENABLED` is true; it is off.
+`POST /v1/decisions/lineage/{meeting_id}/suggest` queues a `suggest_lineage` job
+on the `lineage` queue (202 with the job id), and a fresh debrief queues one
+itself. With the flag off the endpoint answers `decision_lineage.disabled` (409)
+and queues nothing, a debrief queues nothing, and a job already queued finishes
+without a model call. The `lineage` worker role (`worker-lineage` in compose) runs
+the job. It compares every
+claim of the meeting with the earlier claims of the same twin, writes the
+suggestions file under the meeting's `lineage` lock, keeps owner reviews that are
+still current and replaces pending suggestions.
 
 The owner reviews one suggestion with
 `POST /v1/decisions/lineage/{meeting_id}/suggestions/{suggestion_id}` and

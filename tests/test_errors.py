@@ -132,6 +132,7 @@ def test_exit_code_classification_is_deliberate() -> None:
         ErrorCode.DATABASE_URL_MISSING,
         ErrorCode.DECISION_LINEAGE_EXISTS,
         ErrorCode.DECISION_LINEAGE_REVISION_STALE,
+        ErrorCode.DECISION_LINEAGE_DISABLED,
         ErrorCode.DATABASE_URL_SCHEME,
         ErrorCode.DEBRIEF_CONTEXT_INVALID,
         ErrorCode.DEBRIEF_CONTEXT_TOO_LARGE,

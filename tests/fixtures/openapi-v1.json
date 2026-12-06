@@ -16,6 +16,9 @@
     "/v1/decisions/lineage/{meeting_id}": [
       "put"
     ],
+    "/v1/decisions/lineage/{meeting_id}/suggest": [
+      "post"
+    ],
     "/v1/decisions/lineage/{meeting_id}/suggestions/{suggestion_id}": [
       "post"
     ],
@@ -124,6 +127,7 @@
     "LineageImport",
     "LineageImported",
     "LineageMeetingView",
+    "LineageQueued",
     "LineageSuggestionView",
     "MeetingCoverageView",
     "MemoryInitView",

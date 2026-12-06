@@ -20,6 +20,7 @@ from fakeyou.worker.consumer import SnapshotStore, WorkerConsumer, WorkerDeps
 from fakeyou.worker.debrief import DebriefDeps, DebriefWorker, debrief_models
 from fakeyou.worker.ingestion import IngestionDeps, IngestionWorker
 from fakeyou.worker.launcher import LauncherDeps, SessionLauncher, create_session_jobs
+from fakeyou.worker.lineage import LineageDeps, LineageWorker, MeetingDirectory
 from fakeyou.worker.reembed import ReembedDeps, ReembedWorker, TwinDirectory
 
 SESSIONS_ROLE = "sessions"
@@ -27,7 +28,8 @@ LAUNCHER_ROLE = "launcher"
 INGESTION_ROLE = "ingestion"
 DEBRIEF_ROLE = "debrief"
 REEMBED_ROLE = "reembed"
-ROLES = (SESSIONS_ROLE, LAUNCHER_ROLE, INGESTION_ROLE, DEBRIEF_ROLE, REEMBED_ROLE)
+LINEAGE_ROLE = "lineage"
+ROLES = (SESSIONS_ROLE, LAUNCHER_ROLE, INGESTION_ROLE, DEBRIEF_ROLE, REEMBED_ROLE, LINEAGE_ROLE)
 
 
 class LongRunning(Protocol):
@@ -169,6 +171,19 @@ def role_consumers(role: str, shared: _Shared) -> list[LongRunning]:
                     store=shared.store,
                     shutdown=shared.shutdown,
                     objects=shared.objects,
+                ),
+                queue,
+            )
+        ]
+    if role == LINEAGE_ROLE:
+        queue = create_job_queue(shared.settings)
+        shared.exits.push_async_callback(queue.close)
+        return [
+            LineageWorker(
+                LineageDeps(
+                    settings=shared.settings,
+                    store=cast(MeetingDirectory, shared.store),
+                    shutdown=shared.shutdown,
                 ),
                 queue,
             )
