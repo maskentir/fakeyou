@@ -512,3 +512,22 @@ async def _observe(worker: MeetingWorker, state: str) -> str | None:
     return await worker.apply_observation(
         WatchdogCheck(observation=observation, events=(), next_check_seconds=5.0)
     )
+
+
+async def test_the_twin_joins_meet_under_a_name_labelled_as_ai(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    worker = _bare_worker(twin_name="Rani")
+    requested: list[str] = []
+
+    async def join(page: Any, request: Any, *_args: Any) -> JoinResult:
+        del page
+        requested.append(request.twin_name)
+        return JoinResult(status="admitted", detail="guest admitted to the call")
+
+    monkeypatch.setattr("fakeyou.orchestration.runtime.request_guest_join", join)
+    created = initial_lifecycle_state("owner", "twin", "meeting-1")
+    prepared = cast(LifecycleState, {**created, **await worker.prepare(created)})
+    await worker.join(prepared, JoinAttempt(number=1, last=False))
+
+    assert requested == ["Rani (AI)"]

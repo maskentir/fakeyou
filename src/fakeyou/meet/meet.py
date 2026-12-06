@@ -219,6 +219,16 @@ _VOID_TAGS = frozenset(
 )
 
 
+AI_LABEL = "(AI)"
+
+
+def meet_display_name(twin_name: str) -> str:
+    name = twin_name.strip()
+    if name.casefold().endswith(AI_LABEL.casefold()):
+        return name
+    return f"{name} {AI_LABEL}"
+
+
 @dataclass(frozen=True, slots=True)
 class GuestJoinRequest:
     link: str

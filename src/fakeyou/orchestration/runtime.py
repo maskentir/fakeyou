@@ -57,6 +57,7 @@ from fakeyou.meet.meet import (
     disable_meeting_camera,
     enable_meeting_microphone,
     leave_meeting,
+    meet_display_name,
     observe_call_state,
     request_guest_join,
     wait_for_mic_control,
@@ -298,7 +299,7 @@ class MeetingWorker:
     def _join_request(self) -> GuestJoinRequest:
         return GuestJoinRequest(
             link=self.config.link,
-            twin_name=self.config.twin_name,
+            twin_name=meet_display_name(self.config.twin_name),
             lobby_timeout_seconds=self.config.meeting.lobby_timeout_seconds,
             poll_interval_seconds=self.config.meeting.join_poll_seconds,
         )
@@ -677,7 +678,7 @@ class MeetingWorker:
                 failure_journal_every=self.config.audio.drain_failure_journal_every,
             ),
             sinks=ConsumerSink(faults=self.faults, journal=self.journal),
-            twin_name=self.config.twin_name,
+            twin_name=meet_display_name(self.config.twin_name),
         )
         await self.capture_drain.start()
         self.record("stream_capture_started", source="runtime")
