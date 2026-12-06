@@ -1,0 +1,38 @@
+[
+ {
+  "topic": "topic-02",
+  "first": "database-backup-restore-audit-restore",
+  "second": "database-backup-restore-predeploy-policy",
+  "label": "no_established_relationship",
+  "reasons": [
+   "pair database-backup-restore-audit-restore -> database-backup-restore-predeploy-policy: meeting times do not match temporal_order strictly_earlier"
+  ]
+ },
+ {
+  "topic": "topic-03",
+  "first": "feature-flag-cleanup-pricing-cleanup-assignment",
+  "second": "feature-flag-cleanup-cohort-chart-next-week",
+  "label": "no_established_relationship",
+  "reasons": [
+   "pair feature-flag-cleanup-pricing-cleanup-assignment -> feature-flag-cleanup-cohort-chart-next-week: both items are in the same meeting"
+  ]
+ },
+ {
+  "topic": "topic-11",
+  "first": "cloud-cost-budget-hearsay-approval",
+  "second": "cloud-cost-budget-not-approved",
+  "label": "potential_contradiction",
+  "reasons": [
+   "pair cloud-cost-budget-hearsay-approval -> cloud-cost-budget-not-approved: both items are in the same meeting"
+  ]
+ },
+ {
+  "topic": "topic-12",
+  "first": "release-approval-workflow-single-owner-approval",
+  "second": "release-approval-workflow-owner-only-from-next-month",
+  "label": "potential_supersession",
+  "reasons": [
+   "pair release-approval-workflow-single-owner-approval -> release-approval-workflow-owner-only-from-next-month: uses a defect meeting but is not abstain"
+  ]
+ }
+]

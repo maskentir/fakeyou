@@ -1,0 +1,45 @@
+import json
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import author
+from assemble import problems
+
+HERE = Path(__file__).parent
+
+
+def revise(path: Path, round_: int) -> None:
+    data = json.loads(path.read_text())
+    issues = problems(data)
+    if not issues:
+        return
+    user = (
+        "Here is a topic cluster you wrote for the dataset. It breaks these rules:\n- "
+        + "\n- ".join(issues)
+        + "\n\nReturn the complete corrected JSON object (same format), fixing every problem. "
+        "Keep the topic, meetings and claims as far as the fixes allow. Exact quotes must be "
+        "character-for-character substrings of the cited source text; change the quote or the "
+        "source so they match. Pairs must span two different meetings. Keep exactly the quota: "
+        "2 related_discussion, 2 potential_contradiction, 2 potential_supersession, "
+        "2 no_established_relationship, 1 abstain.\n\n" + json.dumps(data, ensure_ascii=False)
+    )
+    raw = author.ask(f"{path.stem}.revise{round_}", user)
+    try:
+        fixed = author.parse(raw)
+    except (json.JSONDecodeError, ValueError):
+        print(path.stem, "unparseable revision", flush=True)
+        return
+    path.write_text(json.dumps(fixed, indent=1, ensure_ascii=False))
+    print(path.stem, "revised", len(problems(fixed)), "issues left", flush=True)
+
+
+if __name__ == "__main__":
+    round_ = int(sys.argv[1])
+    author.APPROVAL_RULE = sys.argv[2]
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        list(
+            pool.map(
+                lambda path: revise(path, round_), sorted((HERE / "topics").glob("topic-*.json"))
+            )
+        )

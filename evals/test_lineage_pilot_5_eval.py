@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from evals._decision_lineage import load_dataset, load_split
+from evals._decision_lineage import load_dataset, load_embeddings, load_split
 from evals._lineage_classifier import ReplayProvider, load_plan, replay_report
 from evals._lineage_live import file_digest
 from evals._lineage_postmortem import load_manifest, verify_artifacts
@@ -31,9 +31,10 @@ def test_the_record_replays_from_its_approved_inputs(committed: Any) -> None:
 
     assert status["cassette"]["committed"] == "verified"
     assert file_digest(PLAN) == manifest.execution["plan_sha256"]
-    assert file_digest(RECORD / "embeddings.json") == file_digest(
-        FIXTURES / "decision-lineage-embeddings.json"
-    )
+    recorded = load_embeddings(RECORD / "embeddings.json")
+    shared = load_embeddings()
+    assert (recorded.model, recorded.dim) == (shared.model, shared.dim)
+    assert recorded.vectors.items() <= shared.vectors.items()
     assert (manifest.execution["attempts"], manifest.execution["failed_attempts"]) == (60, 0)
     assert json.loads(json.dumps(report)) == committed
 

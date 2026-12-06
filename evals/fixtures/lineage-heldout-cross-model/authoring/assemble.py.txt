@@ -1,0 +1,155 @@
+import json
+import sys
+from collections import Counter
+from datetime import datetime
+from pathlib import Path
+
+HERE = Path(__file__).parent
+ALLOWED = {
+    "decision_claim": {"stated", "needs_owner", "uncertain"},
+    "proposal": {"proposed", "needs_owner", "uncertain"},
+    "action_item": {"stated", "proposed", "needs_owner", "uncertain"},
+    "open_question": {"stated", "needs_owner", "uncertain"},
+    "owner_decision": {"needs_owner", "uncertain"},
+}
+QUOTA = Counter(
+    related_discussion=2,
+    potential_contradiction=2,
+    potential_supersession=2,
+    no_established_relationship=2,
+    abstain=1,
+)
+
+
+def problems(data: dict) -> list[str]:
+    found: list[str] = []
+    items: dict[str, tuple[dict, dict]] = {}
+    for meeting in data.get("meetings", []):
+        sources = {source["id"]: source["text"] for source in meeting.get("sources", [])}
+        defect = meeting.get("defect")
+        broken = False
+        for item in meeting.get("items", []):
+            if item.get("key") in items:
+                found.append(f"duplicate item key {item.get('key')}")
+            items[item["key"]] = (meeting, item)
+            if item.get("status") not in ALLOWED.get(item.get("kind"), set()):
+                found.append(
+                    f"{item['key']}: kind {item.get('kind')} with status {item.get('status')}"
+                )
+            if not isinstance(item.get("approval_claim"), bool):
+                found.append(f"{item['key']}: approval_claim is not true or false")
+            if not item.get("evidence"):
+                found.append(f"{item['key']}: no evidence")
+            for ref in item.get("evidence", []):
+                text = sources.get(ref.get("entry_id"))
+                if text is None or ref.get("quote", "") not in text:
+                    broken = True
+                    if defect is None:
+                        found.append(
+                            f"{item['key']}: quote {ref.get('quote')!r} is not an exact substring of {ref.get('entry_id')}"
+                        )
+        if defect is not None and not broken:
+            found.append(f"{meeting['meeting_id']}: defect {defect} but every quote is grounded")
+    labels: Counter[str] = Counter()
+    for pair in data.get("pairs", []):
+        labels[pair.get("label")] += 1
+        first, second = items.get(pair.get("first")), items.get(pair.get("second"))
+        name = f"pair {pair.get('first')} -> {pair.get('second')}"
+        if first is None or second is None:
+            found.append(f"{name}: unknown item key")
+            continue
+        if first[0] is second[0]:
+            found.append(f"{name}: both items are in the same meeting")
+            continue
+        early = datetime.fromisoformat(first[0]["created_at"])
+        late = datetime.fromisoformat(second[0]["created_at"])
+        order = pair.get("temporal_order")
+        if early > late or (early == late) != (order == "equal"):
+            found.append(f"{name}: meeting times do not match temporal_order {order}")
+        if order == "equal" and pair.get("label") == "potential_supersession":
+            found.append(f"{name}: supersession with equal timestamps")
+        defect = first[0].get("defect") or second[0].get("defect")
+        if defect and pair.get("label") != "abstain":
+            found.append(f"{name}: uses a defect meeting but is not abstain")
+        evidence = pair.get("gold_evidence", {})
+        if pair.get("label") == "abstain":
+            if evidence.get("first") or evidence.get("second"):
+                found.append(f"{name}: abstain with gold evidence")
+        else:
+            for side, (meeting, item) in (("first", first), ("second", second)):
+                cited = {ref["entry_id"] for ref in item["evidence"]}
+                chosen = set(evidence.get(side, []))
+                if not chosen or not chosen <= cited:
+                    found.append(
+                        f"{name}: gold_evidence.{side} {sorted(chosen)} is not a subset of the item's evidence {sorted(cited)}"
+                    )
+        if len(pair.get("rationale", "")) < 40:
+            found.append(f"{name}: rationale shorter than 40 characters")
+    if labels != QUOTA:
+        found.append(f"label counts {dict(labels)} differ from the quota {dict(QUOTA)}")
+    return found
+
+
+def assemble() -> None:
+    topics = sorted((HERE / "topics").glob("topic-*.json"))
+    meetings, pairs, split = [], [], {}
+    for path in topics:
+        data = json.loads(path.read_text())
+        slug = data["topic"]
+        meetings.extend(data["meetings"])
+        split[slug] = {
+            "partition": "frozen_evaluation",
+            "claims": [item["key"] for meeting in data["meetings"] for item in meeting["items"]],
+        }
+        pairs.extend(data["pairs"])
+    pairs = [{"id": f"ho-{index:03d}", **pair} for index, pair in enumerate(pairs, start=1)]
+    brief = json.loads((HERE / "brief.json").read_text())
+    dataset = {
+        "version": 1,
+        "label_authority": "curated_evaluation_judgment",
+        "synthetic": True,
+        "benchmark_status": "synthetic / cross-model-author / held-out evaluation benchmark",
+        "provenance": (
+            "Meetings, claims, evidence and labels were written by MiniMax-M3 (mmx text chat, "
+            "2026-12-06) from the label guidelines and worked examples only, without the reference "
+            "benchmark. The AI assistant curating the reference benchmark repaired ids and structure "
+            "only. A blind reviewer agent relabelled every pair; disagreements were adjudicated by the "
+            "owner. Gold labels are evaluation judgments, not organisational decisions."
+        ),
+        "label_corrections": [],
+        "owner_id": "heldout_owner",
+        "twin_id": "heldout_twin",
+        "guidelines": brief["guidelines"],
+        "meetings": meetings,
+        "pairs": pairs,
+    }
+    split_file = {
+        "version": 1,
+        "benchmark": "decision-lineage-heldout-cross-model.json",
+        "unit": "topic",
+        "rationale": (
+            "Every topic of the cross-model held-out set is frozen evaluation: the set exists to be "
+            "scored once per approved classifier version and is never used to tune prompts, "
+            "thresholds or labels."
+        ),
+        "partitions": {
+            "development": "Unused in this set.",
+            "frozen_evaluation": "Scored once per approved classifier version.",
+            "real_world_validation": "Unused in this set.",
+        },
+        "topics": split,
+    }
+    (HERE / "dataset.json").write_text(json.dumps(dataset, indent=1, ensure_ascii=False) + "\n")
+    (HERE / "split.json").write_text(json.dumps(split_file, indent=1, ensure_ascii=False) + "\n")
+    print(len(meetings), "meetings", len(pairs), "pairs")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["assemble"]:
+        assemble()
+    else:
+        for path in sorted((HERE / "topics").glob("topic-*.json")):
+            issues = problems(json.loads(path.read_text()))
+            print(path.stem, "OK" if not issues else "")
+            for issue in issues:
+                print("   ", issue)

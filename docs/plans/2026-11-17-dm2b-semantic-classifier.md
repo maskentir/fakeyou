@@ -885,6 +885,95 @@ writing, and the curator (the AI assistant) must not write or edit held-out
 claims or labels. A held-out set is scored once per approved classifier
 version, like the frozen partition was.
 
+## Cross-model held-out set (owner decision 2026-12-06, pre-registered)
+
+The owner chose speed over a human author: the held-out set is written by
+another model and reviewed by the assistant. This replaces the rule above that
+the assistant must not write held-out claims or labels, for this set only, and
+the dataset carries its own status,
+`synthetic / cross-model-author / held-out evaluation benchmark`, so no report
+can present it as independent human data.
+
+- **Author.** MiniMax (`mmx text chat`), not Gemini (the classifier under test)
+  and not the assistant (author of the prompt and the reference benchmark). The
+  author sees only the label guidelines, the worked examples from the annotation
+  package (topics the reference benchmark does not use) and the JSON format; never
+  the reference benchmark, its pairs or its labels. It writes topic clusters of
+  three or four meetings with sources, items (with `approval_claim`) and labelled
+  pairs, about 100 pairs in all across every label, with cross-language,
+  code-mixed, lexical-overlap, approval-claim, equal-timestamp, defect and
+  injection cases.
+- **Mechanical repair only.** The assistant may fix ids, enum spellings and JSON
+  structure, and may return a topic to the author to regenerate. It does not
+  write or reword claims, quotes or labels.
+- **Blind review.** A separate reviewer agent (Opus) that never sees the
+  author's labels labels every pair from the guidelines and worked examples.
+  Pairs where the two labels agree keep the label. Every disagreement goes to the
+  owner, who keeps the author's label, picks another, or drops the pair; the
+  assistant does not decide them. Agreement is reported.
+- **Gate run, once.** The pilot-5 configuration (Gemini 3.8 Flash low, prompt v3,
+  validator v3, embedding retrieval, presented-pair scoring) on every pair of the
+  `frozen_evaluation` partition of this set, caps 160 calls and $1.50. **Passes**
+  if the report has no gate failure. The result is recorded as a cross-model
+  held-out result; it does not retroactively make the set independent.
+
+### Cross-model set as built (2026-12-06, before the gate run)
+
+- MiniMax-M3 wrote 12 topics (40 meetings, 109 pairs) and revised its own output
+  three times against mechanical checks; the assistant then dropped 4
+  structurally invalid pairs (same-meeting pairs, a wrong time order, a defect
+  meeting labelled as a relationship) and normalised one empty evidence object.
+  No claim, quote or label was edited. Equal-timestamp pairs disappeared during
+  the author's revisions: the set has none, a coverage gap.
+- The blind reviewer (Opus, package verified leak-free) agreed on 70 of 105
+  pairs (observed 0.667, Cohen's kappa 0.573). The author's contradictions were
+  the weak class: the reviewer agreed on 6 of 23 and read 13 as related.
+- The owner ruled on all 35 disagreements through a review page and adopted the
+  reviewer's label every time. Every gold label therefore equals the blind
+  reviewer's, a Claude-family judgment; the author contributed the meetings and
+  claims. This is recorded in the dataset's provenance and `label_corrections`.
+- Final labels: related 46, supersession 21, none 21, contradiction 10,
+  abstain 7. With 10 contradictions, one error moves contradiction precision or
+  recall by about 0.1.
+- Files: `evals/fixtures/decision-lineage-heldout-cross-model*.json`, authoring
+  record (prompts, raw MiniMax output, scripts, blind package, reviewer labels,
+  owner rulings) under `evals/fixtures/lineage-heldout-cross-model/authoring/`.
+- Run plan `decision-lineage-heldout-cross-model-run.json`: the pilot-5 settings
+  on all 105 pairs, 93 planned calls, caps 160 calls and $1.50; the per-call
+  input bound rises from 8,000 to 9,000 tokens because one request's byte bound
+  is 8,238.
+
+### Cross-model gate run 1 (2026-12-06): FAILED
+
+Approval `dm2b-heldout-cross-model-1-2026-12-06` at 48b0ef20: 93 calls, 0
+failed, 0 `invalid_output`, 165,430 input and 45,558 output tokens, $0.2949.
+Record: `evals/fixtures/lineage-heldout-cross-model/run-1/`.
+
+90 of 105 pairs were presented (15 unpresented, all outside the relationship
+classes: relationship retrieval recall 1.0) and 77 of the 90 were labelled
+correctly; end-to-end relationship recall 0.883, answered coverage 0.966,
+abstention recall 1.0, 0 approval resolutions, evidence validity 1.0.
+
+| Gold \ predicted | abstain | none | contradiction | supersession | related |
+| --- | --- | --- | --- | --- | --- |
+| abstain | 2 | 0 | 0 | 0 | 0 |
+| none | 0 | 7 | 0 | 0 | 4 |
+| contradiction | 0 | 0 | 8 | 1 | 1 |
+| supersession | 2 | 1 | 0 | 18 | 0 |
+| related | 1 | 1 | 0 | 2 | 42 |
+
+Gate failures: supersession precision 0.857 (18/21), `none` precision 0.778
+and recall 0.636, relationship false-positive rate 0.364 (4 of 11 presented
+`none` pairs read as related), and evidence selection sufficiency 0.5, measured
+on only 4 multi-evidence pairs where the reviewer's gold cites every entry.
+Contradiction, the class that failed pilot #5's sibling run, is 8/8 precise.
+
+The failures sit where the two annotators were least sure: the reviewer flagged
+several presented `none` pairs as "could be related", and its gold evidence
+lists every entry id. None of that is a reason to relabel after the run; the
+set is spent for prompt v3 / validator v3, and the flag stays off unless the
+owner decides otherwise.
+
 ## Production integration
 
 Authorized to build on 2026-12-06 with classification disabled; see

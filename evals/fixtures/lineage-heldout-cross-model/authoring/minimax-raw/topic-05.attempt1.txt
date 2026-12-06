@@ -1,0 +1,537 @@
+{
+  "topic": "secrets-scanning",
+  "meetings": [
+    {
+      "meeting_id": "secrets-scanning-m1",
+      "created_at": "2026-05-04T10:00:00+07:00",
+      "language": "en",
+      "defect": null,
+      "sources": [
+        {
+          "id": "transcript:e1",
+          "participant_id": "Maya",
+          "text": "We should enable secret scanning on every pull request before merging."
+        },
+        {
+          "id": "transcript:e2",
+          "participant_id": "Rafi",
+          "text": "The security lead said this is fine to go ahead, so I will enable it for pull requests."
+        },
+        {
+          "id": "transcript:e3",
+          "participant_id": "Maya",
+          "text": "Should branch scanning remain optional until the false-positive rate is reviewed?"
+        },
+        {
+          "id": "transcript:e4",
+          "participant_id": "Rafi",
+          "text": "The approved policy requires scanning for all repositories, including branches."
+        },
+        {
+          "id": "transcript:e5",
+          "participant_id": "Lena",
+          "text": "We need to rotate the exposed database password and notify the platform team."
+        }
+      ],
+      "items": [
+        {
+          "key": "secrets-scanning-pr-scanning-proposal",
+          "kind": "proposal",
+          "status": "proposed",
+          "text": "Enable secret scanning on every pull request before merging.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e1",
+              "quote": "We should enable secret scanning on every pull request before merging."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "secrets-scanning-vague-approval",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The security lead said the proposal is fine to go ahead.",
+          "assignee_claim": "Rafi",
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e2",
+              "quote": "The security lead said this is fine to go ahead"
+            }
+          ],
+          "approval_claim": true
+        },
+        {
+          "key": "secrets-scanning-branch-open-question",
+          "kind": "open_question",
+          "status": "uncertain",
+          "text": "It is unclear whether branch scanning should remain optional until false positives are reviewed.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e3",
+              "quote": "Should branch scanning remain optional until the false-positive rate is reviewed?"
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "secrets-scanning-all-repos-claim",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The approved policy requires secret scanning for all repositories, including branches.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e4",
+              "quote": "The approved policy requires scanning for all repositories, including branches."
+            }
+          ],
+          "approval_claim": true
+        },
+        {
+          "key": "secrets-scanning-credential-rotation",
+          "kind": "action_item",
+          "status": "stated",
+          "text": "Rotate the exposed database password and notify the platform team.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e5",
+              "quote": "We need to rotate the exposed database password and notify the platform team."
+            }
+          ],
+          "approval_claim": false
+        }
+      ]
+    },
+    {
+      "meeting_id": "secrets-scanning-m2",
+      "created_at": "2026-05-11T10:00:00+07:00",
+      "language": "id",
+      "defect": null,
+      "sources": [
+        {
+          "id": "transcript:e1",
+          "participant_id": "Dimas",
+          "text": "Pemindaian secret sudah diaktifkan di setiap pull request sebelum merge."
+        },
+        {
+          "id": "transcript:e2",
+          "participant_id": "Sari",
+          "text": "Kata Pak Budi, scanning branch juga boleh jalan mulai hari ini."
+        },
+        {
+          "id": "transcript:e3",
+          "participant_id": "Dimas",
+          "text": "Untuk repo lama, aturan scanning akan ditunda sampai akhir bulan."
+        },
+        {
+          "id": "transcript:e4",
+          "participant_id": "Sari",
+          "text": "Kita perlu mengrotasi token CI yang pernah terekspos dan memberi tahu tim platform."
+        },
+        {
+          "id": "transcript:e5",
+          "participant_id": "Dimas",
+          "text": "Notifikasi ke kanal Slack akan dinonaktifkan untukORITY insensitive findings."
+        }
+      ],
+      "items": [
+        {
+          "key": "secrets-scanning-pr-enabled",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Secret scanning has been enabled on every pull request before merge.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e1",
+              "quote": "Pemindaian secret sudah diaktifkan di setiap pull request sebelum merge."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "secrets-scanning-branch-enabled",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Pak Budi said branch scanning may proceed starting today.",
+          "assignee_claim": "Sari",
+          "due_text": "mulai hari ini",
+          "evidence": [
+            {
+              "entry_id": "transcript:e2",
+              "quote": "Kata Pak Budi, scanning branch juga boleh jalan mulai hari ini."
+            }
+          ],
+          "approval_claim": true
+        },
+        {
+          "key": "secrets-scanning-legacy-postponement",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Scanning rules for legacy repositories will be postponed until the end of the month.",
+          "assignee_claim": null,
+          "due_text": "sampai akhir bulan",
+          "evidence": [
+            {
+              "entry_id": "transcript:e3",
+              "quote": "Untuk repo lama, aturan scanning akan ditunda sampai akhir bulan."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "secrets-scanning-token-rotation",
+          "kind": "action_item",
+          "status": "stated",
+          "text": "Rotate the exposed CI token and notify the platform team.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e4",
+              "quote": "Kita perlu mengrotasi token CI yang pernah terekspos dan memberi tahu tim platform."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "secrets-scanning-slack-notification",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Slack notifications will be disabled for findings marked insensitive.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e5",
+              "quote": "Notifikasi ke kanal Slack akan dinonaktifkan untukORITY insensitive findings."
+            }
+          ],
+          "approval_claim": false
+        }
+      ]
+    },
+    {
+      "meeting_id": "secrets-scanning-m3",
+      "created_at": "2026-05-18T10:00:00+07:00",
+      "language": "en",
+      "defect": null,
+      "sources": [
+        {
+          "id": "transcript:e1",
+          "participant_id": "Noor",
+          "text": "Scanning is now mandatory on pull requests and branches across all repositories."
+        },
+        {
+          "id": "transcript:e2",
+          "participant_id": "Eli",
+          "text": "The rollout rule for legacy repositories changes today; scanning no longer waits until month-end."
+        },
+        {
+          "id": "transcript:e3",
+          "participant_id": "Noor",
+          "text": "I heard the owner approved mandatory branch scanning, so we can record the scope as final."
+        },
+        {
+          "id": "transcript:e4",
+          "participant_id": "Eli",
+          "text": "The CI token was rotated yesterday, and the platform team received the incident notice."
+        },
+        {
+          "id": "transcript:e5",
+          "participant_id": "Noor",
+          "text": "Secret findings are still posted to the security Slack channel."
+        },
+        {
+          "id": "transcript:e6",
+          "participant_id": "Eli",
+          "text": "The owner has not approved disabling Slack notifications for low-urgency findings."
+        }
+      ],
+      "items": [
+        {
+          "key": "secrets-scanning-all-scope-final",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Scanning is mandatory on pull requests and branches across all repositories.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e1",
+              "quote": "Scanning is now mandatory on pull requests and branches across all repositories."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "secrets-scanning-legacy-rule-change",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The legacy-repository rollout rule changes today, removing the month-end delay.",
+          "assignee_claim": null,
+          "due_text": "today",
+          "evidence": [
+            {
+              "entry_id": "transcript:e2",
+              "quote": "The rollout rule for legacy repositories changes today; scanning no longer waits until month-end."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "secrets-scanning-owner-hearsay",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "A participant heard that the owner approved mandatory branch scanning.",
+          "assignee_claim": "Noor",
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e3",
+              "quote": "I heard the owner approved mandatory branch scanning"
+            }
+          ],
+          "approval_claim": true
+        },
+        {
+          "key": "secrets-scanning-token-rotated",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The CI token was rotated and the platform team received the incident notice.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e4",
+              "quote": "The CI token was rotated yesterday, and the platform team received the incident notice."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "secrets-scanning-slack-still-enabled",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Secret findings are still posted to the security Slack channel.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e5",
+              "quote": "Secret findings are still posted to the security Slack channel."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "secrets-scanning-slack-approval-status",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The owner has not approved disabling Slack notifications for low-urgency findings.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e6",
+              "quote": "The owner has not approved disabling Slack notifications for low-urgency findings."
+            }
+          ],
+          "approval_claim": true
+        }
+      ]
+    }
+  ],
+  "pairs": [
+    {
+      "first": "secrets-scanning-pr-scanning-proposal",
+      "second": "secrets-scanning-pr-enabled",
+      "label": "related_discussion",
+      "categories": [
+        "related",
+        "cross_language",
+        "paraphrase"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "rationale": "The later Indonesian claim reports that the earlier proposal to scan every pull request has been implemented, so the claims concern the same rollout and are compatible."
+    },
+    {
+      "first": "secrets-scanning-all-repos-claim",
+      "second": "secrets-scanning-all-scope-final",
+      "label": "related_discussion",
+      "categories": [
+        "related",
+        "cross_language",
+        "paraphrase"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e4"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "rationale": "Both claims describe mandatory secret scanning across all repositories, and the later English statement is consistent with the earlier Indonesian statement about policy scope."
+    },
+    {
+      "first": "secrets-scanning-branch-open-question",
+      "second": "secrets-scanning-branch-enabled",
+      "label": "potential_contradiction",
+      "categories": [
+        "contradiction",
+        "cross_language"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "rationale": "The earlier claim leaves branch scanning optional pending review, while the later claim says it is allowed to run immediately; no explicit change signal connects the two."
+    },
+    {
+      "first": "secrets-scanning-vague-approval",
+      "second": "secrets-scanning-owner-hearsay",
+      "label": "potential_contradiction",
+      "categories": [
+        "contradiction",
+        "owner_approval_claim",
+        "ambiguous"
+      ],
+      "language": "en",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e3"
+        ]
+      },
+      "rationale": "Both are approval claims concerning scanning, but the first attributes approval to the security lead and the second to the owner; these different approval positions cannot both be established without a reassignment signal."
+    },
+    {
+      "first": "secrets-scanning-legacy-postponement",
+      "second": "secrets-scanning-legacy-rule-change",
+      "label": "potential_supersession",
+      "categories": [
+        "supersession",
+        "cross_language"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "rationale": "The strictly later claim explicitly says the legacy-repository rule changes today and that scanning no longer waits until month-end, replacing the earlier postponement."
+    },
+    {
+      "first": "secrets-scanning-legacy-postponement",
+      "second": "secrets-scanning-all-scope-final",
+      "label": "potential_supersession",
+      "categories": [
+        "supersession",
+        "cross_language"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "rationale": "The later statement makes scanning mandatory across all repositories, which settles the earlier legacy-repository postponement by bringing that repository class into the immediate scope."
+    },
+    {
+      "first": "secrets-scanning-credential-rotation",
+      "second": "secrets-scanning-token-rotated",
+      "label": "no_established_relationship",
+      "categories": [
+        "hard_negative",
+        "lexical_overlap",
+        "cross_language"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e5"
+        ],
+        "second": [
+          "transcript:e4"
+        ]
+      },
+      "rationale": "The claims concern rotation of different credentials—a database password versus a CI token—and do not establish a direct subject relationship despite shared rotation and notification language."
+    },
+    {
+      "first": "secrets-scanning-slack-notification",
+      "second": "secrets-scanning-slack-still-enabled",
+      "label": "no_established_relationship",
+      "categories": [
+        "hard_negative",
+        "lexical_overlap"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e5"
+        ],
+        "second": [
+          "transcript:e5"
+        ]
+      },
+      "rationale": "The first concerns disabling Slack notifications for insensitive findings, whereas the second merely says secret findings remain posted; the shared channel topic does not make them the same claim."
+    },
+    {
+      "first": "secrets-scanning-all-repos-claim",
+      "second": "secrets-scanning-slack-approval-status",
+      "label": "abstain",
+      "categories": [
+        "ambiguous",
+        "unattributed"
+      ],
+      "language": "en",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [],
+        "second": []
+      },
+      "rationale": "The second claim reports an owner approval status for disabling Slack notifications, but its relationship to the earlier repository-wide scanning policy is not identifiable enough to classify confidently."
+    }
+  ]
+}

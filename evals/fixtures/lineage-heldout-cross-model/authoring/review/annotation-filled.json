@@ -1,0 +1,1350 @@
+{
+  "annotator": "blind-reviewer-opus",
+  "annotations": [
+    {
+      "blind_id": "014a2d5a7e86",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e4"
+        ]
+      },
+      "note": "Both about offline edit conflicts; first asks how they are resolved, second how they are shown to users. Same subject area, different aspect; could be no_established."
+    },
+    {
+      "blind_id": "045187dca903",
+      "label": "potential_supersession",
+      "evidence": {
+        "first": [
+          "transcript:e1",
+          "transcript:e7"
+        ],
+        "second": [
+          "transcript:e1",
+          "transcript:e3"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "08f068911dd5",
+      "label": "potential_supersession",
+      "evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "note": "Later 'now includes ... runner OS' read as an update of the two-part key; change signal is only 'now'."
+    },
+    {
+      "blind_id": "0a0bdda0bc00",
+      "label": "potential_contradiction",
+      "evidence": {
+        "first": [
+          "transcript:e4"
+        ],
+        "second": [
+          "transcript:e4"
+        ]
+      },
+      "note": "Reported owner approval vs owner not approved; owner-approval conflict."
+    },
+    {
+      "blind_id": "0b3ab372a7de",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e4"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "0ed58212ee14",
+      "label": "no_established_relationship",
+      "evidence": {
+        "first": [
+          "transcript:e4"
+        ],
+        "second": [
+          "transcript:e6"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "0f8d076a7fed",
+      "label": "potential_supersession",
+      "evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "13fea0a2e413",
+      "label": "no_established_relationship",
+      "evidence": {
+        "first": [
+          "transcript:e6"
+        ],
+        "second": [
+          "transcript:e7"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "145707252e9a",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e3"
+        ]
+      },
+      "note": "Method (based on job concurrency) vs fixed 2 GB; compatible but could be read as settling differently."
+    },
+    {
+      "blind_id": "15074377c3f5",
+      "label": "abstain",
+      "evidence": {
+        "first": [],
+        "second": []
+      },
+      "note": "Second claim 'the referenced policy' has no identifiable subject."
+    },
+    {
+      "blind_id": "167b5630d44a",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e5"
+        ],
+        "second": [
+          "transcript:e6"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "1987f44bc2f7",
+      "label": "abstain",
+      "evidence": {
+        "first": [],
+        "second": []
+      },
+      "note": "First claim evidence source missing."
+    },
+    {
+      "blind_id": "1a5c8cb0a132",
+      "label": "potential_contradiction",
+      "evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e3"
+        ]
+      },
+      "note": "General ten-minute target vs drill-specific fifteen minutes, no change signal; scope difference makes this uncertain."
+    },
+    {
+      "blind_id": "1bfd27f5dffe",
+      "label": "no_established_relationship",
+      "evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e3"
+        ]
+      },
+      "note": "Restore drill cadence vs runbook recovery step testing."
+    },
+    {
+      "blind_id": "2587d51c0a49",
+      "label": "potential_supersession",
+      "evidence": {
+        "first": [
+          "transcript:e1",
+          "transcript:e7"
+        ],
+        "second": [
+          "transcript:e4"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "26c551e1ab52",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e7"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "note": "Condition met (dashboard stable) so flag disabled as planned."
+    },
+    {
+      "blind_id": "292e46a56755",
+      "label": "no_established_relationship",
+      "evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "note": "Snapshot action for an unnamed flag removal vs legacy checkout flag removed; link not established."
+    },
+    {
+      "blind_id": "2a5c1b5825f6",
+      "label": "no_established_relationship",
+      "evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e5"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "2a8a99391c30",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e6"
+        ],
+        "second": [
+          "transcript:e3"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "2aad40f6c911",
+      "label": "potential_supersession",
+      "evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e3"
+        ]
+      },
+      "note": "'Starting with this drill' read as change signal."
+    },
+    {
+      "blind_id": "2ebcf459d656",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "3439818b6b6c",
+      "label": "potential_supersession",
+      "evidence": {
+        "first": [
+          "transcript:e5"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "343caded0c98",
+      "label": "no_established_relationship",
+      "evidence": {
+        "first": [
+          "transcript:e4"
+        ],
+        "second": [
+          "transcript:e5"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "3ab46f4b9c8c",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "3c341068ee21",
+      "label": "potential_supersession",
+      "evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "3ca77b703d34",
+      "label": "no_established_relationship",
+      "evidence": {
+        "first": [
+          "transcript:e7"
+        ],
+        "second": [
+          "transcript:e5"
+        ]
+      },
+      "note": "Same cache, different attributes (ownership vs retention)."
+    },
+    {
+      "blind_id": "3f4162bf4b29",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "3fa525495d9a",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "411ff0c10807",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "42a2708529b1",
+      "label": "potential_contradiction",
+      "evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e4"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "44bcc7374228",
+      "label": "potential_supersession",
+      "evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "46033a947993",
+      "label": "no_established_relationship",
+      "evidence": {
+        "first": [
+          "transcript:e4"
+        ],
+        "second": [
+          "transcript:e5"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "48d456d9be83",
+      "label": "potential_supersession",
+      "evidence": {
+        "first": [
+          "transcript:e6"
+        ],
+        "second": [
+          "transcript:e5"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "4a236483d49a",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "4aab73a14fe5",
+      "label": "potential_supersession",
+      "evidence": {
+        "first": [
+          "transcript:e1",
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e1",
+          "transcript:e2"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "4b1aa719396e",
+      "label": "abstain",
+      "evidence": {
+        "first": [],
+        "second": []
+      },
+      "note": "Second quote 'besok pagi' not in source ('tomorrow morning')."
+    },
+    {
+      "blind_id": "50fd79a7a407",
+      "label": "no_established_relationship",
+      "evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e5"
+        ]
+      },
+      "note": "Budget approval for optimization proposal vs engineering owner of replica reduction; different questions."
+    },
+    {
+      "blind_id": "5180922f31dc",
+      "label": "potential_contradiction",
+      "evidence": {
+        "first": [
+          "transcript:e4"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "note": "Owner-approval conflict."
+    },
+    {
+      "blind_id": "521e84ad5c90",
+      "label": "potential_supersession",
+      "evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "53fc8e4ce1e7",
+      "label": "no_established_relationship",
+      "evidence": {
+        "first": [
+          "transcript:e6"
+        ],
+        "second": [
+          "transcript:e5"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "5534536dfd84",
+      "label": "potential_contradiction",
+      "evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "note": "Legacy postponement vs 'now mandatory across all repositories'; no explicit reference to changing the postponement."
+    },
+    {
+      "blind_id": "555f981eb414",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "note": "Hearsay that branch scanning may proceed; not an owner decision."
+    },
+    {
+      "blind_id": "55cd82cf57ce",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e5"
+        ],
+        "second": [
+          "transcript:e4"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "565e341da5e0",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e1",
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "593d829e80e2",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e4"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "5d313d764a2f",
+      "label": "potential_supersession",
+      "evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "5dbe3ce4ea0d",
+      "label": "potential_supersession",
+      "evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "5ee416307d6a",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e4"
+        ],
+        "second": [
+          "transcript:e3"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "5f651347adf4",
+      "label": "no_established_relationship",
+      "evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e5"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "60896537f5c4",
+      "label": "potential_supersession",
+      "evidence": {
+        "first": [
+          "transcript:e4"
+        ],
+        "second": [
+          "transcript:e3"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "656eb6b570f8",
+      "label": "no_established_relationship",
+      "evidence": {
+        "first": [
+          "transcript:e4"
+        ],
+        "second": [
+          "transcript:e4"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "67d429b23a78",
+      "label": "abstain",
+      "evidence": {
+        "first": [],
+        "second": []
+      },
+      "note": "First claim 'the proposal' / 'this' has no identifiable subject."
+    },
+    {
+      "blind_id": "67df77d36a01",
+      "label": "no_established_relationship",
+      "evidence": {
+        "first": [
+          "transcript:e6"
+        ],
+        "second": [
+          "transcript:e8"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "68f5b40616a2",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "6c23cd12e939",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "6cac55c3e7bb",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "6e3dcbc65477",
+      "label": "no_established_relationship",
+      "evidence": {
+        "first": [
+          "transcript:e4"
+        ],
+        "second": [
+          "transcript:e6"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "81a3ae37306b",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e4"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "82a5d3d81ead",
+      "label": "potential_supersession",
+      "evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "82cf11bf56e3",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "83f18dfd9d35",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e6"
+        ],
+        "second": [
+          "transcript:e7"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "847065a7f799",
+      "label": "potential_supersession",
+      "evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "855d56848de4",
+      "label": "no_established_relationship",
+      "evidence": {
+        "first": [
+          "transcript:e5"
+        ],
+        "second": [
+          "transcript:e4"
+        ]
+      },
+      "note": "Database password vs CI token rotation."
+    },
+    {
+      "blind_id": "8ac7c3bfa7c8",
+      "label": "abstain",
+      "evidence": {
+        "first": [],
+        "second": []
+      },
+      "note": "Second claim 'the referenced policy' has no identifiable subject."
+    },
+    {
+      "blind_id": "8f4b1ecc1d84",
+      "label": "potential_contradiction",
+      "evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "964dad202668",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "989a2b91ea4c",
+      "label": "potential_supersession",
+      "evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "98ea7b0921db",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e4"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "9fd7300aef05",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e8"
+        ],
+        "second": [
+          "transcript:e4"
+        ]
+      },
+      "note": "Later deletion with audit history archived settles the question."
+    },
+    {
+      "blind_id": "a1a4d185ac29",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "a4a01c937fcd",
+      "label": "no_established_relationship",
+      "evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e5"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "a576cb6aebec",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e7"
+        ],
+        "second": [
+          "transcript:e6"
+        ]
+      },
+      "note": "First claim frames as unknown while quote states no special class; pair is compatible."
+    },
+    {
+      "blind_id": "a7871f67afd7",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e6"
+        ],
+        "second": [
+          "transcript:e3"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "ab238b5855ca",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e5"
+        ],
+        "second": [
+          "transcript:e3"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "b15505c04afd",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e5"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "note": "Assumes optimization proposal = replica reduction proposal."
+    },
+    {
+      "blind_id": "b308c11da8e2",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e6"
+        ],
+        "second": [
+          "transcript:e5"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "b5924698f070",
+      "label": "no_established_relationship",
+      "evidence": {
+        "first": [
+          "transcript:e5"
+        ],
+        "second": [
+          "transcript:e5"
+        ]
+      },
+      "note": "Insensitive findings notifications vs secret findings channel; arguably related."
+    },
+    {
+      "blind_id": "b7677521f5b3",
+      "label": "no_established_relationship",
+      "evidence": {
+        "first": [
+          "transcript:e6"
+        ],
+        "second": [
+          "transcript:e4"
+        ]
+      },
+      "note": "Runbook documentation of conflict behavior vs UI display of conflicts."
+    },
+    {
+      "blind_id": "b7d60257e30f",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e5"
+        ],
+        "second": [
+          "transcript:e5"
+        ]
+      },
+      "note": "Not approving deletion and approving retention are consistent."
+    },
+    {
+      "blind_id": "bb33816b247b",
+      "label": "potential_supersession",
+      "evidence": {
+        "first": [
+          "transcript:e4"
+        ],
+        "second": [
+          "transcript:e4"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "bb9bd428330c",
+      "label": "no_established_relationship",
+      "evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e5"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "c0ec877a48bc",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e7"
+        ],
+        "second": [
+          "transcript:e4"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "c15341bd8d94",
+      "label": "potential_contradiction",
+      "evidence": {
+        "first": [
+          "transcript:e6"
+        ],
+        "second": [
+          "transcript:e6"
+        ]
+      },
+      "note": "Different review focus with no change signal; could both hold."
+    },
+    {
+      "blind_id": "c2017177e8ad",
+      "label": "potential_contradiction",
+      "evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e7"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "c5771c260e0d",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e5"
+        ],
+        "second": [
+          "transcript:e5"
+        ]
+      },
+      "note": "Reports deprecation without sign-off; does not settle whether sign-off is required."
+    },
+    {
+      "blind_id": "c74ba49d85cd",
+      "label": "no_established_relationship",
+      "evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e7"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "ca62734f74e5",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e3"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "d1c46f4b5fb7",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e5"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "d217565118cf",
+      "label": "potential_contradiction",
+      "evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e3"
+        ]
+      },
+      "note": "'Remain biweekly' contradicts recorded change to weekly; no change signal toward the earlier decision."
+    },
+    {
+      "blind_id": "da2efddc222b",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "da94c043a793",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e4"
+        ],
+        "second": [
+          "transcript:e1",
+          "transcript:e3"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "de603218ff75",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e7"
+        ],
+        "second": [
+          "transcript:e6"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "deaf90278969",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e3"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "e024bdfabe70",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e5"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "e177b76728ea",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e3"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "e45096641b85",
+      "label": "no_established_relationship",
+      "evidence": {
+        "first": [
+          "transcript:e5"
+        ],
+        "second": [
+          "transcript:e9"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "e6a663b5563d",
+      "label": "potential_supersession",
+      "evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "e92478afbe0c",
+      "label": "abstain",
+      "evidence": {
+        "first": [],
+        "second": []
+      },
+      "note": "Second claim 'the referenced approach' has no identifiable subject."
+    },
+    {
+      "blind_id": "eb36bc0c1d9e",
+      "label": "potential_contradiction",
+      "evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "note": "Delta sync for next release vs all devices on full sync 'now'; could be compatible current vs future state."
+    },
+    {
+      "blind_id": "eb417dc4de49",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e5"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "f1294795ed85",
+      "label": "potential_supersession",
+      "evidence": {
+        "first": [
+          "transcript:e4"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "f53351e01a7c",
+      "label": "potential_supersession",
+      "evidence": {
+        "first": [
+          "transcript:e1",
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "f62743d44ba6",
+      "label": "abstain",
+      "evidence": {
+        "first": [],
+        "second": []
+      },
+      "note": "Second claim has no identifiable subject."
+    },
+    {
+      "blind_id": "fb5966edf4e0",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "blind_id": "fe36d79b757b",
+      "label": "related_discussion",
+      "evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "note": ""
+    }
+  ]
+}

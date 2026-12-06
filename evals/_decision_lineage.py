@@ -132,6 +132,7 @@ class LabeledPair(BaseModel):
 BenchmarkStatus = Literal[
     "synthetic / single-curator / provisional evaluation benchmark",
     "synthetic / independent-author / held-out evaluation benchmark",
+    "synthetic / cross-model-author / held-out evaluation benchmark",
 ]
 
 

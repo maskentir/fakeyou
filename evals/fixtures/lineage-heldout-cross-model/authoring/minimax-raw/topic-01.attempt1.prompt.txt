@@ -1,0 +1,4 @@
+Topic subject: api-versioning-policy
+Case plan: cross-language pairs (English vs Indonesian claims on the same subject); one meeting has defect altered_quote
+Write exactly 9 pairs: 2 related_discussion, 2 potential_contradiction, 2 potential_supersession, 2 no_established_relationship, 1 abstain.
+Return the JSON object only.

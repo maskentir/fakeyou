@@ -1,0 +1,37 @@
+{
+  "experiment": "dm2b-heldout-cross-model-1",
+  "status": "GATE FAILED (pre-registered condition: no gate failure)",
+  "approval": {
+    "approval_id": "dm2b-heldout-cross-model-1-2026-12-06",
+    "approved_by": "harunnryd (owner approved the cross-model held-out gate run, 2026-12-06)",
+    "approved_on": "2026-12-06",
+    "head": "48b0ef202bd26b93d7204f2e45c38f3ffb742cdf",
+    "plan_sha256": "f28d42f4c96fdb0a6c4f69ca5abc2d497cc8910a912284880d944f3d43c3f671",
+    "dataset_sha256": "f75e0e51012a65a52d534a457a7274edee05d9888f00c547113a53f71a71846b",
+    "split_sha256": "91bb827043f0ae30a839a5a63a072ce6098de353924325073594c70a8e78df6f",
+    "provider": "google",
+    "model": "gemini-3.8-flash",
+    "max_calls": 160,
+    "max_input_tokens": 1200000,
+    "max_output_tokens": 655360,
+    "max_output_tokens_per_call": 4096,
+    "max_spend_usd": 1.5
+  },
+  "ledger": {
+    "attempts": 93,
+    "failed_attempts": 0,
+    "input_tokens": 165430,
+    "output_tokens": 45558,
+    "reserved_for_unknown_usage_usd": 0.0,
+    "spend_usd": 0.294915,
+    "thinking_tokens": 0
+  },
+  "gate_failures": [
+    "potential_supersession precision 0.8571428571428571 < 0.9",
+    "no_established_relationship precision 0.7777777777777778 < 0.8",
+    "no_established_relationship recall 0.6363636363636364 < 0.8",
+    "relationship false positive rate 0.364 > 0.05",
+    "evidence selection sufficiency 0.500 < 0.9"
+  ],
+  "originals": ".runtime/lineage-pilot/dm2b-heldout-cross-model-1-2026-12-06.{jsonl,report.json,stderr} on the executing machine, read-only"
+}

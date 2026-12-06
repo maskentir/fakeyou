@@ -1,0 +1,619 @@
+{
+  "topic": "kubernetes-resource-limits",
+  "meetings": [
+    {
+      "meeting_id": "kubernetes-resource-limits-m1",
+      "created_at": "2026-04-06T10:00:00+07:00",
+      "language": "mixed",
+      "defect": null,
+      "sources": [
+        {
+          "id": "transcript:e1",
+          "participant_id": "Maya",
+          "text": "Kita akan pasang resource limits untuk namespace payments mulai sprint ini."
+        },
+        {
+          "id": "transcript:e2",
+          "participant_id": "Rafi",
+          "text": "Apakah request dan limit harus sama untuk setiap container di namespace payments?"
+        },
+        {
+          "id": "transcript:e3",
+          "participant_id": "Lina",
+          "text": "Untuk batch worker, memory limit harus基于 job concurrency, bukan default cluster."
+        },
+        {
+          "id": "transcript:e4",
+          "participant_id": "unknown",
+          "text": "Owner said the payments namespace limits are approved, so please proceed."
+        },
+        {
+          "id": "transcript:e5",
+          "participant_id": "Tomas",
+          "text": "Kita juga perlu men/update dashboard usage cluster setelah limit diterapkan."
+        },
+        {
+          "id": "transcript:e6",
+          "participant_id": "Maya",
+          "text": "Resource limits untuk search namespace ditunda sampai kube-dashboard upgrade selesai."
+        }
+      ],
+      "items": [
+        {
+          "key": "kubernetes-resource-limits-m1-payments-limits",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Resource limits akan dipasang untuk namespace payments mulai sprint ini.",
+          "assignee_claim": null,
+          "due_text": "mulai sprint ini",
+          "evidence": [
+            {
+              "entry_id": "transcript:e1",
+              "quote": "Kita akan pasang resource limits untuk namespace payments mulai sprint ini."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "kubernetes-resource-limits-m1-equal-request-limit",
+          "kind": "open_question",
+          "status": "uncertain",
+          "text": "Apakah request dan limit harus sama untuk setiap container di namespace payments?",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e2",
+              "quote": "Apakah request dan limit harus sama untuk setiap container di namespace payments?"
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "kubernetes-resource-limits-m1-batch-memory",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Memory limit batch worker dihitung berdasarkan job concurrency, bukan default cluster.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e3",
+              "quote": "memory limit harus基于 job concurrency, bukan default cluster."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "kubernetes-resource-limits-m1-payments-approved",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Resource limits untuk namespace payments dilaporkan telah disetujui owner.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e4",
+              "quote": "Owner said the payments namespace limits are approved, so please proceed."
+            }
+          ],
+          "approval_claim": true
+        },
+        {
+          "key": "kubernetes-resource-limits-m1-dashboard-update",
+          "kind": "action_item",
+          "status": "stated",
+          "text": "Dashboard usage cluster akan diperbarui setelah resource limits diterapkan.",
+          "assignee_claim": null,
+          "due_text": "setelah limit diterapkan",
+          "evidence": [
+            {
+              "entry_id": "transcript:e5",
+              "quote": "Kita juga perlu men/update dashboard usage cluster setelah limit diterapkan."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "kubernetes-resource-limits-m1-search-postponed",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Resource limits untuk namespace search ditunda hingga upgrade kube-dashboard selesai.",
+          "assignee_claim": null,
+          "due_text": "sampai kube-dashboard upgrade selesai",
+          "evidence": [
+            {
+              "entry_id": "transcript:e6",
+              "quote": "Resource limits untuk search namespace ditunda sampai kube-dashboard upgrade selesai."
+            }
+          ],
+          "approval_claim": false
+        }
+      ]
+    },
+    {
+      "meeting_id": "kubernetes-resource-limits-m2",
+      "created_at": "2026-04-13T10:00:00+07:00",
+      "language": "mixed",
+      "defect": null,
+      "sources": [
+        {
+          "id": "transcript:e1",
+          "participant_id": "Rafi",
+          "text": "Untuk namespace payments, request dan limit harus sama untuk setiap container."
+        },
+        {
+          "id": "transcript:e2",
+          "participant_id": "Maya",
+          "text": "The payments resource limits are now applied. We use equal requests and limits for every container there."
+        },
+        {
+          "id": "transcript:e3",
+          "participant_id": "Lina",
+          "text": "Memory limit untuk batch worker sekarang ditetapkan menjadi dua gigabytes."
+        },
+        {
+          "id": "transcript:e4",
+          "participant_id": "Tomas",
+          "text": "Dashboard usage cluster sudah menampilkan limit untuk namespace payments."
+        },
+        {
+          "id": "transcript:e5",
+          "participant_id": "unknown",
+          "text": "Resource limits untuk namespace search masih postponed sampai kube-dashboard upgrade selesai."
+        },
+        {
+          "id": "transcript:e6",
+          "participant_id": "Maya",
+          "text": "Kita tidak akan mengubah default resource limit untuk namespace analytics."
+        },
+        {
+          "id": "transcript:e7",
+          "participant_id": "Rafi",
+          "text": "Untuk namespace search, pod eviction belum memiliki priority class khusus."
+        }
+      ],
+      "items": [
+        {
+          "key": "kubernetes-resource-limits-m2-payments-equal",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Request dan limit harus sama untuk setiap container di namespace payments.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e1",
+              "quote": "Untuk namespace payments, request dan limit harus sama untuk setiap container."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "kubernetes-resource-limits-m2-payments-applied",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Resource limits namespace payments sudah diterapkan dengan request dan limit yang sama.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e2",
+              "quote": "The payments resource limits are now applied. We use equal requests and limits for every container there."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "kubernetes-resource-limits-m2-batch-two-gib",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Memory limit batch worker ditetapkan menjadi dua gigabyte.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e3",
+              "quote": "Memory limit untuk batch worker sekarang ditetapkan menjadi dua gigabytes."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "kubernetes-resource-limits-m2-dashboard-visible",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Dashboard usage cluster sudah menampilkan limit untuk namespace payments.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e4",
+              "quote": "Dashboard usage cluster sudah menampilkan limit untuk namespace payments."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "kubernetes-resource-limits-m2-search-postponed",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Resource limits namespace search masih ditunda hingga upgrade kube-dashboard selesai.",
+          "assignee_claim": null,
+          "due_text": "sampai kube-dashboard upgrade selesai",
+          "evidence": [
+            {
+              "entry_id": "transcript:e5",
+              "quote": "Resource limits untuk namespace search masih postponed sampai kube-dashboard upgrade selesai."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "kubernetes-resource-limits-m2-analytics-default",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Default resource limit namespace analytics tidak akan diubah.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e6",
+              "quote": "Kita tidak akan mengubah default resource limit untuk namespace analytics."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "kubernetes-resource-limits-m2-search-eviction-priority",
+          "kind": "open_question",
+          "status": "uncertain",
+          "text": "Belum diketahui apakah pod eviction di namespace search memiliki priority class khusus.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e7",
+              "quote": "Untuk namespace search, pod eviction belum memiliki priority class khusus."
+            }
+          ],
+          "approval_claim": false
+        }
+      ]
+    },
+    {
+      "meeting_id": "kubernetes-resource-limits-m3",
+      "created_at": "2026-04-20T10:00:00+07:00",
+      "language": "mixed",
+      "defect": null,
+      "sources": [
+        {
+          "id": "transcript:e1",
+          "participant_id": "Lina",
+          "text": "Memory limit batch worker diubah dari dua gigabyte menjadi empat gigabyte mulai hari ini."
+        },
+        {
+          "id": "transcript:e2",
+          "participant_id": "Rafi",
+          "text": "Untuk namespace payments, request dan limit tidak lagi harus sama; request menjadi 250m untuk semua container."
+        },
+        {
+          "id": "transcript:e3",
+          "participant_id": "Maya",
+          "text": "Search namespace resource limits mulai hari ini karena kube-dashboard upgrade sudah selesai."
+        },
+        {
+          "id": "transcript:e4",
+          "participant_id": "unknown",
+          "text": "The owner has not approved changing the payments namespace request and limit policy."
+        },
+        {
+          "id": "transcript:e5",
+          "participant_id": "Tomas",
+          "text": "Dashboard usage cluster tidak lagi menjadi lokasi konfigurasi limit untuk batch worker."
+        },
+        {
+          "id": "transcript:e6",
+          "participant_id": "Maya",
+          "text": "Kita akan mempertahankan priority class eviction yang ada untuk namespace search."
+        },
+        {
+          "id": "transcript:e7",
+          "participant_id": "Lina",
+          "text": "Pod eviction untuk namespace payments tetap memakai priority class default."
+        }
+      ],
+      "items": [
+        {
+          "key": "kubernetes-resource-limits-m3-batch-four-gib",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Memory limit batch worker diubah dari dua gigabyte menjadi empat gigabyte mulai hari ini.",
+          "assignee_claim": null,
+          "due_text": "mulai hari ini",
+          "evidence": [
+            {
+              "entry_id": "transcript:e1",
+              "quote": "Memory limit batch worker diubah dari dua gigabyte menjadi empat gigabyte mulai hari ini."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "kubernetes-resource-limits-m3-payments-unequal",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Request dan limit di namespace payments tidak lagi harus sama, dan request menjadi 250m.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e2",
+              "quote": "Untuk namespace payments, request dan limit tidak lagi harus sama; request menjadi 250m untuk semua container."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "kubernetes-resource-limits-m3-search-started",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Resource limits namespace search dimulai pada 20 April karena upgrade kube-dashboard selesai.",
+          "assignee_claim": null,
+          "due_text": "mulai hari ini",
+          "evidence": [
+            {
+              "entry_id": "transcript:e3",
+              "quote": "Search namespace resource limits mulai hari ini karena kube-dashboard upgrade sudah selesai."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "kubernetes-resource-limits-m3-owner-not-approved",
+          "kind": "owner_decision",
+          "status": "needs_owner",
+          "text": "Owner belum menyetujui perubahan kebijakan request dan limit namespace payments.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e4",
+              "quote": "The owner has not approved changing the payments namespace request and limit policy."
+            }
+          ],
+          "approval_claim": true
+        },
+        {
+          "key": "kubernetes-resource-limits-m3-dashboard-config",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Dashboard usage cluster tidak lagi menjadi lokasi konfigurasi limit batch worker.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e5",
+              "quote": "Dashboard usage cluster tidak lagi menjadi lokasi konfigurasi limit untuk batch worker."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "kubernetes-resource-limits-m3-search-priority-maintained",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Priority class eviction yang ada untuk namespace search akan dipertahankan.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e6",
+              "quote": "Kita akan mempertahankan priority class eviction yang ada untuk namespace search."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "kubernetes-resource-limits-m3-payments-priority-default",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Pod eviction namespace payments tetap memakai priority class default.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e7",
+              "quote": "Pod eviction untuk namespace payments tetap memakai priority class default."
+            }
+          ],
+          "approval_claim": false
+        }
+      ]
+    }
+  ],
+  "pairs": [
+    {
+      "first": "kubernetes-resource-limits-m1-payments-limits",
+      "second": "kubernetes-resource-limits-m2-payments-applied",
+      "label": "related_discussion",
+      "categories": [
+        "related",
+        "paraphrase",
+        "cross_language"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "rationale": "The later claim reports that the resource-limit deployment previously planned for the payments namespace has been applied, so the claims concern the same action and are compatible."
+    },
+    {
+      "first": "kubernetes-resource-limits-m1-search-postponed",
+      "second": "kubernetes-resource-limits-m3-search-started",
+      "label": "related_discussion",
+      "categories": [
+        "related",
+        "cross_language",
+        "code_mixed"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e6"
+        ],
+        "second": [
+          "transcript:e3"
+        ]
+      },
+      "rationale": "The claims track the same namespace's limit rollout: it was postponed pending the dashboard upgrade, and the later claim says the rollout began after that upgrade completed."
+    },
+    {
+      "first": "kubernetes-resource-limits-m2-payments-equal",
+      "second": "kubernetes-resource-limits-m3-payments-unequal",
+      "label": "potential_supersession",
+      "categories": [
+        "supersession",
+        "related",
+        "cross_language"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "rationale": "The later claim expressly replaces the earlier equal-request-and-limit policy with an unequal policy and specifies a new request value, making it a temporal supersession."
+    },
+    {
+      "first": "kubernetes-resource-limits-m2-batch-two-gib",
+      "second": "kubernetes-resource-limits-m3-batch-four-gib",
+      "label": "potential_supersession",
+      "categories": [
+        "supersession",
+        "related"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "rationale": "The later claim explicitly says the batch-worker memory limit was changed from two gigabytes to four gigabytes, directly replacing the earlier value."
+    },
+    {
+      "first": "kubernetes-resource-limits-m1-payments-approved",
+      "second": "kubernetes-resource-limits-m3-owner-not-approved",
+      "label": "potential_contradiction",
+      "categories": [
+        "contradiction",
+        "owner_approval_claim",
+        "cross_language"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e4"
+        ],
+        "second": [
+          "transcript:e4"
+        ]
+      },
+      "rationale": "Both claims concern owner approval for the payments namespace limits, but one says approval was given and the later one says it was not approved. Conflicting approval claims cannot be treated as supersession."
+    },
+    {
+      "first": "kubernetes-resource-limits-m1-batch-memory",
+      "second": "kubernetes-resource-limits-m2-batch-two-gib",
+      "label": "potential_contradiction",
+      "categories": [
+        "contradiction",
+        "related",
+        "code_mixed"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e3"
+        ]
+      },
+      "rationale": "The claims concern the same batch-worker memory limit, but one ties it to job concurrency rather than the cluster default while the later claim sets a fixed value. No explicit change signal resolves the inconsistency."
+    },
+    {
+      "first": "kubernetes-resource-limits-m2-dashboard-visible",
+      "second": "kubernetes-resource-limits-m3-dashboard-config",
+      "label": "no_established_relationship",
+      "categories": [
+        "hard_negative",
+        "lexical_overlap"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e4"
+        ],
+        "second": [
+          "transcript:e5"
+        ]
+      },
+      "rationale": "Both claims mention the cluster usage dashboard, but the first concerns displaying payments limits while the second concerns where batch-worker limits are configured; they are different subjects."
+    },
+    {
+      "first": "kubernetes-resource-limits-m2-analytics-default",
+      "second": "kubernetes-resource-limits-m3-payments-priority-default",
+      "label": "no_established_relationship",
+      "categories": [
+        "hard_negative",
+        "lexical_overlap"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e6"
+        ],
+        "second": [
+          "transcript:e7"
+        ]
+      },
+      "rationale": "The shared word default refers to analytics resource limits in one claim and to an eviction priority class for payments in the other, so the subjects are unrelated despite lexical overlap."
+    },
+    {
+      "first": "kubernetes-resource-limits-m2-search-eviction-priority",
+      "second": "kubernetes-resource-limits-m3-search-priority-maintained",
+      "label": "abstain",
+      "categories": [
+        "ambiguous",
+        "unattributed",
+        "missing_evidence"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [],
+        "second": []
+      },
+      "rationale": "The earlier wording says no special priority class exists, while the later claim refers generically to an existing priority class; the source does not identify that class, so their relationship cannot be judged reliably."
+    }
+  ]
+}
