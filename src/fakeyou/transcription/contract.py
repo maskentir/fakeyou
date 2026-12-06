@@ -2,6 +2,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from fakeyou.foundation.transcript import TranscriptUpdate
+from fakeyou.observability.provider_faults import FaultEvidence, ProviderFault
 
 
 class TranscriptionError(RuntimeError):
@@ -10,6 +11,23 @@ class TranscriptionError(RuntimeError):
 
 class SttConnectionLost(TranscriptionError):
     pass
+
+
+class SttProviderRejected(TranscriptionError):
+    def __init__(self, fault: ProviderFault) -> None:
+        super().__init__(f"STT provider rejected the session ({fault.kind})")
+        self.fault = fault
+
+
+def rejection_fault(error_type: str, error_code: str) -> ProviderFault:
+    evidence = FaultEvidence(detail=error_code or error_type or None)
+    if "quota" in error_code:
+        return ProviderFault("stt", "payment_required", evidence=evidence)
+    if error_type == "rate_limit_error":
+        return ProviderFault("stt", "rate_limited", evidence=evidence, retryable=True)
+    if error_type in ("authentication_error", "permission_error"):
+        return ProviderFault("stt", "unauthorized", evidence=evidence)
+    return ProviderFault("stt", "bad_request", evidence=evidence)
 
 
 TranscriptSink = Callable[[TranscriptUpdate], Awaitable[None]]

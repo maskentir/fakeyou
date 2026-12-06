@@ -23,8 +23,10 @@ from fakeyou.observability.journal import Journal
 from fakeyou.transcription.contract import (
     SpeechSinks,
     SttConnectionLost,
+    SttProviderRejected,
     TranscriptionError,
     TranscriptSink,
+    rejection_fault,
 )
 
 MUSE_MAX_BACKLOG_SECONDS = 4
@@ -261,6 +263,11 @@ class MuseClient:
             await _close_quietly(socket)
             raise
         reply = _decode(ack)
+        if isinstance(reply, dict) and reply.get("type") == "error":
+            await _close_quietly(socket)
+            raise SttProviderRejected(
+                rejection_fault(str(reply.get("errorType", "")), str(reply.get("errorCode", "")))
+            )
         if not isinstance(reply, dict) or "sessionId" not in reply:
             await _close_quietly(socket)
             detail = reply.get("message", reply) if isinstance(reply, dict) else reply
