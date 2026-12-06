@@ -13,6 +13,9 @@
     "/v1/decisions": [
       "get"
     ],
+    "/v1/decisions/ask": [
+      "post"
+    ],
     "/v1/decisions/lineage/review-statistics": [
       "get"
     ],
@@ -108,6 +111,7 @@
     ]
   },
   "schemas": [
+    "AnswerStatementView",
     "BriefDocument",
     "BriefItem",
     "ChatTurn",
@@ -117,8 +121,10 @@
     "DebriefQueued",
     "DebriefSubmit",
     "DebriefView",
+    "DecisionAnswerView",
     "DecisionEvidenceView",
     "DecisionLineageView",
+    "DecisionQuestion",
     "DecisionRecordView",
     "DecisionRegisterView",
     "ForgetMeeting",

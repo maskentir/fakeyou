@@ -16,6 +16,7 @@ from fakeyou.config.identifiers import IDENTIFIER_BODY, parse_session_id
 from fakeyou.config.settings import Settings
 from fakeyou.db.jobs import JobQueue
 from fakeyou.debrief.debrief_schema import ItemKind, ItemStatus, SourceKind
+from fakeyou.debrief.decision_answers import AnswerPorts, answer_question
 from fakeyou.debrief.lineage import (
     Direction,
     LineageAccounting,
@@ -54,6 +55,7 @@ from fakeyou.debrief.register import (
     register_page,
     short_digest,
 )
+from fakeyou.orchestration.lineage_models import answer_ports
 from fakeyou.persistence.record import meeting_record_path
 
 _IDENTIFIER = rf"^{IDENTIFIER_BODY}$"
@@ -595,3 +597,51 @@ async def read_lineage_review_statistics(
 ) -> LineageReviewStatistics:
     statistics = await asyncio.to_thread(review_statistics, owner.scopes, owner.record_path_for)
     return LineageReviewStatistics.of(statistics)
+
+
+class DecisionQuestion(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    question: Annotated[str, Field(min_length=1, max_length=500)]
+
+
+class AnswerStatementView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    text: str
+    record_ids: tuple[str, ...]
+
+
+class DecisionAnswerView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    question: str
+    status: Literal["answered", "no_evidence"]
+    statements: tuple[AnswerStatementView, ...]
+    records: tuple[DecisionRecordView, ...]
+    owner_approved: Literal[False]
+
+
+def decision_answer_ports(request: Request) -> AnswerPorts:
+    return answer_ports(request.app.state.settings)
+
+
+@router.post("/ask", response_model=DecisionAnswerView)
+async def ask_decisions(
+    owner: Annotated[OwnerRecords, Depends(owner_records)],
+    body: DecisionQuestion,
+    ports: Annotated[AnswerPorts, Depends(decision_answer_ports)],
+) -> DecisionAnswerView:
+    answer = await answer_question(
+        owner.scopes, owner.record_path_for, body.question.strip(), ports
+    )
+    return DecisionAnswerView(
+        question=answer.question,
+        status=answer.status,
+        statements=tuple(
+            AnswerStatementView(text=statement.text, record_ids=statement.record_ids)
+            for statement in answer.statements
+        ),
+        records=tuple(DecisionRecordView.of(record) for record in answer.records),
+        owner_approved=False,
+    )
