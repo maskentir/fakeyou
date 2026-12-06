@@ -1,0 +1,453 @@
+from __future__ import annotations
+
+import hashlib
+import re
+import secrets
+import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Protocol
+
+from sqlalchemy import or_, select, update
+from sqlalchemy.engine import RowMapping
+from sqlalchemy.exc import DisconnectionError, IntegrityError, OperationalError
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from fakeyou.catalog.errors import ErrorCode, FakeYouError
+from fakeyou.config.settings import Settings
+from fakeyou.db.engine import configured_url, create_async_engine_for_url, require_url
+from fakeyou.db.schema import require_current_on
+from fakeyou.db.tables import accounts, api_tokens, twins, web_sessions
+
+TOKEN_PREFIX = "fyt_"
+SESSION_PREFIX = "fys_"
+
+
+@dataclass(frozen=True, slots=True)
+class Account:
+    account_id: str
+    email: str
+    display_name: str
+    is_admin: bool
+    google_subject: str | None
+    created_at: datetime
+    last_login_at: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
+class Twin:
+    twin_id: str
+    account_id: str
+    display_name: str
+    created_at: datetime
+    retired_at: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
+class ApiToken:
+    token_id: str
+    account_id: str
+    name: str
+    created_at: datetime
+    last_used_at: datetime | None
+    revoked_at: datetime | None
+
+
+EMAIL_SHAPE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+UNIQUE_VIOLATION = "23505"
+FOREIGN_KEY_VIOLATION = "23503"
+
+
+def _named(value: str, what: str) -> str:
+    stripped = value.strip()
+    if not stripped:
+        raise FakeYouError(ErrorCode.ACCOUNT_INVALID, reason=f"{what} is empty")
+    return stripped
+
+
+@dataclass(frozen=True, slots=True)
+class NewAccount:
+    account_id: str
+    email: str
+    display_name: str
+    is_admin: bool = False
+
+    def __post_init__(self) -> None:
+        email = self.email.strip().casefold()
+        if EMAIL_SHAPE.fullmatch(email) is None:
+            raise FakeYouError(ErrorCode.ACCOUNT_INVALID, reason="email is not an address")
+        object.__setattr__(self, "email", email)
+        object.__setattr__(self, "display_name", _named(self.display_name, "display name"))
+
+
+def _violation(error: IntegrityError) -> str | None:
+    sqlstate = getattr(error.orig, "sqlstate", None)
+    return sqlstate if isinstance(sqlstate, str) else None
+
+
+def secret_digest(secret: str) -> str:
+    return hashlib.sha256(secret.encode("utf-8")).hexdigest()
+
+
+def fresh_secret(prefix: str) -> str:
+    return prefix + secrets.token_urlsafe(32)
+
+
+class AccountRepository(Protocol):
+    async def create_account(self, account: NewAccount, at: datetime) -> Account: ...
+
+    async def account(self, account_id: str) -> Account | None: ...
+
+    async def account_by_email(self, email: str) -> Account | None: ...
+
+    async def account_by_subject(self, subject: str) -> Account | None: ...
+
+    async def record_sign_in(self, account_id: str, subject: str, at: datetime) -> Account: ...
+
+    async def set_admin(self, account_id: str, *, is_admin: bool) -> Account: ...
+
+    async def accounts(self) -> list[Account]: ...
+
+    async def create_twin(
+        self, account_id: str, twin_id: str, display_name: str, at: datetime
+    ) -> Twin: ...
+
+    async def twins(self, account_id: str) -> list[Twin]: ...
+
+    async def twin(self, twin_id: str) -> Twin | None: ...
+
+    async def retire_twin(self, account_id: str, twin_id: str, at: datetime) -> Twin: ...
+
+    async def issue_token(
+        self, account_id: str, name: str, at: datetime
+    ) -> tuple[ApiToken, str]: ...
+
+    async def tokens(self, account_id: str) -> list[ApiToken]: ...
+
+    async def revoke_token(self, account_id: str, token_id: str, at: datetime) -> ApiToken: ...
+
+    async def token_account(self, secret: str, at: datetime) -> Account | None: ...
+
+    async def open_session(self, account_id: str, at: datetime, lifetime: timedelta) -> str: ...
+
+    async def session_account(self, secret: str, at: datetime) -> Account | None: ...
+
+    async def revoke_session(self, secret: str, at: datetime) -> None: ...
+
+
+def _account(row: RowMapping) -> Account:
+    return Account(
+        account_id=row["account_id"],
+        email=row["email"],
+        display_name=row["display_name"],
+        is_admin=row["is_admin"],
+        google_subject=row["google_subject"],
+        created_at=row["created_at"],
+        last_login_at=row["last_login_at"],
+    )
+
+
+def _twin(row: RowMapping) -> Twin:
+    return Twin(
+        twin_id=row["twin_id"],
+        account_id=row["account_id"],
+        display_name=row["display_name"],
+        created_at=row["created_at"],
+        retired_at=row["retired_at"],
+    )
+
+
+def _token(row: RowMapping) -> ApiToken:
+    return ApiToken(
+        token_id=row["token_id"],
+        account_id=row["account_id"],
+        name=row["name"],
+        created_at=row["created_at"],
+        last_used_at=row["last_used_at"],
+        revoked_at=row["revoked_at"],
+    )
+
+
+@contextmanager
+def _reachable() -> Iterator[None]:
+    try:
+        yield
+    except (OperationalError, DisconnectionError) as error:
+        raise FakeYouError(ErrorCode.DATABASE_UNREACHABLE) from error
+
+
+class AccountStore:
+    def __init__(self, engine: AsyncEngine) -> None:
+        self._engine = engine
+        self._schema_current = False
+
+    async def close(self) -> None:
+        await self._engine.dispose()
+
+    async def require_current(self) -> None:
+        if self._schema_current:
+            return
+        with _reachable():
+            async with self._engine.connect() as connection:
+                await connection.run_sync(require_current_on)
+        self._schema_current = True
+
+    async def create_account(self, account: NewAccount, at: datetime) -> Account:
+        statement = (
+            accounts.insert()
+            .values(
+                account_id=account.account_id,
+                email=account.email,
+                display_name=account.display_name,
+                is_admin=account.is_admin,
+                created_at=at,
+            )
+            .returning(accounts)
+        )
+        try:
+            with _reachable():
+                async with self._engine.begin() as connection:
+                    row = (await connection.execute(statement)).mappings().one()
+        except IntegrityError:
+            raise FakeYouError(ErrorCode.ACCOUNT_EXISTS) from None
+        return _account(row)
+
+    async def _one_account(self, column: str, value: str) -> Account | None:
+        statement = select(accounts).where(accounts.c[column] == value)
+        with _reachable():
+            async with self._engine.connect() as connection:
+                row = (await connection.execute(statement)).mappings().first()
+        return _account(row) if row is not None else None
+
+    async def account(self, account_id: str) -> Account | None:
+        return await self._one_account("account_id", account_id)
+
+    async def account_by_email(self, email: str) -> Account | None:
+        return await self._one_account("email", email.strip().casefold())
+
+    async def account_by_subject(self, subject: str) -> Account | None:
+        return await self._one_account("google_subject", subject)
+
+    async def _update_account(self, account_id: str, **values: object) -> Account:
+        statement = (
+            update(accounts)
+            .where(accounts.c.account_id == account_id)
+            .values(**values)
+            .returning(accounts)
+        )
+        with _reachable():
+            async with self._engine.begin() as connection:
+                row = (await connection.execute(statement)).mappings().first()
+        if row is None:
+            raise FakeYouError(ErrorCode.ACCOUNT_UNKNOWN, account_id=account_id)
+        return _account(row)
+
+    async def record_sign_in(self, account_id: str, subject: str, at: datetime) -> Account:
+        statement = (
+            update(accounts)
+            .where(
+                accounts.c.account_id == account_id,
+                or_(accounts.c.google_subject.is_(None), accounts.c.google_subject == subject),
+            )
+            .values(google_subject=subject, last_login_at=at)
+            .returning(accounts)
+        )
+        try:
+            with _reachable():
+                async with self._engine.begin() as connection:
+                    row = (await connection.execute(statement)).mappings().first()
+        except IntegrityError:
+            raise FakeYouError(ErrorCode.ACCOUNT_SUBJECT_MISMATCH) from None
+        if row is not None:
+            return _account(row)
+        if await self.account(account_id) is None:
+            raise FakeYouError(ErrorCode.ACCOUNT_UNKNOWN, account_id=account_id)
+        raise FakeYouError(ErrorCode.ACCOUNT_SUBJECT_MISMATCH)
+
+    async def set_admin(self, account_id: str, *, is_admin: bool) -> Account:
+        return await self._update_account(account_id, is_admin=is_admin)
+
+    async def accounts(self) -> list[Account]:
+        statement = select(accounts).order_by(accounts.c.created_at, accounts.c.account_id)
+        with _reachable():
+            async with self._engine.connect() as connection:
+                rows = (await connection.execute(statement)).mappings().all()
+        return [_account(row) for row in rows]
+
+    async def create_twin(
+        self, account_id: str, twin_id: str, display_name: str, at: datetime
+    ) -> Twin:
+        statement = (
+            twins.insert()
+            .values(
+                twin_id=twin_id,
+                account_id=account_id,
+                display_name=_named(display_name, "twin name"),
+                created_at=at,
+            )
+            .returning(twins)
+        )
+        try:
+            with _reachable():
+                async with self._engine.begin() as connection:
+                    row = (await connection.execute(statement)).mappings().one()
+        except IntegrityError as error:
+            if _violation(error) == FOREIGN_KEY_VIOLATION:
+                raise FakeYouError(ErrorCode.ACCOUNT_UNKNOWN, account_id=account_id) from None
+            raise FakeYouError(ErrorCode.TWIN_EXISTS, twin_id=twin_id) from None
+        return _twin(row)
+
+    async def twins(self, account_id: str) -> list[Twin]:
+        statement = (
+            select(twins)
+            .where(twins.c.account_id == account_id, twins.c.retired_at.is_(None))
+            .order_by(twins.c.created_at, twins.c.twin_id)
+        )
+        with _reachable():
+            async with self._engine.connect() as connection:
+                rows = (await connection.execute(statement)).mappings().all()
+        return [_twin(row) for row in rows]
+
+    async def twin(self, twin_id: str) -> Twin | None:
+        statement = select(twins).where(twins.c.twin_id == twin_id)
+        with _reachable():
+            async with self._engine.connect() as connection:
+                row = (await connection.execute(statement)).mappings().first()
+        return _twin(row) if row is not None else None
+
+    async def retire_twin(self, account_id: str, twin_id: str, at: datetime) -> Twin:
+        statement = (
+            update(twins)
+            .where(
+                twins.c.twin_id == twin_id,
+                twins.c.account_id == account_id,
+                twins.c.retired_at.is_(None),
+            )
+            .values(retired_at=at)
+            .returning(twins)
+        )
+        with _reachable():
+            async with self._engine.begin() as connection:
+                row = (await connection.execute(statement)).mappings().first()
+        if row is None:
+            raise FakeYouError(ErrorCode.TWIN_UNKNOWN, twin_id=twin_id)
+        return _twin(row)
+
+    async def issue_token(self, account_id: str, name: str, at: datetime) -> tuple[ApiToken, str]:
+        secret = fresh_secret(TOKEN_PREFIX)
+        statement = (
+            api_tokens.insert()
+            .values(
+                token_id=f"tok_{uuid.uuid4().hex[:16]}",
+                account_id=account_id,
+                name=_named(name, "token name"),
+                token_sha256=secret_digest(secret),
+                created_at=at,
+            )
+            .returning(api_tokens)
+        )
+        try:
+            with _reachable():
+                async with self._engine.begin() as connection:
+                    row = (await connection.execute(statement)).mappings().one()
+        except IntegrityError:
+            raise FakeYouError(ErrorCode.ACCOUNT_UNKNOWN, account_id=account_id) from None
+        return _token(row), secret
+
+    async def tokens(self, account_id: str) -> list[ApiToken]:
+        statement = (
+            select(api_tokens)
+            .where(api_tokens.c.account_id == account_id)
+            .order_by(api_tokens.c.created_at, api_tokens.c.token_id)
+        )
+        with _reachable():
+            async with self._engine.connect() as connection:
+                rows = (await connection.execute(statement)).mappings().all()
+        return [_token(row) for row in rows]
+
+    async def revoke_token(self, account_id: str, token_id: str, at: datetime) -> ApiToken:
+        statement = (
+            update(api_tokens)
+            .where(
+                api_tokens.c.token_id == token_id,
+                api_tokens.c.account_id == account_id,
+                api_tokens.c.revoked_at.is_(None),
+            )
+            .values(revoked_at=at)
+            .returning(api_tokens)
+        )
+        with _reachable():
+            async with self._engine.begin() as connection:
+                row = (await connection.execute(statement)).mappings().first()
+        if row is None:
+            raise FakeYouError(ErrorCode.API_TOKEN_UNKNOWN, token_id=token_id)
+        return _token(row)
+
+    async def token_account(self, secret: str, at: datetime) -> Account | None:
+        touch = (
+            update(api_tokens)
+            .where(
+                api_tokens.c.token_sha256 == secret_digest(secret),
+                api_tokens.c.revoked_at.is_(None),
+            )
+            .values(last_used_at=at)
+            .returning(api_tokens.c.account_id)
+        )
+        with _reachable():
+            async with self._engine.begin() as connection:
+                account_id = (await connection.execute(touch)).scalar_one_or_none()
+        return await self.account(account_id) if account_id is not None else None
+
+    async def open_session(self, account_id: str, at: datetime, lifetime: timedelta) -> str:
+        secret = fresh_secret(SESSION_PREFIX)
+        statement = web_sessions.insert().values(
+            session_sha256=secret_digest(secret),
+            account_id=account_id,
+            created_at=at,
+            expires_at=at + lifetime,
+        )
+        try:
+            with _reachable():
+                async with self._engine.begin() as connection:
+                    await connection.execute(statement)
+        except IntegrityError:
+            raise FakeYouError(ErrorCode.ACCOUNT_UNKNOWN, account_id=account_id) from None
+        return secret
+
+    async def session_account(self, secret: str, at: datetime) -> Account | None:
+        statement = select(web_sessions.c.account_id).where(
+            web_sessions.c.session_sha256 == secret_digest(secret),
+            web_sessions.c.revoked_at.is_(None),
+            web_sessions.c.expires_at > at,
+        )
+        with _reachable():
+            async with self._engine.connect() as connection:
+                account_id = (await connection.execute(statement)).scalar_one_or_none()
+        return await self.account(account_id) if account_id is not None else None
+
+    async def revoke_session(self, secret: str, at: datetime) -> None:
+        statement = (
+            update(web_sessions)
+            .where(
+                web_sessions.c.session_sha256 == secret_digest(secret),
+                web_sessions.c.revoked_at.is_(None),
+            )
+            .values(revoked_at=at)
+        )
+        with _reachable():
+            async with self._engine.begin() as connection:
+                await connection.execute(statement)
+
+
+def create_account_store(settings: Settings) -> AccountStore:
+    database = settings.database
+    url = require_url(configured_url(settings))
+    return AccountStore(
+        create_async_engine_for_url(
+            url,
+            connect_timeout_seconds=database.connect_timeout_seconds,
+            statement_timeout_seconds=database.statement_timeout_seconds,
+        )
+    )

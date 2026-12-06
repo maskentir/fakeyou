@@ -12,6 +12,13 @@ class ErrorCode(StrEnum):
     DATABASE_URL_MISSING = "database.url_missing"
     DATABASE_URL_SCHEME = "database.url_scheme"
     DATABASE_UNREACHABLE = "database.unreachable"
+    ACCOUNT_EXISTS = "account.exists"
+    ACCOUNT_UNKNOWN = "account.unknown"
+    ACCOUNT_SUBJECT_MISMATCH = "account.subject_mismatch"
+    ACCOUNT_INVALID = "account.invalid"
+    TWIN_EXISTS = "twin.exists"
+    TWIN_UNKNOWN = "twin.unknown"
+    API_TOKEN_UNKNOWN = "api_token.unknown"
     DATABASE_SCHEMA_OUTDATED = "database.schema_outdated"
     DATABASE_SCHEMA_DRIFT = "database.schema_drift"
     DATABASE_SCHEMA_UNVERSIONED = "database.schema_unversioned"
@@ -224,6 +231,19 @@ CATALOG: dict[ErrorCode, ErrorSpec] = {
         f"{ConfigKey.DATABASE_URL} must start with postgresql:// or postgresql+psycopg://.",
         ExitCode.INPUT_REJECTED,
     ),
+    ErrorCode.ACCOUNT_EXISTS: ErrorSpec(
+        "an account with this id or email already exists", ExitCode.INPUT_REJECTED
+    ),
+    ErrorCode.ACCOUNT_UNKNOWN: ErrorSpec("no such account: {account_id}", ExitCode.INPUT_REJECTED),
+    ErrorCode.ACCOUNT_SUBJECT_MISMATCH: ErrorSpec(
+        "the account is bound to a different Google identity", ExitCode.INPUT_REJECTED
+    ),
+    ErrorCode.ACCOUNT_INVALID: ErrorSpec(
+        "invalid account details: {reason}", ExitCode.INPUT_REJECTED
+    ),
+    ErrorCode.TWIN_EXISTS: ErrorSpec("twin {twin_id} already exists", ExitCode.INPUT_REJECTED),
+    ErrorCode.TWIN_UNKNOWN: ErrorSpec("no such twin: {twin_id}", ExitCode.INPUT_REJECTED),
+    ErrorCode.API_TOKEN_UNKNOWN: ErrorSpec("no such token: {token_id}", ExitCode.INPUT_REJECTED),
     ErrorCode.DATABASE_UNREACHABLE: ErrorSpec(
         f"PostgreSQL is unreachable; check {ConfigKey.DATABASE_URL} "
         "and that the postgres service is up.",
