@@ -367,7 +367,7 @@ def _source_limitations(
         "Completed twin playback is application evidence, not a host hearing confirmation.",
         "Assignees and deadlines remain source claims; no external actions were performed.",
     ]
-    if context is None:
+    if context is None or not (context.brief.objectives or context.brief.questions):
         limitations.append("No historical meeting brief is available; objectives are unavailable.")
     if any(is_anonymous_speaker(entry.participant_id) for entry in snapshot.sources):
         limitations.append("Unknown participants have not been identified or mapped to the owner.")

@@ -150,6 +150,9 @@ lineage follow as usual. Without a brief it records a minimal meeting context
 (owner, twin and meeting only) so the debrief can verify who owns the record; a
 conversation without a brief records none, because a brief changes what the twin
 may say.
+The debrief still reports that no historical brief exists. The context records the
+persona's digest, so resuming such a session with an edited persona is refused like
+any context change.
 The persona holds only who the twin is and how it speaks: `display_name`,
 `owner_name`, `role`, `language`, `speaking_style`, `vocabulary`, `ai_disclosure`,
 and `allowed_tools`. People in a meeting call the twin by the owner's name, so a

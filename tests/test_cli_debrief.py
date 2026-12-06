@@ -670,3 +670,34 @@ async def test_debrief_refuses_a_corrupt_status_and_journals_it(
     ]
     [row] = [row for row in rows if row["event"] == "ingestion_status_rejected"]
     assert row["error_type"] == "ValidationError"
+
+
+async def test_an_empty_ownership_brief_still_reports_that_no_brief_exists(
+    debrief_run: tuple[partial[Coroutine[Any, Any, None]], Path, PersonaProfile],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    run, path, profile = debrief_run
+    brief = MeetingBrief(
+        schema_version="meeting_brief/v2",
+        owner_id=profile.owner_id,
+        twin_id=profile.twin_id,
+        meeting_id=SessionId(path.parent.name),
+    )
+    write_meeting_context(
+        context_path(path),
+        MeetingContext(
+            schema_version="meeting_context/v1",
+            brief=brief,
+            brief_sha256=brief_digest(brief),
+            persona_sha256=persona_digest(profile),
+        ),
+    )
+    monkeypatch.setattr(providers, "create_debrief_chat_model", lambda _settings: debrief_model())
+
+    await run()
+
+    report = json.loads((path.parent / "debrief.json").read_text())
+    assert (
+        "No historical meeting brief is available; objectives are unavailable."
+        in report["source_limitations"]
+    )
