@@ -46,7 +46,8 @@ def _relations(
     record_path_for: Callable[[str], Path],
     records: dict[str, DecisionRecord],
 ) -> list[tuple[DigestRelation, str]]:
-    found: list[tuple[DigestRelation, str]] = []
+    curated_found: dict[tuple[str, str], tuple[DigestRelation, str]] = {}
+    suggested_found: dict[tuple[str, str], tuple[DigestRelation, str]] = {}
     for scope in scopes:
         path = record_path_for(scope.meeting_id)
         curated = read_lineage(scope, path).lineage
@@ -56,11 +57,13 @@ def _relations(
             if (
                 earlier is not None
                 and later is not None
+                and curated is not None
+                and curated.scope_matches(later.scope)
                 and (earlier.source_fingerprint, later.source_fingerprint)
                 == (comparison.earlier_fingerprint, comparison.later_fingerprint)
             ):
                 relation = DigestRelation(comparison.relationship, earlier, later, "owner_curated")
-                found.append((relation, "curated"))
+                curated_found[earlier.record_id, later.record_id] = (relation, "curated")
         suggested = read_suggestions(scope, path).document
         if suggested is None:
             continue
@@ -76,8 +79,14 @@ def _relations(
                 records[suggestion.later_record_id],
                 "owner_accepted" if review == "accepted" else "machine_suggested",
             )
-            found.append((relation, review))
-    return found
+            suggested_found[suggestion.earlier_record_id, suggestion.later_record_id] = (
+                relation,
+                review,
+            )
+    return [
+        *curated_found.values(),
+        *(found for pair, found in suggested_found.items() if pair not in curated_found),
+    ]
 
 
 def build_digest(

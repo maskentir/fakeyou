@@ -164,6 +164,8 @@ machine suggestions that are current and not rejected:
 
 Each relation names its `source` (`owner_curated`, `owner_accepted`,
 `machine_suggested`), and `owner_approved` is always `false`.
+A pair appears once: when the owner curated it, the curation wins over any
+suggestion for the same pair.
 
 ## Owner model and persona
 

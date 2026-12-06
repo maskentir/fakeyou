@@ -129,6 +129,22 @@ async def test_a_reviewed_supersession_counts_only_when_accepted(
     assert body["pending_review"] == []
 
 
+async def test_a_pair_both_curated_and_suggested_appears_once_as_curated(
+    api: MemoryHarness,
+) -> None:
+    ids = await record_ids(api)
+    await imported(
+        api,
+        curated(SECOND, (ids[FIRST, POSTGRES], ids[SECOND, MYSQL], "potential_supersession")),
+    )
+    await suggest(api, ScriptedModel(postgres_versus_mysql("potential_contradiction")))
+
+    body = await digest(api)
+
+    assert pairs(body["changes"]) == [("potential_supersession", "owner_curated", POSTGRES, MYSQL)]
+    assert (body["conflicts"], body["pending_review"]) == ([], [])
+
+
 async def test_an_empty_window_is_refused(api: MemoryHarness) -> None:
     response = await api.get(
         "/v1/decisions/digest?since=2026-10-14T00:00:00%2B00:00&until=2026-10-07T00:00:00%2B00:00"
