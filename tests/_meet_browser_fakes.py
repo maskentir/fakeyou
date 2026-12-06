@@ -14,8 +14,11 @@ from playwright.async_api import Page
 from fakeyou.meet.meet import (
     _CAPTCHA_PROBE,
     ACCESSIBLE_NAME_PROBE,
+    CLICK_STAMP_ATTRIBUTE,
     MIC_DISABLED_SELECTOR,
     MIC_ENABLED_SELECTOR,
+    STAMP_PROBE,
+    UNSTAMP_PROBE,
     VISIBLE_BODY_SELECTOR,
     VISIBLE_CONTROLS_SELECTOR,
     control_selector,
@@ -205,6 +208,12 @@ class FakeNode:
         self.name = name
 
 
+HUMANIZE_HANDLE_REFUSAL = (
+    "cloakbrowser humanize: cannot identify the element behind this ElementHandle inside the "
+    "isolated world (it shares its box with another element); use a Locator instead"
+)
+
+
 class FakeElementHandle:
     def __init__(self, page: FakePage, selector: str, node: FakeNode | None) -> None:
         self._page = page
@@ -215,6 +224,10 @@ class FakeElementHandle:
     def node_key(self) -> str:
         return self._node.key if self._node is not None else ""
 
+    @property
+    def identity(self) -> tuple[str, str]:
+        return self._selector, self.node_key
+
     def _detached(self) -> bool:
         if self._node is None:
             return False
@@ -222,6 +235,14 @@ class FakeElementHandle:
         return not any(entry is self._node for entry in current)
 
     async def evaluate(self, expression: str, arg: Any = None, **kwargs: Any) -> Any:
+        if expression == STAMP_PROBE:
+            self._page.stamps[str(arg)] = (self._selector, self._node)
+            return None
+        if expression == UNSTAMP_PROBE:
+            for nonce, (selector, node) in list(self._page.stamps.items()):
+                if (selector, node) == (self._selector, self._node):
+                    del self._page.stamps[nonce]
+            return None
         if expression == ACCESSIBLE_NAME_PROBE:
             if self._node is not None:
                 return self._node.name
@@ -243,14 +264,11 @@ class FakeElementHandle:
 
     async def click(self, **kwargs: Any) -> None:
         del kwargs
-        if self._detached():
-            raise PlaywrightError(f"element is not attached: {self._selector}")
-        self._page.record_click(self._selector, self.node_key)
+        raise PlaywrightError(HUMANIZE_HANDLE_REFUSAL)
 
     async def hover(self, **kwargs: Any) -> None:
         del kwargs
-        if self._detached():
-            raise PlaywrightError(f"element is not attached: {self._selector}")
+        raise PlaywrightError(HUMANIZE_HANDLE_REFUSAL)
 
 
 class FakeLocator:
@@ -278,7 +296,8 @@ class FakeLocator:
             return None
         return nodes[self._index]
 
-    async def element_handle(self) -> FakeElementHandle | None:
+    async def element_handle(self, **kwargs: Any) -> FakeElementHandle | None:
+        del kwargs
         node = self._attached_node()
         if node is not None:
             return FakeElementHandle(self._page, self.selector, node)
@@ -357,12 +376,44 @@ class FakeLocator:
             return rendered(self._page.last_content).controls
         return []
 
+    async def hover(self, **kwargs: Any) -> None:
+        del kwargs
+        node = self._attached_node()
+        if self._index is not None and self.selector in self._page.nodes and node is None:
+            raise PlaywrightError(f"no element at index: {self.selector}")
+
     async def click(self, **kwargs: Any) -> None:
         del kwargs
         node = self._attached_node()
         if self._index is not None and self.selector in self._page.nodes and node is None:
             raise PlaywrightError(f"no element at index: {self.selector}")
         self._page.record_click(self.selector, node.key if node is not None else "")
+
+
+class FakeStampedLocator:
+    def __init__(self, page: FakePage, nonce: str) -> None:
+        self._page = page
+        self._nonce = nonce
+
+    def _stamped(self) -> tuple[str, FakeNode | None]:
+        stamped = self._page.stamps.get(self._nonce)
+        if stamped is None:
+            raise PlaywrightError(f"no element carries the stamp {self._nonce}")
+        selector, node = stamped
+        if node is not None and not any(
+            entry is node for entry in self._page.nodes.get(selector, [])
+        ):
+            raise PlaywrightError(f"the stamped element is detached: {selector}")
+        return selector, node
+
+    async def hover(self, **kwargs: Any) -> None:
+        del kwargs
+        self._stamped()
+
+    async def click(self, **kwargs: Any) -> None:
+        del kwargs
+        selector, node = self._stamped()
+        self._page.record_click(selector, node.key if node is not None else "")
 
 
 class PageScript(TypedDict, total=False):
@@ -417,6 +468,7 @@ class FakePage(Page):
         self.read_only = set(script.get("read_only", ()))
         self.names = dict(script.get("names", {}))
         self.nodes: dict[str, list[FakeNode]] = {}
+        self.stamps: dict[str, tuple[str, FakeNode | None]] = {}
         self._node_counter = 0
         for selector, names in script.get("nodes", {}).items():
             self.nodes[selector] = [self._next_node(selector, name) for name in names]
@@ -555,6 +607,9 @@ class FakePage(Page):
 
     @override
     def locator(self, selector: str, **kwargs: Any) -> Any:
+        prefix = f"[{CLICK_STAMP_ATTRIBUTE}='"
+        if selector.startswith(prefix):
+            return FakeStampedLocator(self, selector.removeprefix(prefix).removesuffix("']"))
         return FakeLocator(self, selector)
 
     @override

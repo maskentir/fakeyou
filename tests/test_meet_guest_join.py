@@ -1,12 +1,11 @@
 import asyncio
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import cast
 
 import pytest
-from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Page, Route
 
 import fakeyou.meet.meet as meet
@@ -699,40 +698,47 @@ async def test_a_rebuilt_nth_locator_clicks_the_inserted_help_button() -> None:
     assert page.clicked_nodes == [(ASK_SELECTOR, help_key)]
 
 
-async def test_the_verified_handle_clicks_the_official_submit_after_a_help_insert() -> None:
+async def test_a_help_insert_before_the_click_never_clicks_the_help_control() -> None:
     page = meet_page([], nodes={ASK_SELECTOR: ["Ask to join"]})
     official_key = page.nodes[ASK_SELECTOR][0].key
-    handle = await page.locator(ASK_SELECTOR).nth(0).element_handle()
+    inserted: list[bool] = []
 
-    assert handle is not None
-    assert await handle.evaluate(meet.ACCESSIBLE_NAME_PROBE) == "Ask to join"
+    async def insert_help_once() -> None:
+        if not inserted:
+            inserted.append(True)
+            page.dom_insert(ASK_SELECTOR, 0, "Ask to join instructions")
 
-    page.dom_insert(ASK_SELECTOR, 0, "Ask to join instructions")
+    failure = await meet.click_official_when_ready(
+        cast(Page, page), "Ask to join", FakeClock().sleep, guard=_returning_none(insert_help_once)
+    )
 
-    assert await handle.is_visible()
-    assert await handle.is_enabled()
-    await handle.click(timeout=5000)
-
-    assert page.clicked == [ASK_SELECTOR]
+    assert failure is None
     assert page.clicked_nodes == [(ASK_SELECTOR, official_key)]
+    assert page.stamps == {}
 
 
-async def test_a_detached_handle_click_fails_instead_of_clicking_help() -> None:
+async def test_an_official_control_removed_before_the_click_is_not_clicked() -> None:
     page = meet_page([], nodes={ASK_SELECTOR: ["Ask to join"]})
     official_key = page.nodes[ASK_SELECTOR][0].key
-    handle = await page.locator(ASK_SELECTOR).nth(0).element_handle()
 
-    assert handle is not None
+    async def replace_with_help() -> None:
+        if page.nodes[ASK_SELECTOR] and page.nodes[ASK_SELECTOR][0].key == official_key:
+            page.dom_remove(ASK_SELECTOR, official_key)
+            page.dom_insert(ASK_SELECTOR, 0, "Ask to join instructions")
 
-    page.dom_remove(ASK_SELECTOR, official_key)
-    page.dom_insert(ASK_SELECTOR, 0, "Ask to join instructions")
+    failure = await meet.click_official_when_ready(
+        cast(Page, page), "Ask to join", FakeClock().sleep, guard=_returning_none(replace_with_help)
+    )
 
-    assert not await handle.is_visible()
-    with pytest.raises(PlaywrightError):
-        await handle.click(timeout=5000)
-
+    assert failure is not None
     assert page.clicked == []
-    assert page.clicked_nodes == []
+
+
+def _returning_none(action: Callable[[], Awaitable[None]]) -> Callable[[], Awaitable[None]]:
+    async def guard() -> None:
+        await action()
+
+    return guard
 
 
 async def test_only_a_help_submit_in_the_dom_is_not_a_knock() -> None:
