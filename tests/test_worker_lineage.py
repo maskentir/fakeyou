@@ -264,3 +264,17 @@ async def test_the_worker_backfills_approval_flags_only_when_enabled(
     assert fetched.status == "succeeded"
     assert len(built) == int(enabled)
     assert all((item.approval_claim is not None) is enabled for item in report.items)
+
+
+async def test_a_meeting_without_a_session_finishes_without_retrying(api: MemoryHarness) -> None:
+    api.settings.lineage.enabled = True
+    built: list[Settings] = []
+    worker, queue = lineage_worker(api, built)
+    job_id = await queue.defer_lineage(meeting_id="orphan-record")
+
+    await worker.run_once()
+
+    fetched = await queue.fetch(job_id)
+    assert fetched is not None
+    assert fetched.status == "succeeded"
+    assert built == []
