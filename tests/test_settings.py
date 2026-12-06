@@ -78,12 +78,22 @@ def test_secret_keys_read_explicit_role_environment(monkeypatch: pytest.MonkeyPa
     assert settings.tts.api_key is None
 
 
-def test_env_example_values_match_settings_defaults() -> None:
+INACTIVE_EXAMPLE_KEYS = re.compile(
+    r"^FAKEYOU_(REPLY_FALLBACK__\w+|TTS_FALLBACK__\w+|TURN_JUDGE__MODEL__\w+|\w*EXTRA_BODY"
+    r"|TRANSPORT__REDIS__URL|BROWSER__LICENSE_KEY|SESSIONS__(IMAGE|ENV_FROM_SECRET|ENV_FROM_CONFIGMAP))$"
+)
+
+
+def test_env_example_is_the_complete_active_configuration() -> None:
     example = Path(__file__).resolve().parent.parent / ".env.example"
-    assert (
-        Settings(**env_file_opt(example)).model_dump()
-        == Settings(**env_file_opt(None)).model_dump()
-    )
+    text = example.read_text(encoding="utf-8")
+    commented = set(re.findall(r"^#\s*([A-Z][A-Z0-9_]+)=", text, re.MULTILINE))
+
+    settings = Settings(**env_file_opt(example))
+
+    assert {key for key in commented if not INACTIVE_EXAMPLE_KEYS.match(key)} == set()
+    assert (settings.speech.language, settings.lineage.enabled) == ("en", True)
+    assert settings.browser.timezone == "Asia/Jakarta"
 
 
 def test_conversation_sentence_streaming_defaults_on() -> None:

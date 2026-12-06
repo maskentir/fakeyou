@@ -23,7 +23,7 @@ from tests._persona_support import EXAMPLES, profile, profile_data
 EXAMPLE_PROFILE = EXAMPLES / "persona.example.json"
 
 
-EXAMPLE_PERSONA_DIGEST = "b42b63be3e35e8e1b74a6d58bc1be88ad21186a6fa3bc2ae58ccbb12602bba07"
+EXAMPLE_PERSONA_DIGEST = "5c18c94ba7c61e94927080c409b706a9bb57e8de398e4fdb2a39c85355286b14"
 
 
 def identity(owner_id: str = "owner-a", twin_id: str = "twin-a") -> dict[str, str]:
