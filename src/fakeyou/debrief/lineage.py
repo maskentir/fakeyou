@@ -18,6 +18,7 @@ from pydantic import (
 
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.identifiers import IDENTIFIER_BODY
+from fakeyou.debrief.debrief import SERVABLE_DEBRIEF
 from fakeyou.debrief.register import (
     DebriefAvailability,
     DecisionRecord,
@@ -223,7 +224,7 @@ def comparison_window(later: MeetingScope, register: DecisionRegister) -> frozen
         (
             (at, coverage.scope.meeting_id)
             for coverage in register.meetings
-            if coverage.debrief == "available"
+            if coverage.debrief in SERVABLE_DEBRIEF
             and same_twin(coverage.scope, later)
             and (at := meeting_time(coverage.scope)) is not None
             and at < later_at
@@ -285,7 +286,7 @@ def bind_lineage(
         raise FakeYouError(ErrorCode.API_NOT_FOUND)
     if (document.owner_id, document.twin_id) != (owner_id, coverage.scope.twin_id):
         raise _rejected("lineage_scope_mismatch")
-    if coverage.debrief != "available":
+    if coverage.debrief not in SERVABLE_DEBRIEF:
         raise _rejected("lineage_source_unavailable")
     records = {record.record_id: record for record in register.records}
     window = comparison_window(coverage.scope, register)

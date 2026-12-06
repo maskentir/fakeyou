@@ -15,7 +15,7 @@ from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.identifiers import parse_session_id
 from fakeyou.config.settings import Settings
 from fakeyou.db.jobs import JobQueue
-from fakeyou.debrief.debrief import debrief_report_status, read_debrief
+from fakeyou.debrief.debrief import DebriefStatus, debrief_report_status, read_debrief
 from fakeyou.debrief.debrief_schema import DebriefValidationError
 from fakeyou.observability.journal import journal_path
 from fakeyou.observability.report import build_session_report, read_journal_with_corrupt
@@ -48,7 +48,7 @@ class DebriefQueued(BaseModel):
 class DebriefView(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
-    status: Literal["available", "stale", "missing", "invalid"]
+    status: DebriefStatus
     review_status: Literal["unreviewed"]
     cached: bool
     report: dict[str, Any] | None

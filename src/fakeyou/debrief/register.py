@@ -12,7 +12,12 @@ from typing import Annotated, Literal, Protocol
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
-from fakeyou.debrief.debrief import debrief_report_status, read_debrief
+from fakeyou.debrief.debrief import (
+    SERVABLE_DEBRIEF,
+    DebriefStatus,
+    debrief_report_status,
+    read_debrief,
+)
 from fakeyou.debrief.debrief_schema import (
     DebriefItem,
     DebriefReport,
@@ -23,7 +28,7 @@ from fakeyou.debrief.debrief_schema import (
     SourceKind,
 )
 
-DebriefAvailability = Literal["available", "stale", "missing", "invalid"]
+DebriefAvailability = DebriefStatus
 Attribution = Literal["recorded_label", "unattributed"]
 RegisterPosition = tuple[str, str, int]
 
@@ -215,7 +220,7 @@ def meeting_register(
     scope: MeetingScope, record_path: Path
 ) -> tuple[MeetingCoverage, tuple[DecisionRecord, ...]]:
     availability = debrief_report_status(record_path)
-    if availability != "available":
+    if availability not in SERVABLE_DEBRIEF:
         return MeetingCoverage(scope, availability, 0, ()), ()
     try:
         report = read_debrief(record_path)

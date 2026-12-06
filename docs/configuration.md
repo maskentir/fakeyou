@@ -63,6 +63,16 @@ The persona's `ai_disclosure` sets when the twin says it is an AI: `when_asked`
 honestly when asked and never claims to be human; no value lets it deny being an
 AI.
 
+Raw transcripts (`record.jsonl`) are deleted after
+`FAKEYOU_RECORDS__TRANSCRIPT_RETENTION_DAYS` days (default 90), counted from the
+record's last write. The debrief worker runs the purge daily at 03:17. Debriefs and
+the decisions they hold are kept until the owner deletes them: each debrief already
+carries the source entries it cites, so it stays readable with status
+`source_expired`. Before deleting a transcript the purge writes
+`record-expiry.json` with the transcript's SHA-256, and a debrief is served only
+when that hash matches the one it was generated from. A `source_expired` debrief
+can no longer be regenerated or backfilled.
+
 The twin knocks on a meeting once. `FAKEYOU_MEETING__LOBBY_TIMEOUT_SECONDS` is the whole
 wait for admission, and a lobby that runs out ends the session as `lobby_timeout_reached`
 instead of knocking again. `FAKEYOU_MEETING__JOIN_MAX_ATTEMPTS` and the

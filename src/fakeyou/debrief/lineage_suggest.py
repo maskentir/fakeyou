@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Literal, Protocol
 
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
+from fakeyou.debrief.debrief import SERVABLE_DEBRIEF
 from fakeyou.debrief.lineage import comparison_window
 from fakeyou.debrief.lineage_classifier import (
     AbstainReason,
@@ -196,7 +197,7 @@ async def suggest_lineage(
         raise FakeYouError(ErrorCode.API_NOT_FOUND)
     register = build_register(scopes, record_path_for, RegisterQuery())
     coverage = next(item for item in register.meetings if item.scope.meeting_id == meeting_id)
-    if coverage.debrief != "available":
+    if coverage.debrief not in SERVABLE_DEBRIEF:
         raise FakeYouError(ErrorCode.INPUT_INVALID, reason="lineage_source_unavailable")
     classified = await _classify(scope, register, ports)
     document = LineageSuggestions.model_construct(

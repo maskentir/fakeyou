@@ -29,6 +29,7 @@ from fakeyou.orchestration.assembly import stop_signal_handlers
 from fakeyou.orchestration.providers import create_debrief_chat_model, create_fallback_chat_model
 from fakeyou.persistence.ingestion_status import read_status
 from fakeyou.persistence.layout import MeetingDir
+from fakeyou.persistence.retention import purge_records_expired
 from fakeyou.persistence.segments import ObjectStore, SegmentFile, push_appended_segments
 from fakeyou.transport.streams import StreamTransport
 from fakeyou.worker.consumer import SnapshotStore
@@ -37,6 +38,8 @@ from fakeyou.worker.keys import meeting_job_settings
 logger = logging.getLogger(__name__)
 
 DEBRIEF_DELIVERY_LIMIT = 5
+RECORD_PURGE_TASK = "purge_expired_records"
+RECORD_PURGE_CRON = "17 3 * * *"
 DEBRIEF_INGESTION_WAIT_SECONDS = 180.0
 DEBRIEF_INGESTION_POLL_SECONDS = 2.0
 INVALID_JOB_DETAIL = "debrief_job_invalid"
@@ -129,6 +132,16 @@ class DebriefWorker:
                 max_attempts=DEBRIEF_DELIVERY_LIMIT - 1, wait=5, exponential_wait=2
             ),
         )(self._debrief_meeting)
+        purge = queue.task(name=RECORD_PURGE_TASK, queue=DEBRIEF_QUEUE)(self.purge_expired_records)
+        queue.periodic(purge, cron=RECORD_PURGE_CRON, periodic_id=RECORD_PURGE_TASK)
+
+    async def purge_expired_records(self, timestamp: int) -> int:
+        del timestamp
+        report = await asyncio.to_thread(
+            purge_records_expired, root=None, days=None, settings=self._deps.settings
+        )
+        logger.info("record retention expired %d transcripts", len(report.removed))
+        return len(report.removed)
 
     async def run_forever(self) -> None:
         await self._queue.open()

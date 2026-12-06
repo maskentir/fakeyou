@@ -118,6 +118,9 @@ class ErrorCode(StrEnum):
     PERCEPTION_RETENTION_DAYS_NOT_POSITIVE = "perception.retention_days_not_positive"
     PERCEPTION_ROOT_MISSING = "perception.root_missing"
     PERCEPTION_PURGE_FAILED = "perception.purge_failed"
+    RECORD_RETENTION_DAYS_NOT_POSITIVE = "record.retention_days_not_positive"
+    RECORD_ROOT_MISSING = "record.root_missing"
+    RECORD_PURGE_FAILED = "record.purge_failed"
     DIAGNOSTICS_JOURNAL_MISSING = "diagnostics.journal_missing"
     DIAGNOSTICS_REPORT_FAILED = "diagnostics.report_failed"
     DIARIZE_INPUT_UNREADABLE = "diarize.input_unreadable"
@@ -544,6 +547,13 @@ CATALOG: dict[ErrorCode, ErrorSpec] = {
         "audio root is missing: {path}", ExitCode.INPUT_REJECTED
     ),
     ErrorCode.AUDIO_PURGE_FAILED: ErrorSpec("audio purge failed: {reason}"),
+    ErrorCode.RECORD_RETENTION_DAYS_NOT_POSITIVE: ErrorSpec(
+        "--days must be positive", ExitCode.INPUT_REJECTED
+    ),
+    ErrorCode.RECORD_ROOT_MISSING: ErrorSpec(
+        "record root is missing: {path}", ExitCode.INPUT_REJECTED
+    ),
+    ErrorCode.RECORD_PURGE_FAILED: ErrorSpec("record purge failed: {reason}"),
     ErrorCode.PERCEPTION_RETENTION_DAYS_NOT_POSITIVE: ErrorSpec(
         "--days must be positive", ExitCode.INPUT_REJECTED
     ),
