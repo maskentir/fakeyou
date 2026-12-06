@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, Protocol
@@ -10,7 +11,7 @@ from fakeyou.debrief.debrief import (
     read_debrief,
     write_debrief,
 )
-from fakeyou.debrief.debrief_schema import DebriefItem, DebriefReport
+from fakeyou.debrief.debrief_schema import DebriefItem
 from fakeyou.persistence.ingestion_status import record_lock
 
 ApprovalPromptVersion = Literal["approval-backfill/v1"]
@@ -80,7 +81,7 @@ def _ref(position: int) -> str:
     return f"item-{position}"
 
 
-def approval_request(report: DebriefReport) -> ApprovalRequest:
+def approval_request(items: Sequence[DebriefItem]) -> ApprovalRequest:
     return ApprovalRequest(
         prompt_version=APPROVAL_PROMPT_VERSION,
         items=tuple(
@@ -90,7 +91,7 @@ def approval_request(report: DebriefReport) -> ApprovalRequest:
                 text=item.text,
                 quotes=tuple(ref.quote for ref in item.evidence),
             )
-            for position, item in enumerate(report.items)
+            for position, item in enumerate(items)
             if item.approval_claim is None
         ),
     )
@@ -141,7 +142,7 @@ async def backfill_approval_flags(record_path: Path, model: ApprovalModel) -> Ap
     if debrief_report_status(record_path) != "available":
         return ApprovalBackfill("unavailable", 0, 0)
     report = read_debrief(record_path)
-    request = approval_request(report)
+    request = approval_request(report.items)
     if not request.items:
         return ApprovalBackfill("complete", 0, 0)
     flags = parse_assessments(request, await model.assess(request))
