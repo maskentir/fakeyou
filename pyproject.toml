@@ -229,7 +229,13 @@ allow_indirect_imports = true
 [[tool.importlinter.contracts]]
 name = "decision lineage imports no model provider itself"
 type = "forbidden"
-source_modules = ["fakeyou.debrief.lineage"]
+source_modules = [
+    "fakeyou.debrief.lineage",
+    "fakeyou.debrief.lineage_classifier",
+    "fakeyou.debrief.lineage_retrieval",
+    "fakeyou.debrief.lineage_suggest",
+    "fakeyou.debrief.lineage_suggestions",
+]
 forbidden_modules = [
     "langchain",
     "langchain_core",

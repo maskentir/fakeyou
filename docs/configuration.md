@@ -68,3 +68,11 @@ wait for admission, and a lobby that runs out ends the session as `lobby_timeout
 instead of knocking again. `FAKEYOU_MEETING__JOIN_MAX_ATTEMPTS` and the
 `FAKEYOU_MEETING__JOIN_RETRY_*` backoff only cover failures before the knock: opening the
 page, typing the name, finding the join button.
+
+Machine-suggested decision lineage is off: `FAKEYOU_LINEAGE__ENABLED=false`. Leave it off
+until its evaluation gate passes on held-out data and the owner approves turning it on
+(`docs/plans/2026-12-06-dm2b-integration.md`). When on, a run compares each claim of a
+meeting with the earlier claims of the same twin: it ranks them with the memory embedder
+(`FAKEYOU_MEMORY__EMBEDDER__*`), classifies with the `debrief` model role (prompt v3,
+validator v3), and makes at most `FAKEYOU_LINEAGE__MAX_CALLS_PER_MEETING` model calls,
+one per claim.

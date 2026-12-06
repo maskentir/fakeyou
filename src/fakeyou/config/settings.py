@@ -377,6 +377,11 @@ class MemorySettings(Section):
     close_hard_seconds: PositiveSeconds = 30.0
 
 
+class LineageSettings(Section):
+    enabled: bool = False
+    max_calls_per_meeting: int = Field(default=50, gt=0, le=200)
+
+
 class ConversationSettings(Section):
     response_timeout_seconds: PositiveSeconds = 60.0
     barge_in_judge_enabled: bool = True
@@ -543,6 +548,7 @@ class Configuration(Section):
     stt: STTSettings = Field(default_factory=STTSettings)
     vad: VADSettings = Field(default_factory=VADSettings)
     memory: MemorySettings = Field(default_factory=MemorySettings)
+    lineage: LineageSettings = Field(default_factory=LineageSettings)
     conversation: ConversationSettings = Field(default_factory=ConversationSettings)
     turn_judge: TurnJudgeSettings = Field(default_factory=TurnJudgeSettings)
     meeting: MeetingSettings = Field(default_factory=MeetingSettings)

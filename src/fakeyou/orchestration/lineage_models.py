@@ -1,0 +1,73 @@
+import json
+from collections.abc import Sequence
+
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
+from openai import AsyncOpenAI
+
+from fakeyou.catalog.config import ConfigKey
+from fakeyou.config.settings import Settings, require_secret
+from fakeyou.debrief.lineage_classifier import (
+    PROMPT_VERSION,
+    ClassifierRequest,
+    response_schema,
+)
+from fakeyou.debrief.lineage_suggest import VALIDATOR, LineagePorts
+from fakeyou.debrief.lineage_suggestions import ClassifierIdentity
+from fakeyou.orchestration.providers import create_debrief_chat_model
+
+EMBEDDING_BATCH = 32
+
+
+def messages(request: ClassifierRequest) -> list[BaseMessage]:
+    return [SystemMessage(request.system_prompt), HumanMessage(request.model_dump_json())]
+
+
+class ChatLineageModel:
+    def __init__(self, model: BaseChatModel) -> None:
+        self._model = model
+
+    async def classify(self, request: ClassifierRequest) -> str:
+        structured = self._model.with_structured_output(
+            response_schema(request), method="json_schema", include_raw=True
+        )
+        result = await structured.ainvoke(messages(request))
+        parsed = result.get("parsed") if isinstance(result, dict) else None
+        return json.dumps(parsed) if isinstance(parsed, dict) else ""
+
+
+class OpenAITextEmbedder:
+    def __init__(self, client: AsyncOpenAI, model: str) -> None:
+        self._client = client
+        self._model = model
+
+    async def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        vectors: list[list[float]] = []
+        for start in range(0, len(texts), EMBEDDING_BATCH):
+            batch = list(texts[start : start + EMBEDDING_BATCH])
+            response = await self._client.embeddings.create(model=self._model, input=batch)
+            vectors.extend(item.embedding for item in response.data)
+        return vectors
+
+
+def lineage_ports(settings: Settings) -> LineagePorts:
+    role = settings.debrief or settings.reply
+    embedder = settings.memory.embedder
+    client = AsyncOpenAI(
+        base_url=str(embedder.resolved_base_url),
+        api_key=require_secret(embedder.api_key, ConfigKey.MEMORY_EMBEDDER_API_KEY),
+        timeout=embedder.timeout_seconds,
+        max_retries=embedder.max_retries,
+    )
+    return LineagePorts(
+        model=ChatLineageModel(create_debrief_chat_model(settings)),
+        embedder=OpenAITextEmbedder(client, embedder.model),
+        classifier=ClassifierIdentity(
+            provider=role.provider,
+            model=role.model,
+            prompt_version=PROMPT_VERSION,
+            validator_version=VALIDATOR,
+            retrieval="embedding",
+        ),
+        max_calls=settings.lineage.max_calls_per_meeting,
+    )
