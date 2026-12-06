@@ -19,6 +19,7 @@ from fakeyou.audio.deaf import CaptureActivity
 from fakeyou.config.settings import OpenAITTS, STTSettings
 from fakeyou.foundation.transcript import TranscriptUpdate
 from fakeyou.observability.diagnostics import Diagnostics
+from fakeyou.transcription.contract import SttProviderRejected, rejection_fault
 from tests._audio_fakes import FakeReconnectableSTT, FakeSTT
 from tests._audio_support import FakeCapture, FakePlayback, build_run, wait_gate
 from tests._capture_support import settle_reconnect
@@ -244,3 +245,36 @@ async def test_unexpected_reconnect_bug_is_recorded_and_requeued(
     [failed] = journal.events("stt_reconnect_failed")
     assert failed["attempts"] == 1
     assert session.reconnect_state() == "queued"
+
+
+class _QuotaRejectedSTT(FakeReconnectableSTT):
+    @override
+    async def reconnect_when_idle(self) -> None:
+        self.calls += 1
+        raise SttProviderRejected(
+            rejection_fault("rate_limit_error", "subscription_quota_exceeded")
+        )
+
+
+async def test_a_provider_quota_rejection_fails_the_session_on_the_first_reconnect(
+    journal: RecordingJournal,
+) -> None:
+    clock = [1000.0]
+    stt = _QuotaRejectedSTT()
+    session, activity, runner_task, gate = _reconnect_session(journal, clock, stt)
+    try:
+        session.request_stt_reconnect("provider_fault")
+        clock[0] += 10
+        activity.observe_audio()
+        await session.maintenance_tick(is_busy=False)
+        await settle_reconnect(session)
+
+        assert stt.calls == 1
+        assert session.reconnect_state() == "exhausted"
+        [failed] = journal.events("stt_reconnect_failed")
+        assert failed["kind"] == "payment_required"
+        with pytest.raises(MeetingAudioError):
+            await session.maintenance_tick(is_busy=False)
+    finally:
+        gate.set()
+        await runner_task

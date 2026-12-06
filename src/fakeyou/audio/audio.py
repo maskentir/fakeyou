@@ -77,6 +77,7 @@ from fakeyou.speech.registry import build_speech_synthesizer
 from fakeyou.transcription.contract import (
     SpeechSinks,
     SttConnectionLost,
+    SttProviderRejected,
     TranscriptionError,
     TranscriptSink,
 )
@@ -436,7 +437,7 @@ class MeetingAudioSession:
         return self._backoff_elapsed(stamp)
 
     def _note_reconnect_failure(self, error: BaseException) -> None:
-        fault = classify_exception("stt", error)
+        fault = _stt_fault(error)
         if self._faults is not None:
             self._faults.record(fault)
         if self._journal is not None:
@@ -447,6 +448,10 @@ class MeetingAudioSession:
                 attempts=self._reconnect_attempts,
                 **self._reconnect_tags(),
             )
+        if isinstance(error, SttProviderRejected) and not fault.retryable:
+            self._reconnect_state = "exhausted"
+            self.fail("meeting audio provider failed", cause=fault)
+            return
         backoff = 5.0 * (2.0 ** (self._reconnect_attempts - 1))
         self._reconnect_delay = backoff + random.uniform(0, backoff)
         self._reconnect_state = "queued" if self._reconnect_attempts < 3 else "exhausted"
@@ -832,7 +837,15 @@ def _on_stt_lost(
     session.stt_lost(fault)
 
 
+def _stt_fault(error: BaseException) -> ProviderFault:
+    if isinstance(error, SttProviderRejected):
+        return error.fault
+    return classify_exception("stt", error)
+
+
 def _stt_loss_fault(error: TranscriptionError) -> ProviderFault:
+    if isinstance(error, SttProviderRejected):
+        return error.fault
     if isinstance(error, SttConnectionLost):
         return ProviderFault("stt", "unavailable", retryable=True)
     return classify_exception("stt", error)

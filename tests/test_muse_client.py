@@ -14,7 +14,13 @@ from fakeyou.catalog.errors import FakeYouError
 from fakeyou.config.settings import Settings, require_secret
 from fakeyou.foundation.transcript import TranscriptUpdate
 from fakeyou.observability.journal import Journal
-from fakeyou.transcription.contract import SpeechSinks, SttConnectionLost, TranscriptionError
+from fakeyou.transcription.contract import (
+    SpeechSinks,
+    SttConnectionLost,
+    SttProviderRejected,
+    TranscriptionError,
+    rejection_fault,
+)
 from fakeyou.transcription.muse import (
     MUSE_MAX_SESSION_SECONDS,
     KeywordSource,
@@ -223,6 +229,46 @@ async def test_rejected_handshake_raises_and_closes_the_socket() -> None:
 
     assert socket.alive is False
     assert harness.client.ready is False
+
+
+async def test_an_error_reply_carrying_a_session_id_is_a_rejection_not_a_session() -> None:
+    socket = FakeSocket(
+        ack={
+            "type": "error",
+            "message": "Subscription usage limit reached",
+            "sessionId": "voyager/duplex/1",
+            "errorType": "rate_limit_error",
+            "errorCode": "subscription_quota_exceeded",
+        }
+    )
+    harness = Harness([socket])
+
+    with pytest.raises(SttProviderRejected) as rejected:
+        await harness.client.start()
+
+    assert (rejected.value.fault.kind, rejected.value.fault.retryable) == (
+        "payment_required",
+        False,
+    )
+    assert socket.alive is False
+    assert harness.client.ready is False
+
+
+@pytest.mark.parametrize(
+    ("error_type", "error_code", "kind", "retryable"),
+    [
+        ("rate_limit_error", "subscription_quota_exceeded", "payment_required", False),
+        ("rate_limit_error", "too_many_requests", "rate_limited", True),
+        ("authentication_error", "invalid_token", "unauthorized", False),
+        ("invalid_request_error", "", "bad_request", False),
+    ],
+)
+def test_stt_rejections_map_to_provider_faults(
+    error_type: str, error_code: str, kind: str, *, retryable: bool
+) -> None:
+    fault = rejection_fault(error_type, error_code)
+
+    assert (fault.source, fault.kind, fault.retryable) == ("stt", kind, retryable)
 
 
 async def test_silent_handshake_times_out_as_a_transcription_error() -> None:
