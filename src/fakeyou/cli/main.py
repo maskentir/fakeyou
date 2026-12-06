@@ -384,7 +384,7 @@ def join_command(
     ] = False,
     persona_path: Annotated[
         Path | None,
-        typer.Option("--persona", help="Owner persona JSON profile; requires --converse"),
+        typer.Option("--persona", help="Owner persona JSON profile"),
     ] = None,
     brief_path: Annotated[
         Path | None,

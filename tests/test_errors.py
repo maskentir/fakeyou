@@ -169,7 +169,6 @@ def test_exit_code_classification_is_deliberate() -> None:
         ErrorCode.MEETING_MEMORY_REQUIRES_PERSONA,
         ErrorCode.MEETING_MEMORY_REQUIRES_RECALL_OR_INGEST,
         ErrorCode.MEETING_PERSONA_LANGUAGE_MISMATCH,
-        ErrorCode.MEETING_PERSONA_REQUIRES_CONVERSE,
         ErrorCode.MEETING_SPEAK_REQUIRES_AUDIO,
         ErrorCode.MEETING_STARTED_WITH_BRIEF,
         ErrorCode.MEETING_UNFINISHED_SESSION,

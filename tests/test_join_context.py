@@ -59,3 +59,29 @@ async def test_a_local_join_without_an_owner_model_records_none(
     assert prepared.meeting_context is not None
     assert prepared.meeting_context.owner_model_version is None
     assert prepared.meeting_context.owner_model_sha256 is None
+
+
+async def test_a_silent_notetaker_with_a_persona_records_an_ownership_context(
+    settings: Settings, tmp_path: Path
+) -> None:
+    request = replace(_request(settings, tmp_path), conversation_enabled=False, brief_path=None)
+
+    prepared = await prepare_join(request)
+
+    context = prepared.meeting_context
+    assert prepared.profile is not None
+    assert context is not None
+    assert (context.brief.owner_id, context.brief.twin_id, context.brief.meeting_id) == (
+        prepared.config.owner_id,
+        prepared.config.twin_id,
+        "meeting-9",
+    )
+    assert (context.brief.objectives, context.brief.questions, context.brief.agenda) == ((), (), ())
+
+
+async def test_a_conversation_without_a_brief_gets_no_invented_brief(
+    settings: Settings, tmp_path: Path
+) -> None:
+    prepared = await prepare_join(replace(_request(settings, tmp_path), brief_path=None))
+
+    assert prepared.meeting_context is None
