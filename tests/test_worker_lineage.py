@@ -9,7 +9,9 @@ from procrastinate.testing import InMemoryConnector
 
 from fakeyou.config.identifiers import SessionId
 from fakeyou.config.settings import Settings
-from fakeyou.db.jobs import LINEAGE_TASK, JobQueue, build_job_queue
+from fakeyou.db.jobs import APPROVAL_BACKFILL_TASK, LINEAGE_TASK, JobQueue, build_job_queue
+from fakeyou.debrief.approval_backfill import ApprovalModel
+from fakeyou.debrief.debrief import read_debrief
 from fakeyou.debrief.debrief_service import DebriefOutcome
 from fakeyou.debrief.lineage_suggest import LineagePorts
 from fakeyou.debrief.lineage_suggestions import read_suggestions
@@ -18,6 +20,7 @@ from fakeyou.worker.consumer import SnapshotStore
 from fakeyou.worker.debrief import DebriefDeps, DebriefJob, DebriefWorker
 from fakeyou.worker.lineage import LineageDeps, LineageWorker, MeetingDirectory
 from tests.test_api_memory import MemoryHarness
+from tests.test_approval_backfill import ScriptedApproval
 from tests.test_decisions import FIRST, SECOND
 from tests.test_lineage import EARLY, LATE, OWNER, TWIN, seed
 from tests.test_lineage_suggest import (
@@ -159,6 +162,10 @@ async def test_a_failed_lineage_enqueue_never_fails_the_debrief(
 
 
 def lineage_worker(api: MemoryHarness, built: list[Settings]) -> tuple[LineageWorker, JobQueue]:
+    def approvals(settings: Settings) -> ApprovalModel:
+        built.append(settings)
+        return ScriptedApproval()
+
     def ports(settings: Settings) -> LineagePorts:
         built.append(settings)
         return LineagePorts(
@@ -175,6 +182,7 @@ def lineage_worker(api: MemoryHarness, built: list[Settings]) -> tuple[LineageWo
             store=cast(MeetingDirectory, DIRECTORY),
             shutdown=asyncio.Event(),
             ports=ports,
+            approvals=approvals,
         ),
         queue,
     )
@@ -212,3 +220,47 @@ async def test_the_worker_writes_suggestions_for_the_owners_meetings_when_enable
     assert len(built) == 1
     assert document is not None
     assert [item.relationship for item in document.suggestions] == ["potential_contradiction"]
+
+
+@pytest.mark.parametrize(
+    ("enabled", "status", "code"),
+    [(False, 409, "decision_lineage.disabled"), (True, 202, None)],
+)
+async def test_the_approval_backfill_trigger_queues_only_when_enabled(
+    api: MemoryHarness, *, enabled: bool, status: int, code: str | None
+) -> None:
+    api.settings.lineage.enabled = enabled
+
+    response = await api.post(f"/v1/decisions/lineage/{FIRST}/approval-flags")
+
+    assert response.status_code == status, response.text
+    assert response.json().get("error", {}).get("code") == code
+    queued = [job.args for job in await api.jobs.jobs_for(APPROVAL_BACKFILL_TASK)]
+    assert queued == ([{"meeting_id": FIRST}] if enabled else [])
+
+
+async def test_the_approval_backfill_trigger_hides_foreign_meetings(api: MemoryHarness) -> None:
+    api.settings.lineage.enabled = True
+
+    response = await api.post("/v1/decisions/lineage/rival-review/approval-flags")
+
+    assert response.status_code == 404
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+async def test_the_worker_backfills_approval_flags_only_when_enabled(
+    api: MemoryHarness, *, enabled: bool
+) -> None:
+    api.settings.lineage.enabled = enabled
+    built: list[Settings] = []
+    worker, queue = lineage_worker(api, built)
+    job_id = await queue.defer_approval_backfill(meeting_id=FIRST)
+
+    await worker.run_once()
+
+    fetched = await queue.fetch(job_id)
+    report = read_debrief(paths(api)(FIRST))
+    assert fetched is not None
+    assert fetched.status == "succeeded"
+    assert len(built) == int(enabled)
+    assert all((item.approval_claim is not None) is enabled for item in report.items)

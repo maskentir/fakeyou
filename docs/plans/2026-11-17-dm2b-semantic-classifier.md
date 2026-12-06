@@ -754,7 +754,7 @@ classifier gate on presented pairs, including the hard rules, and the
 retrieval gate) and `invalid_output` is at most 10% of calls. It is still a
 development result; a gate claim needs held-out data.
 
-## Backfilling stored debriefs (designed, not built)
+## Backfilling stored debriefs (built, disabled)
 
 Debriefs written before #308 have no approval flag, so validator v3 accepts no
 supersession on their records. Regenerating them is not an option: a new
@@ -773,9 +773,9 @@ The backfill should therefore set only the flag:
   writes atomically with rollback; item text, evidence and record ids stay
   unchanged.
 
-It is not built yet because it adds an API and job contract while
-classification is off and only 9 test debriefs exist. Build it with the
-production integration of classification.
+Built with the production integration (I5 in
+`2026-12-06-dm2b-integration.md`), behind `FAKEYOU_LINEAGE__ENABLED`; the job
+runs on the `lineage` queue rather than the debrief queue.
 
 ## Live adapter (disabled)
 

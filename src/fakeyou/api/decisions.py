@@ -526,3 +526,19 @@ async def suggest_decision_lineage(
         raise FakeYouError(ErrorCode.DECISION_LINEAGE_DISABLED)
     job_id = await require_jobs(queue).defer_lineage(meeting_id=meeting_id)
     return LineageQueued(meeting_id=meeting_id, status="queued", job_id=job_id)
+
+
+@router.post("/lineage/{meeting_id}/approval-flags", status_code=202, response_model=LineageQueued)
+async def backfill_decision_approval_flags(
+    request: Request,
+    owner: Annotated[OwnerRecords, Depends(owner_records)],
+    meeting_id: str,
+    queue: Annotated[JobQueue | None, Depends(queued_jobs)],
+) -> LineageQueued:
+    if not any(scope.meeting_id == meeting_id for scope in owner.scopes):
+        raise FakeYouError(ErrorCode.API_NOT_FOUND)
+    settings: Settings = request.app.state.settings
+    if not settings.lineage.enabled:
+        raise FakeYouError(ErrorCode.DECISION_LINEAGE_DISABLED)
+    job_id = await require_jobs(queue).defer_approval_backfill(meeting_id=meeting_id)
+    return LineageQueued(meeting_id=meeting_id, status="queued", job_id=job_id)

@@ -1,5 +1,6 @@
 import json
 from collections.abc import Sequence
+from typing import Any
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
@@ -7,6 +8,7 @@ from openai import AsyncOpenAI
 
 from fakeyou.catalog.config import ConfigKey
 from fakeyou.config.settings import Settings, require_secret
+from fakeyou.debrief.approval_backfill import ApprovalRequest, approval_schema
 from fakeyou.debrief.lineage_classifier import (
     PROMPT_VERSION,
     ClassifierRequest,
@@ -19,8 +21,19 @@ from fakeyou.orchestration.providers import create_debrief_chat_model
 EMBEDDING_BATCH = 32
 
 
-def messages(request: ClassifierRequest) -> list[BaseMessage]:
+def messages(request: ClassifierRequest | ApprovalRequest) -> list[BaseMessage]:
     return [SystemMessage(request.system_prompt), HumanMessage(request.model_dump_json())]
+
+
+async def _structured(
+    model: BaseChatModel,
+    request: ClassifierRequest | ApprovalRequest,
+    schema: dict[str, Any],
+) -> str:
+    structured = model.with_structured_output(schema, method="json_schema", include_raw=True)
+    result = await structured.ainvoke(messages(request))
+    parsed = result.get("parsed") if isinstance(result, dict) else None
+    return json.dumps(parsed) if isinstance(parsed, dict) else ""
 
 
 class ChatLineageModel:
@@ -28,12 +41,15 @@ class ChatLineageModel:
         self._model = model
 
     async def classify(self, request: ClassifierRequest) -> str:
-        structured = self._model.with_structured_output(
-            response_schema(request), method="json_schema", include_raw=True
-        )
-        result = await structured.ainvoke(messages(request))
-        parsed = result.get("parsed") if isinstance(result, dict) else None
-        return json.dumps(parsed) if isinstance(parsed, dict) else ""
+        return await _structured(self._model, request, response_schema(request))
+
+
+class ChatApprovalModel:
+    def __init__(self, model: BaseChatModel) -> None:
+        self._model = model
+
+    async def assess(self, request: ApprovalRequest) -> str:
+        return await _structured(self._model, request, approval_schema(request))
 
 
 class OpenAITextEmbedder:
@@ -71,3 +87,7 @@ def lineage_ports(settings: Settings) -> LineagePorts:
         ),
         max_calls=settings.lineage.max_calls_per_meeting,
     )
+
+
+def approval_model(settings: Settings) -> ChatApprovalModel:
+    return ChatApprovalModel(create_debrief_chat_model(settings))
