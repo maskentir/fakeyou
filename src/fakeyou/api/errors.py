@@ -15,6 +15,7 @@ CONFLICT_CODES: frozenset[str] = frozenset(
         str(ErrorCode.DECISION_LINEAGE_LOCKED),
         str(ErrorCode.DECISION_LINEAGE_EXISTS),
         str(ErrorCode.DECISION_LINEAGE_REVISION_STALE),
+        str(ErrorCode.DECISION_LINEAGE_DISABLED),
     }
 )
 

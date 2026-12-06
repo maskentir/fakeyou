@@ -78,8 +78,8 @@ reviewer.
 
 ### I4. Worker job (disabled)
 
-A `suggest_lineage` task on a new `lineage` queue, run by the debrief worker
-process:
+A `suggest_lineage` task on a new `lineage` queue, run by its own `lineage`
+worker role (one consumer per role):
 
 - enqueued after a debrief is written, and by
   `POST /v1/decisions/lineage/{meeting}/suggest` for re-runs, only when the flag

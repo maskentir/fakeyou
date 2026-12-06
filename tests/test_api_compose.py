@@ -55,6 +55,7 @@ def test_api_redis_worker_services_are_loopback_and_long_lived(compose: dict[str
         "worker-ingestion",
         "worker-debrief",
         "worker-reembed",
+        "worker-lineage",
     } <= set(services)
     assert services["redis"]["image"].rsplit("@", 1)[-1] == REDIS_DIGEST.rsplit("@", 1)[-1]
     assert services["api"]["ports"][0]["host_ip"] == "127.0.0.1"
@@ -64,6 +65,7 @@ def test_api_redis_worker_services_are_loopback_and_long_lived(compose: dict[str
         ("worker-ingestion", "ingestion"),
         ("worker-debrief", "debrief"),
         ("worker-reembed", "reembed"),
+        ("worker-lineage", "lineage"),
     ):
         assert services[name]["command"][-3:] == ["-m", "fakeyou.worker", role]
     for name in (
@@ -71,6 +73,7 @@ def test_api_redis_worker_services_are_loopback_and_long_lived(compose: dict[str
         "worker-ingestion",
         "worker-debrief",
         "worker-reembed",
+        "worker-lineage",
     ):
         assert _seconds(services[name]["stop_grace_period"]) == 136
 
@@ -100,6 +103,7 @@ def test_api_and_worker_reach_redis_by_service_name(compose: dict[str, Any]) -> 
         "worker-ingestion",
         "worker-debrief",
         "worker-reembed",
+        "worker-lineage",
     ):
         environment = compose["services"][name]["environment"]
         assert environment["FAKEYOU_TRANSPORT__REDIS__URL"] == "redis://redis:6379/0", name
@@ -118,7 +122,7 @@ def test_api_and_worker_share_the_runtime_directory(compose: dict[str, Any]) -> 
         }
 
     assert runtime_mounts("api") == runtime_mounts("worker-sessions") == {"/workspace/.runtime"}
-    for name in ("worker-ingestion", "worker-debrief", "worker-reembed"):
+    for name in ("worker-ingestion", "worker-debrief", "worker-reembed", "worker-lineage"):
         assert runtime_mounts(name) == {"/workspace/.runtime"}
 
 
@@ -135,6 +139,7 @@ WORKER_ROLE_SERVICES = (
     "worker-ingestion",
     "worker-debrief",
     "worker-reembed",
+    "worker-lineage",
 )
 
 

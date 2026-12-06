@@ -75,4 +75,4 @@ until its evaluation gate passes on held-out data and the owner approves turning
 meeting with the earlier claims of the same twin: it ranks them with the memory embedder
 (`FAKEYOU_MEMORY__EMBEDDER__*`), classifies with the `debrief` model role (prompt v3,
 validator v3), and makes at most `FAKEYOU_LINEAGE__MAX_CALLS_PER_MEETING` model calls,
-one per claim.
+one per claim. The `lineage` worker role runs these jobs; a fresh debrief queues one.

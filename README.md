@@ -71,6 +71,7 @@ resource budget, so a slow debrief cannot affect a live meeting.
 | `worker-ingestion` | Turns a meeting record into memory graph episodes |
 | `worker-debrief` | Writes the source-backed debrief that the decision register reads |
 | `worker-reembed` | Refreshes memory graph embeddings |
+| `worker-lineage` | Suggests decision lineage for owner review; idle while `FAKEYOU_LINEAGE__ENABLED` is off |
 | PostgreSQL | Session status, jobs, owner model revisions |
 | Neo4j + Graphiti | Memory graph per owner and twin |
 | Meeting records | Transcript record, debrief and decision lineage files per meeting |

@@ -81,6 +81,7 @@ class ErrorCode(StrEnum):
     DECISION_LINEAGE_LOCKED = "decision_lineage.locked"
     DECISION_LINEAGE_EXISTS = "decision_lineage.exists"
     DECISION_LINEAGE_REVISION_STALE = "decision_lineage.revision_stale"
+    DECISION_LINEAGE_DISABLED = "decision_lineage.disabled"
     OWNER_MODEL_ITEM_FORGOTTEN = "owner_model.item_forgotten"
     OWNER_MODEL_VALID_AT_INVALID = "owner_model.valid_at_invalid"
     OWNER_MODEL_VALID_AT_FUTURE = "owner_model.valid_at_future"
@@ -440,6 +441,10 @@ CATALOG: dict[ErrorCode, ErrorSpec] = {
     ErrorCode.DECISION_LINEAGE_REVISION_STALE: ErrorSpec(
         "decision lineage of meeting {meeting_id} is at revision {revision}, not {expected}; "
         "read it again before replacing it",
+        ExitCode.INPUT_REJECTED,
+    ),
+    ErrorCode.DECISION_LINEAGE_DISABLED: ErrorSpec(
+        "machine-suggested decision lineage is disabled; nothing was queued",
         ExitCode.INPUT_REJECTED,
     ),
     ErrorCode.OWNER_MODEL_ITEM_RETIRED: ErrorSpec(
