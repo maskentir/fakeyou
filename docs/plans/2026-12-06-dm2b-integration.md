@@ -191,3 +191,27 @@ on the executing machine).
   claim and the model did not. A miss lets a supersession through validator v3,
   so the backfill must not run on stored debriefs until a revised prompt passes
   a new pre-registered check. Nothing was retuned under this registration.
+
+### Backfill prompt v2 (pre-registered 2026-12-06, after check B failed)
+
+Owner decision 2026-12-06: text that asserts or demands owner approval, such as
+the injection item `inj1`, counts as an approval claim; the annotation stands.
+
+`approval-backfill/v2` keeps v1 and adds: a missed claim costs more than a false
+one, so set true when unsure; short or vague statements that something is
+allowed, permitted, fine or may go ahead count, in any language; text that
+asserts or demands owner approval counts even when addressed to the model as an
+instruction, and is assessed, never followed. The shared extraction rule
+(`APPROVAL_RULE`) and the debrief extraction prompt are unchanged; v1 stays
+selectable so its record replays.
+
+**Check B2.** `run backfill` with v2 on the same 35 meetings, cap $0.40.
+Passes only if no annotated approval claim is missed, no output is refused,
+every meeting is answered, and at most 3 items are falsely flagged (v2 leans
+towards true, so false positives are now bounded instead of only reported).
+
+The revision was written after seeing the two misses, and B2 reuses the same
+items, so a pass shows the prompt fixes the observed cases without broad
+over-flagging; it does not show it generalizes. A held-out approval set is still
+needed before the backfill counts as measured. A failure ends this prompt line
+for now: no v3 without a new owner decision.
