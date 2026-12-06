@@ -43,6 +43,10 @@ class JobQueue:
             self._app.tasks.pop(name, None)
         return cast(Callable[..., Any], self._app.task(**options))
 
+    def periodic(self, task: Any, *, cron: str, periodic_id: str) -> None:
+        self._app.periodic_registry.periodic_tasks.pop((task.name, periodic_id), None)
+        self._app.periodic(cron=cron, periodic_id=periodic_id)(task)
+
     async def open(self) -> None:
         if not self._opened:
             await self._app.open_async()

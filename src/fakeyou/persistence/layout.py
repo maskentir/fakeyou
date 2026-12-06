@@ -4,6 +4,7 @@ from pathlib import Path
 from fakeyou.config.identifiers import SessionId, parse_session_id
 
 RECORD_FILE_NAME = "record.jsonl"
+RECORD_EXPIRY_FILE_NAME = "record-expiry.json"
 INGESTION_FILE_NAME = "ingestion.json"
 ACTIONS_FILE_NAME = "actions.json"
 LEDGER_LOCK_FILE_NAME = "actions.lock"
@@ -45,6 +46,10 @@ class MeetingDir:
     @property
     def record(self) -> Path:
         return self.dir / RECORD_FILE_NAME
+
+    @property
+    def record_expiry(self) -> Path:
+        return self.dir / RECORD_EXPIRY_FILE_NAME
 
     @property
     def ingestion(self) -> Path:

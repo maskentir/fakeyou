@@ -13,7 +13,9 @@ from typing import Any, Literal, get_args
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.foundation.timeparse import is_aware, require_iso_datetime
 
-LockPurpose = Literal["meeting", "ingestion", "forget", "debrief", "diarization", "lineage"]
+LockPurpose = Literal[
+    "meeting", "ingestion", "forget", "debrief", "diarization", "lineage", "retention"
+]
 LeaseState = Literal["absent", "live", "stale", "corrupt"]
 
 LOCK_STALE_AFTER_SECONDS = 60.0

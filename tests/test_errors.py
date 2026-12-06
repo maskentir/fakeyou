@@ -115,6 +115,8 @@ def test_exit_code_classification_is_deliberate() -> None:
         ErrorCode.API_UNAUTHORIZED,
         ErrorCode.AUDIO_RETENTION_DAYS_NOT_POSITIVE,
         ErrorCode.AUDIO_ROOT_MISSING,
+        ErrorCode.RECORD_RETENTION_DAYS_NOT_POSITIVE,
+        ErrorCode.RECORD_ROOT_MISSING,
         ErrorCode.CALIBRATE_JOURNAL_LINE_INVALID,
         ErrorCode.CALIBRATE_JOURNAL_UNREADABLE,
         ErrorCode.CALIBRATE_MODEL_DIGEST_MISSING,

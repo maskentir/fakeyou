@@ -9,7 +9,13 @@ from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.settings import Settings
 from fakeyou.db.voiceprint_store import VoiceprintRepository
 from fakeyou.observability.journal import Journal
-from fakeyou.persistence.layout import AUDIO_DIR_NAME, PERCEPTION_DIR_NAME, SLOTS_FILE_NAME
+from fakeyou.persistence.layout import (
+    AUDIO_DIR_NAME,
+    PERCEPTION_DIR_NAME,
+    RECORD_FILE_NAME,
+    SLOTS_FILE_NAME,
+)
+from fakeyou.persistence.record_expiry import expire_record
 from fakeyou.persistence.voiceprint_access import open_voiceprint_journal, open_voiceprint_store
 
 DAY_SECONDS = 86400
@@ -97,6 +103,35 @@ def purge_perception_expired(
             ErrorCode.PERCEPTION_PURGE_FAILED, reason=type(error).__name__
         ) from error
     return total
+
+
+def purge_records_expired(
+    *, root: Path | None, days: int | None, settings: Settings
+) -> PurgeReport:
+    resolved_days = settings.records.transcript_retention_days if days is None else days
+    if resolved_days <= 0:
+        raise FakeYouError(ErrorCode.RECORD_RETENTION_DAYS_NOT_POSITIVE)
+    resolved_root = _record_root(root, settings)
+    if not resolved_root.is_dir():
+        raise FakeYouError(ErrorCode.RECORD_ROOT_MISSING, path=resolved_root)
+    now = datetime.now(UTC)
+    cutoff = now.timestamp() - resolved_days * DAY_SECONDS
+    report = PurgeReport()
+    try:
+        for meeting in sorted(resolved_root.iterdir()):
+            record = meeting / RECORD_FILE_NAME
+            if not record.is_file():
+                continue
+            stat = record.stat()
+            if stat.st_mtime >= cutoff:
+                report.kept += 1
+                continue
+            if expire_record(record, now=now, retention_days=resolved_days) is not None:
+                report.freed_bytes += stat.st_size
+                report.removed.append(meeting.name)
+    except OSError as error:
+        raise FakeYouError(ErrorCode.RECORD_PURGE_FAILED, reason=type(error).__name__) from error
+    return report
 
 
 def purge_voiceprints_expired(

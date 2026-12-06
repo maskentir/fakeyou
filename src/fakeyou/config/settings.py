@@ -377,6 +377,10 @@ class MemorySettings(Section):
     close_hard_seconds: PositiveSeconds = 30.0
 
 
+class RecordsSettings(Section):
+    transcript_retention_days: int = Field(default=90, gt=0)
+
+
 class LineageSettings(Section):
     enabled: bool = False
     max_calls_per_meeting: int = Field(default=50, gt=0, le=200)
@@ -549,6 +553,7 @@ class Configuration(Section):
     vad: VADSettings = Field(default_factory=VADSettings)
     memory: MemorySettings = Field(default_factory=MemorySettings)
     lineage: LineageSettings = Field(default_factory=LineageSettings)
+    records: RecordsSettings = Field(default_factory=RecordsSettings)
     conversation: ConversationSettings = Field(default_factory=ConversationSettings)
     turn_judge: TurnJudgeSettings = Field(default_factory=TurnJudgeSettings)
     meeting: MeetingSettings = Field(default_factory=MeetingSettings)

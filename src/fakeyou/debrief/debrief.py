@@ -30,6 +30,7 @@ from fakeyou.observability.journal import Journal
 from fakeyou.persistence.brief import MeetingBrief, context_path, validate_brief_scope
 from fakeyou.persistence.files import write_atomically
 from fakeyou.persistence.layout import REPORT_FILE_NAME, MeetingDir
+from fakeyou.persistence.record_expiry import read_record_expiry
 
 APPROVAL_RULE = (
     "Set approval_claim on every item: true when the item reports whether the owner, or an "
@@ -592,15 +593,69 @@ def rebuild_debrief_markdown(record_path: Path) -> None:
     )
 
 
+DebriefStatus = Literal["available", "source_expired", "stale", "missing", "invalid"]
+SERVABLE_DEBRIEF: frozenset[DebriefStatus] = frozenset({"available", "source_expired"})
+
+
+def _validate_expired(report: schema.DebriefReport, brief: MeetingBrief | None) -> None:
+    index = {
+        entry.id: sources.SourceEntry(
+            id=entry.id,
+            text=entry.text,
+            kind=entry.kind,
+            participant_id=entry.participant_id,
+            at=entry.at,
+        )
+        for entry in report.evidence_sources
+    }
+    if len(index) != len(report.evidence_sources):
+        raise schema.DebriefValidationError(ErrorCode.DEBRIEF_EVIDENCE_SOURCE_ID_INVALID)
+    draft = schema.DebriefDraft(
+        items=report.items,
+        findings=report.findings,
+        owner_model_proposals=report.owner_model_proposals,
+    )
+    sources.validate_draft(draft, sources=index, brief=brief)
+    if {finding.objective_id for finding in report.findings} != set(_finding_ids(brief)):
+        raise schema.DebriefValidationError(ErrorCode.DEBRIEF_BRIEF_FINDINGS_INCOMPLETE)
+    if brief is not None:
+        validate_brief_scope(
+            brief, owner_id=report.owner_id, twin_id=report.twin_id, meeting_id=report.meeting_id
+        )
+
+
+def _expired_status(record_path: Path, report: schema.DebriefReport) -> DebriefStatus:
+    expiry = read_record_expiry(record_path)
+    if expiry is None or record_path.exists() or expiry.record_sha256 != report.record_sha256:
+        return "invalid"
+    try:
+        context, context_sha256 = sources.load_context_snapshot(context_path(record_path))
+        sidecar_digest = correction_digest(record_path)
+    except (OSError, ValueError):
+        return "invalid"
+    if (context_sha256, sidecar_digest) != (report.context_sha256, report.correction_sha256):
+        return "stale"
+    try:
+        _validate_expired(report, context.brief if context is not None else None)
+    except (FakeYouError, ValueError):
+        return "invalid"
+    return "source_expired"
+
+
 def debrief_report_status(
     record_path: Path,
     *,
     journal: Journal | None = None,
-) -> Literal["available", "stale", "missing", "invalid"]:
+) -> DebriefStatus:
     if _pending_recovery(record_path):
         return "invalid"
     if not MeetingDir.from_record_path(record_path).debrief_json.exists():
         return "missing"
+    if not record_path.exists():
+        try:
+            return _expired_status(record_path, read_debrief(record_path))
+        except (OSError, ValueError):
+            return "invalid"
     try:
         report = read_debrief(record_path)
         snapshot = sources.load_record_snapshot(record_path, journal=journal)
