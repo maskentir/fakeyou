@@ -54,11 +54,11 @@ from evals._lineage_live import (
     input_token_bound,
     preflight,
     pricing_expired,
-    response_schema,
 )
 from fakeyou.debrief.lineage_classifier import (
     ClassifierOutput,
     PreparedCall,
+    response_schema,
     validate_output,
 )
 

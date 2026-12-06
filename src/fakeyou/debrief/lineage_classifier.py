@@ -307,3 +307,30 @@ def validate_output(
         ref: replace(decision, source=(call.record_for(ref).record_id, call.later.record_id))
         for ref, decision in _raw_decisions(call, raw, version).items()
     }
+
+
+def response_schema(request: ClassifierRequest) -> dict[str, object]:
+    refs = [view.ref for view in request.candidates]
+    entries = {"type": "array", "items": {"type": "string"}}
+    return {
+        "type": "object",
+        "properties": {
+            "comparisons": {
+                "type": "array",
+                "maxItems": len(refs),
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "candidate": {"type": "string", "enum": refs},
+                        "label": {"type": "string", "enum": list(LABELS)},
+                        "earlier_evidence": entries,
+                        "later_evidence": entries,
+                    },
+                    "required": ["candidate", "label", "earlier_evidence", "later_evidence"],
+                    "additionalProperties": False,
+                },
+            }
+        },
+        "required": ["comparisons"],
+        "additionalProperties": False,
+    }

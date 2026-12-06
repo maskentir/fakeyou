@@ -54,10 +54,11 @@ A second sidecar in the later meeting's record dir,
   retrieval;
 - per suggestion: `suggestion_id` (digest of scope, both record ids, both
   fingerprints and the relationship), earlier and later record ids and
-  fingerprints, relationship (the four labels; abstentions are counted, not
-  stored as suggestions), cited evidence entry ids on each side, and `review`:
+  fingerprints, relationship (related, contradiction or supersession;
+  unrelated pairs and abstentions are counted, not stored, so the review queue
+  holds only relationships), cited evidence entry ids on each side, and `review`:
   `pending`, or `accepted`/`rejected` with `reviewed_at`;
-- `abstained` counts per reason.
+- `abstained` counts per reason and an `unrelated` count.
 
 `GET /v1/decisions/{record}/lineage` gains a separate `suggestions` list with
 `method: machine_suggested` and the review state, and a `suggestions`
@@ -90,8 +91,10 @@ process:
   validator v3 and writes the sidecar;
 - a re-run replaces pending suggestions only; reviewed ones whose fingerprints
   still match are kept;
-- caps per job: at most 50 calls and a token budget from settings; hitting a
-  cap writes what was done and records `stopped` with the reason;
+- caps per job: at most `FAKEYOU_LINEAGE__MAX_CALLS_PER_MEETING` calls (default
+  50, one per claim); hitting the cap writes what was done and reports
+  `stopped: call_cap`. Model calls run outside the lock; the write re-checks
+  every fingerprint under it;
 - a meeting whose records lack the approval flag is processed, and the
   validator abstains on supersessions as `approval_unassessed`.
 

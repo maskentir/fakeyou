@@ -46,6 +46,9 @@ from fakeyou.persistence.layout import MeetingDir
 
 SUGGESTIONS_SCHEMA_VERSION = "decision_lineage_suggestions/v1"
 
+SuggestedRelationship = Literal[
+    "related_discussion", "potential_contradiction", "potential_supersession"
+]
 ReviewState = Literal["pending", "accepted", "rejected"]
 SuggestionState = Literal["current", "invalidated", "unresolved"]
 
@@ -90,7 +93,7 @@ class Suggestion(BaseModel):
     earlier_fingerprint: _Digest
     later_record_id: _Digest
     later_fingerprint: _Digest
-    relationship: Relationship
+    relationship: SuggestedRelationship
     earlier_evidence: tuple[_Text, ...]
     later_evidence: tuple[_Text, ...]
     review: SuggestionReview = PENDING
@@ -115,7 +118,7 @@ def suggestion_for(
     scope: MeetingScope,
     earlier: DecisionRecord,
     later: DecisionRecord,
-    relationship: Relationship,
+    relationship: SuggestedRelationship,
     evidence: tuple[tuple[str, ...], tuple[str, ...]],
 ) -> Suggestion:
     unbound = Suggestion(
@@ -145,6 +148,7 @@ class LineageSuggestions(BaseModel):
     classifier: ClassifierIdentity
     suggestions: Annotated[tuple[Suggestion, ...], Field(max_length=MAX_COMPARISONS)]
     abstained: dict[AbstainReason, Annotated[int, Field(ge=1)]]
+    unrelated: Annotated[int, Field(ge=0)] = 0
 
     @model_validator(mode="after")
     def every_suggestion_is_distinct_bound_and_spans_two_meetings(self) -> Self:

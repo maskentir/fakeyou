@@ -13,7 +13,7 @@ from typing import Annotated, Any, Literal, Protocol
 
 from google.genai import errors as genai_errors
 from langchain.chat_models import init_chat_model
-from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
+from langchain_core.messages import BaseMessage
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 from evals._decision_lineage import (
@@ -41,10 +41,11 @@ from evals._lineage_classifier import (
 from fakeyou.catalog.config import ConfigKey
 from fakeyou.config.settings import GoogleReply, Settings, require_secret
 from fakeyou.debrief.lineage_classifier import (
-    LABELS,
     ClassifierRequest,
+    response_schema,
 )
 from fakeyou.observability.provider_faults import ProviderFault, classify_exception, classify_http
+from fakeyou.orchestration.lineage_models import messages
 
 GEMINI_SCHEMA_KEYWORDS = frozenset(
     {"type", "properties", "required", "items", "enum", "maxItems", "additionalProperties"}
@@ -58,37 +59,6 @@ class TokenUsage(BaseModel):
     input_tokens: Annotated[int, Field(ge=1)]
     output_tokens: Annotated[int, Field(ge=0)]
     thinking_tokens: Annotated[int, Field(ge=0)]
-
-
-def response_schema(request: ClassifierRequest) -> dict[str, object]:
-    refs = [view.ref for view in request.candidates]
-    entries = {"type": "array", "items": {"type": "string"}}
-    return {
-        "type": "object",
-        "properties": {
-            "comparisons": {
-                "type": "array",
-                "maxItems": len(refs),
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "candidate": {"type": "string", "enum": refs},
-                        "label": {"type": "string", "enum": list(LABELS)},
-                        "earlier_evidence": entries,
-                        "later_evidence": entries,
-                    },
-                    "required": ["candidate", "label", "earlier_evidence", "later_evidence"],
-                    "additionalProperties": False,
-                },
-            }
-        },
-        "required": ["comparisons"],
-        "additionalProperties": False,
-    }
-
-
-def messages(request: ClassifierRequest) -> list[BaseMessage]:
-    return [SystemMessage(request.system_prompt), HumanMessage(request.model_dump_json())]
 
 
 def input_token_bound(request: ClassifierRequest, overhead: int) -> int:
