@@ -243,3 +243,31 @@ owner override"; no other environment is affected.
   is empty in the dev database, so those records have no owner and cannot be
   scoped. Lineage will run on debriefs of new sessions. A job for a meeting
   without a session now finishes without retrying instead of failing three times.
+
+### End-to-end check on the dev stack (2026-12-06)
+
+The meeting simulator runs in an isolated test image and cannot feed the dev
+stack, so three synthetic sessions (`lineage-demo-1..3`, owner `hard_owner`,
+two days apart) were seeded directly: a `meeting_sessions` row, a transcript
+record and a minimal meeting context (debrief refuses a record whose ownership
+it cannot verify without a context or ingestion status, as designed). From
+there everything ran on the production path: `worker-debrief` (Gemini) wrote
+the debriefs and queued lineage itself, and `worker-lineage` wrote 9 pending
+suggestions, readable through `GET /v1/decisions/{record_id}/lineage` with
+`owner_approved: false`.
+
+| Label | Earlier | Later |
+| --- | --- | --- |
+| supersession | billing moves to Postgres 17 this quarter | postponed to next quarter |
+| supersession | Rina owns the S3 log migration | reassigned to Dimas |
+| supersession | proposal: spike Postgres for analytics | use BigQuery instead |
+| contradiction | release v3 on 15 January (twice) | release v3 on 22 January |
+| contradiction | owner approved the Kafka budget (hearsay) | owner has not approved it |
+| related | release v3 on 15 January | still 15 January |
+| related | Dimas owns the S3 migration | Dimas finishes it Friday |
+| supersession | Rina owns the S3 migration | Dimas owns it (no change marker; strictly a contradiction) |
+
+The distractors stayed unrelated (Postgres for billing versus analytics, the
+Grafana dashboard). The approval conflict was labelled a contradiction, as the
+guard requires. The demo sessions, records and suggestions were then deleted
+so the owner's register holds only real meetings.
