@@ -1,7 +1,7 @@
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import partial
 from pathlib import Path
 from typing import Annotated, Literal
@@ -18,6 +18,7 @@ from fakeyou.config.settings import Settings
 from fakeyou.db.jobs import JobQueue
 from fakeyou.debrief.debrief_schema import ItemKind, ItemStatus, SourceKind
 from fakeyou.debrief.decision_answers import AnswerOutputInvalid, AnswerPorts, answer_question
+from fakeyou.debrief.decision_digest import DigestRelation, build_digest
 from fakeyou.debrief.lineage import (
     Direction,
     LineageAccounting,
@@ -664,5 +665,79 @@ async def ask_decisions(
             for statement in answer.statements
         ),
         records=tuple(DecisionRecordView.of(record) for record in answer.records),
+        owner_approved=False,
+    )
+
+
+DIGEST_DAYS = 7
+
+
+class DigestMeetingView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    meeting_id: str
+    twin_id: str
+    meeting_created_at: str
+
+
+class DigestRelationView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    relationship: Relationship
+    source: Literal["owner_curated", "owner_accepted", "machine_suggested"]
+    earlier: DecisionRecordView
+    later: DecisionRecordView
+
+    @classmethod
+    def of(cls, relation: DigestRelation) -> "DigestRelationView":
+        return cls(
+            relationship=relation.relationship,
+            source=relation.source,
+            earlier=DecisionRecordView.of(relation.earlier),
+            later=DecisionRecordView.of(relation.later),
+        )
+
+
+class DecisionDigestView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    since: AwareDatetime
+    until: AwareDatetime
+    meetings: tuple[DigestMeetingView, ...]
+    records: tuple[DecisionRecordView, ...]
+    changes: tuple[DigestRelationView, ...]
+    conflicts: tuple[DigestRelationView, ...]
+    needs_owner: tuple[DecisionRecordView, ...]
+    pending_review: tuple[DigestRelationView, ...]
+    owner_approved: Literal[False]
+
+
+@router.get("/digest", response_model=DecisionDigestView)
+async def read_decision_digest(
+    owner: Annotated[OwnerRecords, Depends(owner_records)],
+    since: Annotated[AwareDatetime | None, Query()] = None,
+    until: Annotated[AwareDatetime | None, Query()] = None,
+) -> DecisionDigestView:
+    end = until or owner.now
+    start = since or end - timedelta(days=DIGEST_DAYS)
+    if start >= end:
+        raise FakeYouError(ErrorCode.INPUT_INVALID, reason="digest_window_empty")
+    digest = await asyncio.to_thread(build_digest, owner.scopes, owner.record_path_for, start, end)
+    return DecisionDigestView(
+        since=digest.since,
+        until=digest.until,
+        meetings=tuple(
+            DigestMeetingView(
+                meeting_id=scope.meeting_id,
+                twin_id=scope.twin_id,
+                meeting_created_at=scope.created_at,
+            )
+            for scope in digest.meetings
+        ),
+        records=tuple(DecisionRecordView.of(record) for record in digest.records),
+        changes=tuple(DigestRelationView.of(relation) for relation in digest.changes),
+        conflicts=tuple(DigestRelationView.of(relation) for relation in digest.conflicts),
+        needs_owner=tuple(DecisionRecordView.of(record) for record in digest.needs_owner),
+        pending_review=tuple(DigestRelationView.of(relation) for relation in digest.pending_review),
         owner_approved=False,
     )

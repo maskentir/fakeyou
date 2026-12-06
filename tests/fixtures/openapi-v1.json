@@ -16,6 +16,9 @@
     "/v1/decisions/ask": [
       "post"
     ],
+    "/v1/decisions/digest": [
+      "get"
+    ],
     "/v1/decisions/lineage/review-statistics": [
       "get"
     ],
@@ -122,11 +125,14 @@
     "DebriefSubmit",
     "DebriefView",
     "DecisionAnswerView",
+    "DecisionDigestView",
     "DecisionEvidenceView",
     "DecisionLineageView",
     "DecisionQuestion",
     "DecisionRecordView",
     "DecisionRegisterView",
+    "DigestMeetingView",
+    "DigestRelationView",
     "ForgetMeeting",
     "ForgetStageView",
     "ForgetView",
