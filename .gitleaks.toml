@@ -7,3 +7,10 @@ paths = [
   '''tests/fixtures/preflight-localhost-key\.pem''',
   '''tests/fixtures/preflight-localhost\.pem''',
 ]
+
+[[allowlists]]
+description = "The public Cartesia library voice id in the example env file, not a credential."
+condition = "AND"
+regexTarget = "line"
+paths = ['''^\.env\.example$''']
+regexes = ['''FAKEYOU_TTS__VOICE=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b''']
