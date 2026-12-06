@@ -714,6 +714,7 @@ async def test_a_help_insert_before_the_click_never_clicks_the_help_control() ->
 
     assert failure is None
     assert page.clicked_nodes == [(ASK_SELECTOR, official_key)]
+    assert page.stamps == {}
 
 
 async def test_an_official_control_removed_before_the_click_is_not_clicked() -> None:
