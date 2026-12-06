@@ -1,0 +1,346 @@
+from collections import Counter
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Annotated, Literal, Self
+
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationError,
+    model_validator,
+)
+
+from fakeyou.catalog.errors import ErrorCode, FakeYouError
+from fakeyou.config.identifiers import IDENTIFIER_BODY
+from fakeyou.debrief.lineage import (
+    MAX_COMPARISONS,
+    Direction,
+    LineageAvailability,
+    RecordLineage,
+    Relationship,
+    lineage_revision,
+    read_lineage,
+    record_lineage,
+    same_twin,
+    strictly_earlier,
+)
+from fakeyou.debrief.lineage_classifier import AbstainReason, PromptVersion, ValidatorVersion
+from fakeyou.debrief.lineage_retrieval import Retrieval
+from fakeyou.debrief.register import (
+    DecisionRecord,
+    DecisionRegister,
+    MeetingScope,
+    RegisterPosition,
+    RegisterQuery,
+    build_register,
+    short_digest,
+)
+from fakeyou.persistence.files import write_atomically
+from fakeyou.persistence.layout import MeetingDir
+
+SUGGESTIONS_SCHEMA_VERSION = "decision_lineage_suggestions/v1"
+
+ReviewState = Literal["pending", "accepted", "rejected"]
+SuggestionState = Literal["current", "invalidated", "unresolved"]
+
+_Digest = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{32}$")]
+_Identifier = Annotated[str, StringConstraints(pattern=rf"^{IDENTIFIER_BODY}$", max_length=128)]
+_Text = Annotated[str, StringConstraints(min_length=1, max_length=200)]
+_STRICT = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
+
+
+class ClassifierIdentity(BaseModel):
+    model_config = _STRICT
+
+    provider: _Text
+    model: _Text
+    prompt_version: PromptVersion
+    validator_version: ValidatorVersion
+    retrieval: Retrieval
+
+
+class SuggestionReview(BaseModel):
+    model_config = _STRICT
+
+    state: ReviewState
+    reviewed_at: AwareDatetime | None = None
+
+    @model_validator(mode="after")
+    def only_a_decided_review_has_a_time(self) -> Self:
+        if (self.state == "pending") != (self.reviewed_at is None):
+            raise ValueError("a review time belongs to an accepted or rejected suggestion only")
+        return self
+
+
+PENDING = SuggestionReview(state="pending")
+
+
+class Suggestion(BaseModel):
+    model_config = _STRICT
+
+    suggestion_id: _Digest
+    earlier_record_id: _Digest
+    earlier_meeting_id: _Identifier
+    earlier_fingerprint: _Digest
+    later_record_id: _Digest
+    later_fingerprint: _Digest
+    relationship: Relationship
+    earlier_evidence: tuple[_Text, ...]
+    later_evidence: tuple[_Text, ...]
+    review: SuggestionReview = PENDING
+
+
+def _stored_id(owner_id: str, twin_id: str, suggestion: Suggestion) -> str:
+    return short_digest(
+        [
+            SUGGESTIONS_SCHEMA_VERSION,
+            owner_id,
+            twin_id,
+            suggestion.earlier_record_id,
+            suggestion.earlier_fingerprint,
+            suggestion.later_record_id,
+            suggestion.later_fingerprint,
+            suggestion.relationship,
+        ]
+    )
+
+
+def suggestion_for(
+    scope: MeetingScope,
+    earlier: DecisionRecord,
+    later: DecisionRecord,
+    relationship: Relationship,
+    evidence: tuple[tuple[str, ...], tuple[str, ...]],
+) -> Suggestion:
+    unbound = Suggestion(
+        suggestion_id="0" * 32,
+        earlier_record_id=earlier.record_id,
+        earlier_meeting_id=earlier.scope.meeting_id,
+        earlier_fingerprint=earlier.source_fingerprint,
+        later_record_id=later.record_id,
+        later_fingerprint=later.source_fingerprint,
+        relationship=relationship,
+        earlier_evidence=evidence[0],
+        later_evidence=evidence[1],
+    )
+    return unbound.model_copy(
+        update={"suggestion_id": _stored_id(scope.owner_id, scope.twin_id, unbound)}
+    )
+
+
+class LineageSuggestions(BaseModel):
+    model_config = _STRICT
+
+    schema_version: Literal["decision_lineage_suggestions/v1"]
+    owner_id: _Identifier
+    twin_id: _Identifier
+    meeting_id: _Identifier
+    generated_at: AwareDatetime
+    classifier: ClassifierIdentity
+    suggestions: Annotated[tuple[Suggestion, ...], Field(max_length=MAX_COMPARISONS)]
+    abstained: dict[AbstainReason, Annotated[int, Field(ge=1)]]
+
+    @model_validator(mode="after")
+    def every_suggestion_is_distinct_bound_and_spans_two_meetings(self) -> Self:
+        pairs = [(item.earlier_record_id, item.later_record_id) for item in self.suggestions]
+        if len(set(pairs)) != len(pairs):
+            raise ValueError("a pair is suggested more than once")
+        for item in self.suggestions:
+            if item.earlier_meeting_id == self.meeting_id:
+                raise ValueError("a suggestion must span two meetings")
+            if item.suggestion_id != _stored_id(self.owner_id, self.twin_id, item):
+                raise ValueError("a suggestion id does not match its content")
+        return self
+
+    def scope_matches(self, scope: MeetingScope) -> bool:
+        return (self.owner_id, self.twin_id, self.meeting_id) == (
+            scope.owner_id,
+            scope.twin_id,
+            scope.meeting_id,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class SuggestionSource:
+    scope: MeetingScope
+    availability: LineageAvailability
+    document: LineageSuggestions | None
+    revision: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class SuggestionEntry:
+    suggestion_id: str
+    relationship: Relationship
+    direction: Direction
+    earlier: DecisionRecord
+    later: DecisionRecord
+    earlier_evidence: tuple[str, ...]
+    later_evidence: tuple[str, ...]
+    review: SuggestionReview
+    classifier: ClassifierIdentity
+    generated_at: datetime
+    revision: str
+
+    @property
+    def other(self) -> DecisionRecord:
+        return self.later if self.direction == "outgoing" else self.earlier
+
+    @property
+    def position(self) -> RegisterPosition:
+        return self.other.position
+
+
+@dataclass(frozen=True, slots=True)
+class SuggestionAccounting:
+    pending: int
+    accepted: int
+    rejected: int
+    invalidated: int
+    unresolved: int
+
+
+@dataclass(frozen=True, slots=True)
+class SuggestionCoverage:
+    scope: MeetingScope
+    availability: LineageAvailability
+    revision: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class RecordSuggestions:
+    entries: tuple[SuggestionEntry, ...]
+    accounting: SuggestionAccounting
+    meetings: tuple[SuggestionCoverage, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class RecordView:
+    lineage: RecordLineage
+    suggestions: RecordSuggestions
+
+
+def suggestions_path(record_path: Path) -> Path:
+    return MeetingDir.from_record_path(record_path).lineage_suggestions
+
+
+def publish_suggestions(record_path: Path, document: LineageSuggestions) -> str:
+    raw = document.model_dump_json().encode("utf-8")
+    write_atomically(suggestions_path(record_path), raw)
+    return lineage_revision(raw)
+
+
+def read_suggestions(scope: MeetingScope, record_path: Path) -> SuggestionSource:
+    try:
+        raw = suggestions_path(record_path).read_bytes()
+    except FileNotFoundError:
+        return SuggestionSource(scope, "missing", None, None)
+    revision = lineage_revision(raw)
+    try:
+        document = LineageSuggestions.model_validate_json(raw)
+    except ValidationError:
+        return SuggestionSource(scope, "invalid", None, revision)
+    if not document.scope_matches(scope):
+        return SuggestionSource(scope, "invalid", None, revision)
+    return SuggestionSource(scope, "available", document, revision)
+
+
+def suggestion_state(
+    document: LineageSuggestions, suggestion: Suggestion, records: dict[str, DecisionRecord]
+) -> SuggestionState:
+    earlier = records.get(suggestion.earlier_record_id)
+    later = records.get(suggestion.later_record_id)
+    if (
+        earlier is None
+        or later is None
+        or earlier.scope.meeting_id != suggestion.earlier_meeting_id
+        or not document.scope_matches(later.scope)
+        or not same_twin(earlier.scope, later.scope)
+    ):
+        return "unresolved"
+    if (earlier.source_fingerprint, later.source_fingerprint) != (
+        suggestion.earlier_fingerprint,
+        suggestion.later_fingerprint,
+    ) or not strictly_earlier(earlier.scope, later.scope):
+        return "invalidated"
+    return "current"
+
+
+def record_suggestions(
+    target: DecisionRecord, register: DecisionRegister, sources: Sequence[SuggestionSource]
+) -> RecordSuggestions:
+    records = {record.record_id: record for record in register.records}
+    entries: list[SuggestionEntry] = []
+    tally: Counter[str] = Counter()
+    for source in sources:
+        document = source.document
+        if document is None or source.revision is None or not same_twin(source.scope, target.scope):
+            continue
+        for suggestion in document.suggestions:
+            if target.record_id not in (suggestion.earlier_record_id, suggestion.later_record_id):
+                continue
+            state = suggestion_state(document, suggestion, records)
+            if state != "current":
+                tally[state] += 1
+                continue
+            tally[suggestion.review.state] += 1
+            entries.append(
+                SuggestionEntry(
+                    suggestion_id=suggestion.suggestion_id,
+                    relationship=suggestion.relationship,
+                    direction="outgoing"
+                    if target.record_id == suggestion.earlier_record_id
+                    else "incoming",
+                    earlier=records[suggestion.earlier_record_id],
+                    later=records[suggestion.later_record_id],
+                    earlier_evidence=suggestion.earlier_evidence,
+                    later_evidence=suggestion.later_evidence,
+                    review=suggestion.review,
+                    classifier=document.classifier,
+                    generated_at=document.generated_at,
+                    revision=source.revision,
+                )
+            )
+    return RecordSuggestions(
+        entries=tuple(sorted(entries, key=lambda entry: entry.position)),
+        accounting=SuggestionAccounting(
+            pending=tally["pending"],
+            accepted=tally["accepted"],
+            rejected=tally["rejected"],
+            invalidated=tally["invalidated"],
+            unresolved=tally["unresolved"],
+        ),
+        meetings=tuple(
+            SuggestionCoverage(source.scope, source.availability, source.revision)
+            for source in sources
+        ),
+    )
+
+
+def load_record_view(
+    scopes: Sequence[MeetingScope],
+    record_path_for: Callable[[str], Path],
+    record_id: str,
+) -> RecordView:
+    register = build_register(scopes, record_path_for, RegisterQuery())
+    target = next((item for item in register.records if item.record_id == record_id), None)
+    if target is None:
+        raise FakeYouError(ErrorCode.API_NOT_FOUND)
+    twin_scopes = [scope for scope in scopes if same_twin(scope, target.scope)]
+    return RecordView(
+        lineage=record_lineage(
+            target,
+            register,
+            [read_lineage(scope, record_path_for(scope.meeting_id)) for scope in twin_scopes],
+        ),
+        suggestions=record_suggestions(
+            target,
+            register,
+            [read_suggestions(scope, record_path_for(scope.meeting_id)) for scope in twin_scopes],
+        ),
+    )

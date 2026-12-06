@@ -73,6 +73,20 @@ and reads as `invalid` in `meetings`. An unknown, forgotten or other owner's
 record id answers the same 404. Forgetting the later meeting erases its lineage
 with its record.
 
+Machine-suggested lineage lives in a second file beside it,
+`decision-lineage-suggestions.json` (`decision_lineage_suggestions/v1`), and
+never in `decision-lineage.json`. The same read returns its relationships in a
+separate `suggestions` list with `method: machine_suggested`, the classifier
+identity (provider, model, prompt and validator versions, retrieval), the cited
+evidence entry ids on each side, and the owner's review state (`pending`,
+`accepted` or `rejected`). `suggestion_accounting` counts them, plus suggestions
+that are `invalidated` or `unresolved` by the same rules as curated
+comparisons; those are not listed. Each meeting reports `suggestions` and
+`suggestions_revision` next to `lineage`. A suggestion is a derived candidate:
+`owner_approved` is always false, and accepting one records that the owner
+reviewed the relationship, not that any decision was approved. Nothing writes
+suggestions yet; the classifier is disabled.
+
 ## Owner model and persona
 
 The owner model is what the twin may stand behind on the owner's behalf:
