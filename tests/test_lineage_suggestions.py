@@ -20,6 +20,7 @@ from fakeyou.debrief.lineage_suggestions import (
     suggestions_path,
 )
 from fakeyou.debrief.register import DecisionRecord, MeetingScope, records_from_report
+from fakeyou.persistence.ingestion_status import record_lock
 from tests.test_api_memory import MemoryHarness
 from tests.test_decisions import FIRST, MEETINGS, SECOND, write_debrief
 from tests.test_lineage import (
@@ -207,3 +208,127 @@ def test_a_pair_is_suggested_once_and_spans_two_meetings(api: MemoryHarness) -> 
         document(suggestion, suggestion)
     with pytest.raises(ValidationError, match="two meetings"):
         document(suggestion.model_copy(update={"earlier_meeting_id": SECOND}))
+
+
+async def review(
+    api: MemoryHarness, suggestion_id: str, decision: str, replaces: str, status: int = 200
+) -> dict[str, Any]:
+    response = await api.post(
+        f"/v1/decisions/lineage/{SECOND}/suggestions/{suggestion_id}",
+        json={"review": decision, "replaces": replaces},
+    )
+    assert response.status_code == status, response.text
+    body: dict[str, Any] = response.json()
+    return body
+
+
+async def test_the_owner_accepts_a_suggestion_without_approving_anything(
+    api: MemoryHarness,
+) -> None:
+    later_path, postgres, mysql = seeded(api)
+    suggestion = contradiction(postgres, mysql)
+    revision = publish_suggestions(later_path, document(suggestion))
+
+    receipt = await review(api, suggestion.suggestion_id, "accepted", revision)
+    body = await lineage(api, mysql.record_id)
+
+    assert receipt == {
+        "meeting_id": SECOND,
+        "suggestion_id": suggestion.suggestion_id,
+        "review_status": "accepted",
+        "reviewed_at": "2026-10-03T12:00:00Z",
+        "revision": lineage_revision(suggestions_path(later_path).read_bytes()),
+        "outcome": "reviewed",
+        "owner_approved": False,
+    }
+    assert receipt["revision"] != revision
+    [served] = body["suggestions"]
+    assert (served["review_status"], served["owner_approved"]) == ("accepted", False)
+    assert body["suggestion_accounting"] == suggestion_accounting(accepted=1)
+    assert body["comparisons"] == []
+    assert mysql.record_id in {
+        record["record_id"]
+        for record in (await api.get("/v1/decisions?limit=200")).json()["records"]
+    }
+
+
+async def test_repeating_a_review_writes_nothing_and_changing_it_keeps_the_latest(
+    api: MemoryHarness,
+) -> None:
+    later_path, postgres, mysql = seeded(api)
+    suggestion = contradiction(postgres, mysql)
+    accepted = await review(
+        api,
+        suggestion.suggestion_id,
+        "accepted",
+        publish_suggestions(later_path, document(suggestion)),
+    )
+
+    again = await review(api, suggestion.suggestion_id, "accepted", accepted["revision"])
+    rejected = await review(api, suggestion.suggestion_id, "rejected", accepted["revision"])
+
+    assert (again["outcome"], again["revision"]) == ("unchanged", accepted["revision"])
+    assert rejected["review_status"] == "rejected"
+    body = await lineage(api, mysql.record_id)
+    assert body["suggestion_accounting"] == suggestion_accounting(rejected=1)
+
+
+async def test_a_review_from_a_stale_read_is_refused(api: MemoryHarness) -> None:
+    later_path, postgres, mysql = seeded(api)
+    suggestion = contradiction(postgres, mysql)
+    revision = publish_suggestions(later_path, document(suggestion))
+    await review(api, suggestion.suggestion_id, "accepted", revision)
+
+    body = await review(api, suggestion.suggestion_id, "rejected", revision, status=409)
+
+    assert body["error"]["code"] == "decision_lineage.revision_stale"
+    assert (await lineage(api, mysql.record_id))["suggestions"][0]["review_status"] == "accepted"
+
+
+async def test_unknown_suggestions_meetings_and_files_answer_not_found(
+    api: MemoryHarness,
+) -> None:
+    later_path, postgres, mysql = seeded(api)
+    suggestion = contradiction(postgres, mysql)
+    missing = await review(api, suggestion.suggestion_id, "accepted", "0" * 32, status=404)
+    revision = publish_suggestions(later_path, document(suggestion))
+
+    unknown = await review(api, "f" * 32, "accepted", revision, status=404)
+    foreign = await api.post(
+        f"/v1/decisions/lineage/rival-review/suggestions/{suggestion.suggestion_id}",
+        json={"review": "accepted", "replaces": revision},
+    )
+
+    assert foreign.status_code == 404
+    assert missing == unknown == foreign.json()
+
+
+async def test_an_invalidated_suggestion_cannot_be_reviewed(
+    api: MemoryHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    later_path, postgres, mysql = seeded(api)
+    suggestion = contradiction(postgres, mysql)
+    revision = publish_suggestions(later_path, document(suggestion))
+    relabelled = json.loads(json.dumps(MEETINGS[FIRST]))
+    relabelled["transcript"][0]["participant_id"] = "budi"
+    monkeypatch.setitem(MEETINGS, "arch-review-1-relabelled", relabelled)
+    write_debrief(api, FIRST, fixture="arch-review-1-relabelled")
+
+    body = await review(api, suggestion.suggestion_id, "accepted", revision, status=400)
+
+    assert "lineage_suggestion_not_current" in body["error"]["message"]
+
+
+async def test_a_locked_meeting_refuses_the_review_and_keeps_the_file(
+    api: MemoryHarness,
+) -> None:
+    later_path, postgres, mysql = seeded(api)
+    suggestion = contradiction(postgres, mysql)
+    revision = publish_suggestions(later_path, document(suggestion))
+    stored = suggestions_path(later_path).read_bytes()
+
+    with record_lock(later_path, purpose="forget"):
+        body = await review(api, suggestion.suggestion_id, "accepted", revision, status=409)
+
+    assert body["error"]["code"] == "decision_lineage.locked"
+    assert suggestions_path(later_path).read_bytes() == stored

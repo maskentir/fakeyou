@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Literal
@@ -27,11 +28,15 @@ from fakeyou.debrief.lineage import (
 )
 from fakeyou.debrief.lineage_suggestions import (
     ClassifierIdentity,
+    ReviewCommand,
+    ReviewOutcome,
     ReviewState,
     SuggestionAccounting,
     SuggestionCoverage,
     SuggestionEntry,
+    SuggestionReviewRequest,
     load_record_view,
+    review_suggestion,
 )
 from fakeyou.debrief.register import (
     Attribution,
@@ -322,6 +327,18 @@ class LineageImported(BaseModel):
     outcome: LineageOutcome
 
 
+class SuggestionReviewed(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    meeting_id: str
+    suggestion_id: str
+    review_status: ReviewState
+    reviewed_at: AwareDatetime | None
+    revision: str
+    outcome: ReviewOutcome
+    owner_approved: Literal[False]
+
+
 router = APIRouter(prefix="/v1/decisions", tags=["decisions"])
 
 _Owner = Annotated[Principal, Depends(require_owner)]
@@ -445,4 +462,41 @@ async def import_decision_lineage(
         comparisons=len(lineage.comparisons),
         revision=publication.revision,
         outcome=publication.outcome,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class OwnerRecords:
+    scopes: list[MeetingScope]
+    record_path_for: Callable[[str], Path]
+    now: datetime
+
+
+async def owner_records(request: Request, principal: _Owner, store: _Snapshots) -> OwnerRecords:
+    return OwnerRecords(
+        await _scopes(store, _owner_id(principal)), _record_paths(request), _now(request)
+    )
+
+
+@router.post("/lineage/{meeting_id}/suggestions/{suggestion_id}", response_model=SuggestionReviewed)
+async def review_lineage_suggestion(
+    owner: Annotated[OwnerRecords, Depends(owner_records)],
+    meeting_id: str,
+    suggestion_id: str,
+    review: SuggestionReviewRequest,
+) -> SuggestionReviewed:
+    receipt = await asyncio.to_thread(
+        review_suggestion,
+        owner.scopes,
+        owner.record_path_for,
+        ReviewCommand(meeting_id, suggestion_id, review, owner.now),
+    )
+    return SuggestionReviewed(
+        meeting_id=receipt.meeting_id,
+        suggestion_id=receipt.suggestion_id,
+        review_status=receipt.review.state,
+        reviewed_at=receipt.review.reviewed_at,
+        revision=receipt.revision,
+        outcome=receipt.outcome,
+        owner_approved=False,
     )
