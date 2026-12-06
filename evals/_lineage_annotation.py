@@ -12,16 +12,18 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from evals._decision_lineage import (
     FIXTURE,
-    LABELS,
     FixtureItem,
-    Label,
     LabelCorrection,
     LineageDataset,
     PairSide,
     ResolvedPair,
-    SidedEvidence,
     load_dataset,
     resolve_pairs,
+)
+from fakeyou.debrief.lineage_classifier import (
+    LABELS,
+    Label,
+    SidedEvidence,
 )
 
 EXAMPLES = Path(__file__).parent / "fixtures" / "decision-lineage-annotation-examples.json"

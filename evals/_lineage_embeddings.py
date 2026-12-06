@@ -14,11 +14,13 @@ from evals._decision_lineage import (
     LineageDataset,
     dataset_register,
     load_dataset,
-    retrieval_text,
-    text_digest,
 )
 from fakeyou.catalog.config import ConfigKey
 from fakeyou.config.settings import Settings, require_secret
+from fakeyou.debrief.lineage_retrieval import (
+    retrieval_text,
+    text_digest,
+)
 
 BATCH = 32
 
