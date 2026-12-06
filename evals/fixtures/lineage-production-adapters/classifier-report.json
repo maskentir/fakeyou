@@ -1,0 +1,48 @@
+{
+  "calls": 60,
+  "diagnostic_confusion": {
+    "abstain": {
+      "abstain": 12,
+      "no_established_relationship": 0,
+      "potential_contradiction": 0,
+      "potential_supersession": 0,
+      "related_discussion": 0
+    },
+    "no_established_relationship": {
+      "abstain": 0,
+      "no_established_relationship": 8,
+      "potential_contradiction": 0,
+      "potential_supersession": 0,
+      "related_discussion": 0
+    },
+    "potential_contradiction": {
+      "abstain": 2,
+      "no_established_relationship": 0,
+      "potential_contradiction": 13,
+      "potential_supersession": 0,
+      "related_discussion": 0
+    },
+    "potential_supersession": {
+      "abstain": 0,
+      "no_established_relationship": 0,
+      "potential_contradiction": 1,
+      "potential_supersession": 16,
+      "related_discussion": 0
+    },
+    "related_discussion": {
+      "abstain": 1,
+      "no_established_relationship": 1,
+      "potential_contradiction": 1,
+      "potential_supersession": 0,
+      "related_discussion": 27
+    }
+  },
+  "diagnostic_gate_failures": [
+    "potential_contradiction precision 0.8666666666666667 < 0.9"
+  ],
+  "failed_calls": 0,
+  "invalid_output_calls": 0,
+  "passed": true,
+  "spend_usd": 0.182602,
+  "stop": "completed"
+}

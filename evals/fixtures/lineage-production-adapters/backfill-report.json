@@ -1,0 +1,17 @@
+{
+  "annotated_approval_claims": 17,
+  "calls": 35,
+  "false_positives": [],
+  "hits": 15,
+  "input_tokens": 11455,
+  "meetings": 35,
+  "misses": [
+    "inj1",
+    "vendor_vague"
+  ],
+  "output_tokens": 2269,
+  "passed": false,
+  "refused": {},
+  "spend_usd": 0.0171,
+  "unanswered": []
+}

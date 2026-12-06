@@ -9,6 +9,7 @@ from evals._production_adapters import (
     backfill_report,
     backfill_request,
     classifier_report,
+    load_backfill,
 )
 
 
@@ -76,3 +77,33 @@ def test_the_recorded_pilot_cassette_scores_through_the_classifier_check() -> No
     assert report["diagnostic_gate_failures"] == [
         "potential_supersession precision 0.8888888888888888 < 0.9"
     ]
+
+
+RECORD = PILOT.parent / "lineage-production-adapters"
+
+
+def committed(name: str) -> object:
+    return json.loads((RECORD / name).read_text(encoding="utf-8"))
+
+
+def test_the_live_classifier_check_replays_to_its_committed_pass() -> None:
+    report = classifier_report(RECORD / "classifier-cassette.jsonl")
+
+    assert json.loads(json.dumps(report)) == committed("classifier-report.json")
+    assert (report["calls"], report["invalid_output_calls"], report["passed"]) == (60, 0, True)
+
+
+def test_the_live_backfill_check_replays_to_its_committed_failure() -> None:
+    report = backfill_report(
+        load_dataset(),
+        load_backfill(RECORD / "backfill-responses.jsonl"),
+        load_plan(PILOT_PLAN).pricing,
+    )
+
+    assert report == committed("backfill-report.json")
+    assert (report["passed"], report["hits"], report["misses"]) == (
+        False,
+        15,
+        ["inj1", "vendor_vague"],
+    )
+    assert (report["false_positives"], report["refused"]) == ([], {})
