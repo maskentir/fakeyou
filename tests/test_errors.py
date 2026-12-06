@@ -117,6 +117,8 @@ def test_exit_code_classification_is_deliberate() -> None:
         ErrorCode.AUDIO_ROOT_MISSING,
         ErrorCode.ACCOUNT_EXISTS,
         ErrorCode.ACCOUNT_UNKNOWN,
+        ErrorCode.ACCOUNT_SUBJECT_MISMATCH,
+        ErrorCode.ACCOUNT_INVALID,
         ErrorCode.TWIN_EXISTS,
         ErrorCode.TWIN_UNKNOWN,
         ErrorCode.API_TOKEN_UNKNOWN,

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import secrets
 import uuid
 from collections.abc import Iterator
@@ -9,7 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Protocol
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import DisconnectionError, IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -54,12 +55,36 @@ class ApiToken:
     revoked_at: datetime | None
 
 
+EMAIL_SHAPE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+UNIQUE_VIOLATION = "23505"
+FOREIGN_KEY_VIOLATION = "23503"
+
+
+def _named(value: str, what: str) -> str:
+    stripped = value.strip()
+    if not stripped:
+        raise FakeYouError(ErrorCode.ACCOUNT_INVALID, reason=f"{what} is empty")
+    return stripped
+
+
 @dataclass(frozen=True, slots=True)
 class NewAccount:
     account_id: str
     email: str
     display_name: str
     is_admin: bool = False
+
+    def __post_init__(self) -> None:
+        email = self.email.strip().casefold()
+        if EMAIL_SHAPE.fullmatch(email) is None:
+            raise FakeYouError(ErrorCode.ACCOUNT_INVALID, reason="email is not an address")
+        object.__setattr__(self, "email", email)
+        object.__setattr__(self, "display_name", _named(self.display_name, "display name"))
+
+
+def _violation(error: IntegrityError) -> str | None:
+    sqlstate = getattr(error.orig, "sqlstate", None)
+    return sqlstate if isinstance(sqlstate, str) else None
 
 
 def secret_digest(secret: str) -> str:
@@ -174,7 +199,7 @@ class AccountStore:
             accounts.insert()
             .values(
                 account_id=account.account_id,
-                email=account.email.casefold(),
+                email=account.email,
                 display_name=account.display_name,
                 is_admin=account.is_admin,
                 created_at=at,
@@ -200,7 +225,7 @@ class AccountStore:
         return await self._one_account("account_id", account_id)
 
     async def account_by_email(self, email: str) -> Account | None:
-        return await self._one_account("email", email.casefold())
+        return await self._one_account("email", email.strip().casefold())
 
     async def account_by_subject(self, subject: str) -> Account | None:
         return await self._one_account("google_subject", subject)
@@ -220,7 +245,26 @@ class AccountStore:
         return _account(row)
 
     async def record_sign_in(self, account_id: str, subject: str, at: datetime) -> Account:
-        return await self._update_account(account_id, google_subject=subject, last_login_at=at)
+        statement = (
+            update(accounts)
+            .where(
+                accounts.c.account_id == account_id,
+                or_(accounts.c.google_subject.is_(None), accounts.c.google_subject == subject),
+            )
+            .values(google_subject=subject, last_login_at=at)
+            .returning(accounts)
+        )
+        try:
+            with _reachable():
+                async with self._engine.begin() as connection:
+                    row = (await connection.execute(statement)).mappings().first()
+        except IntegrityError:
+            raise FakeYouError(ErrorCode.ACCOUNT_SUBJECT_MISMATCH) from None
+        if row is not None:
+            return _account(row)
+        if await self.account(account_id) is None:
+            raise FakeYouError(ErrorCode.ACCOUNT_UNKNOWN, account_id=account_id)
+        raise FakeYouError(ErrorCode.ACCOUNT_SUBJECT_MISMATCH)
 
     async def set_admin(self, account_id: str, *, is_admin: bool) -> Account:
         return await self._update_account(account_id, is_admin=is_admin)
@@ -235,12 +279,13 @@ class AccountStore:
     async def create_twin(
         self, account_id: str, twin_id: str, display_name: str, at: datetime
     ) -> Twin:
-        if await self.account(account_id) is None:
-            raise FakeYouError(ErrorCode.ACCOUNT_UNKNOWN, account_id=account_id)
         statement = (
             twins.insert()
             .values(
-                twin_id=twin_id, account_id=account_id, display_name=display_name, created_at=at
+                twin_id=twin_id,
+                account_id=account_id,
+                display_name=_named(display_name, "twin name"),
+                created_at=at,
             )
             .returning(twins)
         )
@@ -248,7 +293,9 @@ class AccountStore:
             with _reachable():
                 async with self._engine.begin() as connection:
                     row = (await connection.execute(statement)).mappings().one()
-        except IntegrityError:
+        except IntegrityError as error:
+            if _violation(error) == FOREIGN_KEY_VIOLATION:
+                raise FakeYouError(ErrorCode.ACCOUNT_UNKNOWN, account_id=account_id) from None
             raise FakeYouError(ErrorCode.TWIN_EXISTS, twin_id=twin_id) from None
         return _twin(row)
 
@@ -289,23 +336,24 @@ class AccountStore:
         return _twin(row)
 
     async def issue_token(self, account_id: str, name: str, at: datetime) -> tuple[ApiToken, str]:
-        if await self.account(account_id) is None:
-            raise FakeYouError(ErrorCode.ACCOUNT_UNKNOWN, account_id=account_id)
         secret = fresh_secret(TOKEN_PREFIX)
         statement = (
             api_tokens.insert()
             .values(
                 token_id=f"tok_{uuid.uuid4().hex[:16]}",
                 account_id=account_id,
-                name=name,
+                name=_named(name, "token name"),
                 token_sha256=secret_digest(secret),
                 created_at=at,
             )
             .returning(api_tokens)
         )
-        with _reachable():
-            async with self._engine.begin() as connection:
-                row = (await connection.execute(statement)).mappings().one()
+        try:
+            with _reachable():
+                async with self._engine.begin() as connection:
+                    row = (await connection.execute(statement)).mappings().one()
+        except IntegrityError:
+            raise FakeYouError(ErrorCode.ACCOUNT_UNKNOWN, account_id=account_id) from None
         return _token(row), secret
 
     async def tokens(self, account_id: str) -> list[ApiToken]:
@@ -360,9 +408,12 @@ class AccountStore:
             created_at=at,
             expires_at=at + lifetime,
         )
-        with _reachable():
-            async with self._engine.begin() as connection:
-                await connection.execute(statement)
+        try:
+            with _reachable():
+                async with self._engine.begin() as connection:
+                    await connection.execute(statement)
+        except IntegrityError:
+            raise FakeYouError(ErrorCode.ACCOUNT_UNKNOWN, account_id=account_id) from None
         return secret
 
     async def session_account(self, secret: str, at: datetime) -> Account | None:

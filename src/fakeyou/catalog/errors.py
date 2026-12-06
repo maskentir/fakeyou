@@ -14,6 +14,8 @@ class ErrorCode(StrEnum):
     DATABASE_UNREACHABLE = "database.unreachable"
     ACCOUNT_EXISTS = "account.exists"
     ACCOUNT_UNKNOWN = "account.unknown"
+    ACCOUNT_SUBJECT_MISMATCH = "account.subject_mismatch"
+    ACCOUNT_INVALID = "account.invalid"
     TWIN_EXISTS = "twin.exists"
     TWIN_UNKNOWN = "twin.unknown"
     API_TOKEN_UNKNOWN = "api_token.unknown"
@@ -233,6 +235,12 @@ CATALOG: dict[ErrorCode, ErrorSpec] = {
         "an account with this id or email already exists", ExitCode.INPUT_REJECTED
     ),
     ErrorCode.ACCOUNT_UNKNOWN: ErrorSpec("no such account: {account_id}", ExitCode.INPUT_REJECTED),
+    ErrorCode.ACCOUNT_SUBJECT_MISMATCH: ErrorSpec(
+        "the account is bound to a different Google identity", ExitCode.INPUT_REJECTED
+    ),
+    ErrorCode.ACCOUNT_INVALID: ErrorSpec(
+        "invalid account details: {reason}", ExitCode.INPUT_REJECTED
+    ),
     ErrorCode.TWIN_EXISTS: ErrorSpec("twin {twin_id} already exists", ExitCode.INPUT_REJECTED),
     ErrorCode.TWIN_UNKNOWN: ErrorSpec("no such twin: {twin_id}", ExitCode.INPUT_REJECTED),
     ErrorCode.API_TOKEN_UNKNOWN: ErrorSpec("no such token: {token_id}", ExitCode.INPUT_REJECTED),

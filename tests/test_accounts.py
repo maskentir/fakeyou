@@ -111,3 +111,57 @@ async def test_a_web_session_expires_and_can_be_revoked(
     assert current.account_id == "rani"
     assert await store.session_account(secret, NOW + timedelta(hours=3)) is None
     assert await store.session_account(other, LATER) is None
+
+
+async def test_a_bound_account_refuses_a_different_google_identity(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    store = AccountStore(migrated_async_engine)
+    await store.create_account(RANI, NOW)
+    await store.create_account(ADI, NOW)
+    await store.record_sign_in("rani", "google-rani", NOW)
+    await store.record_sign_in("adi", "google-adi", NOW)
+
+    again = await store.record_sign_in("rani", "google-rani", LATER)
+    with pytest.raises(FakeYouError, match=message_pattern(ErrorCode.ACCOUNT_SUBJECT_MISMATCH)):
+        await store.record_sign_in("rani", "google-attacker", LATER)
+    with pytest.raises(FakeYouError, match=message_pattern(ErrorCode.ACCOUNT_SUBJECT_MISMATCH)):
+        await store.record_sign_in("rani", "google-adi", LATER)
+
+    assert again.last_login_at == LATER
+    current = await store.account("rani")
+    assert current is not None
+    assert current.google_subject == "google-rani"
+
+
+async def test_twins_tokens_and_sessions_for_an_unknown_account_are_refused_as_unknown(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    store = AccountStore(migrated_async_engine)
+
+    with pytest.raises(FakeYouError, match=message_pattern(ErrorCode.ACCOUNT_UNKNOWN)):
+        await store.create_twin("nobody", "ghost-twin", "Ghost", NOW)
+    with pytest.raises(FakeYouError, match=message_pattern(ErrorCode.ACCOUNT_UNKNOWN)):
+        await store.issue_token("nobody", "laptop", NOW)
+    with pytest.raises(FakeYouError, match=message_pattern(ErrorCode.ACCOUNT_UNKNOWN)):
+        await store.open_session("nobody", NOW, timedelta(hours=1))
+
+
+@pytest.mark.parametrize(
+    ("email", "name"),
+    [("", "Rani"), ("   ", "Rani"), ("not-an-address", "Rani"), ("rani@example.com", "  ")],
+)
+def test_account_details_are_validated(email: str, name: str) -> None:
+    with pytest.raises(FakeYouError, match=message_pattern(ErrorCode.ACCOUNT_INVALID)):
+        NewAccount("rani", email, name)
+
+
+async def test_a_padded_email_is_the_same_address(migrated_async_engine: AsyncEngine) -> None:
+    store = AccountStore(migrated_async_engine)
+    await store.create_account(NewAccount("rani", " Rani@Example.com ", " Rani "), NOW)
+
+    with pytest.raises(FakeYouError, match=message_pattern(ErrorCode.ACCOUNT_EXISTS)):
+        await store.create_account(NewAccount("other", "rani@example.com", "Other"), NOW)
+    found = await store.account_by_email(" RANI@example.com")
+    assert found is not None
+    assert found.display_name == "Rani"
