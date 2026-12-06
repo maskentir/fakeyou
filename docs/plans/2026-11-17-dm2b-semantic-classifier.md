@@ -885,6 +885,11 @@ writing, and the curator (the AI assistant) must not write or edit held-out
 claims or labels. A held-out set is scored once per approved classifier
 version, like the frozen partition was.
 
+## Production integration
+
+Authorized to build on 2026-12-06 with classification disabled; see
+`2026-12-06-dm2b-integration.md`.
+
 ## Explicitly out of scope until authorized
 
 - provider requests
