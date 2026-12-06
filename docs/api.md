@@ -148,6 +148,24 @@ for later questions; when no record resembles the question at all, the model is
 not called. A blank question is refused (400). Missing answer configuration, a
 provider failure and unusable model output answer `provider.unavailable` (503),
 never `no_evidence`.
+### Decision digest
+
+`GET /v1/decisions/digest?since=&until=` summarises a window of meetings (both
+bounds are timezone-aware; the default is the seven days before now, and an empty
+window is refused). It calls no model. For meetings created in the window it lists
+the meetings, every decision record, the records still `needs_owner`, and the
+lineage whose later record falls in the window, from owner curations and from
+machine suggestions that are current and not rejected:
+
+- `changes`: supersessions the owner curated or accepted;
+- `conflicts`: contradictions, curated or suggested, so a pending one shows here
+  as well as under review;
+- `pending_review`: machine suggestions still waiting for the owner.
+
+Each relation names its `source` (`owner_curated`, `owner_accepted`,
+`machine_suggested`), and `owner_approved` is always `false`.
+A pair appears once: when the owner curated it, the curation wins over any
+suggestion for the same pair.
 
 ## Owner model and persona
 
