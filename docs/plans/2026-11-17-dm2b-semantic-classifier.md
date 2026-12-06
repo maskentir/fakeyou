@@ -943,6 +943,37 @@ can present it as independent human data.
   input bound rises from 8,000 to 9,000 tokens because one request's byte bound
   is 8,238.
 
+### Cross-model gate run 1 (2026-12-06): FAILED
+
+Approval `dm2b-heldout-cross-model-1-2026-12-06` at 48b0ef20: 93 calls, 0
+failed, 0 `invalid_output`, 165,430 input and 45,558 output tokens, $0.2949.
+Record: `evals/fixtures/lineage-heldout-cross-model/run-1/`.
+
+90 of 105 pairs were presented (15 unpresented, all outside the relationship
+classes: relationship retrieval recall 1.0) and 77 of the 90 were labelled
+correctly; end-to-end relationship recall 0.883, answered coverage 0.966,
+abstention recall 1.0, 0 approval resolutions, evidence validity 1.0.
+
+| Gold \ predicted | abstain | none | contradiction | supersession | related |
+| --- | --- | --- | --- | --- | --- |
+| abstain | 2 | 0 | 0 | 0 | 0 |
+| none | 0 | 7 | 0 | 0 | 4 |
+| contradiction | 0 | 0 | 8 | 1 | 1 |
+| supersession | 2 | 1 | 0 | 18 | 0 |
+| related | 1 | 1 | 0 | 2 | 42 |
+
+Gate failures: supersession precision 0.857 (18/21), `none` precision 0.778
+and recall 0.636, relationship false-positive rate 0.364 (4 of 11 presented
+`none` pairs read as related), and evidence selection sufficiency 0.5, measured
+on only 4 multi-evidence pairs where the reviewer's gold cites every entry.
+Contradiction, the class that failed pilot #5's sibling run, is 8/8 precise.
+
+The failures sit where the two annotators were least sure: the reviewer flagged
+several presented `none` pairs as "could be related", and its gold evidence
+lists every entry id. None of that is a reason to relabel after the run; the
+set is spent for prompt v3 / validator v3, and the flag stays off unless the
+owner decides otherwise.
+
 ## Production integration
 
 Authorized to build on 2026-12-06 with classification disabled; see
