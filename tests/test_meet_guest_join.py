@@ -791,3 +791,16 @@ def test_control_selector_covers_every_labelledby_word() -> None:
         assert f"id(@aria-labelledby)[{position}]" in selector
     for word in ("ask", "to", "join"):
         assert selector.count(f"'{word}'") == 6
+
+
+@pytest.mark.parametrize(
+    ("twin_name", "shown"),
+    [
+        ("Rani", "Rani (AI)"),
+        ("  Rani  ", "Rani (AI)"),
+        ("Rani (AI)", "Rani (AI)"),
+        ("Rani (ai)", "Rani (ai)"),
+    ],
+)
+def test_the_meet_name_carries_the_ai_label_once(twin_name: str, shown: str) -> None:
+    assert meet.meet_display_name(twin_name) == shown

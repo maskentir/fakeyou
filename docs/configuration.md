@@ -73,6 +73,12 @@ carries the source entries it cites, so it stays readable with status
 when that hash matches the one it was generated from. A `source_expired` debrief
 can no longer be regenerated or backfilled.
 
+The name the twin joins Meet under always ends in `(AI)`, for example `Rani (AI)`,
+so everyone in the call can see an AI is present even when it never speaks. The
+label is added once (a name already ending in `(AI)` is left alone) and only to
+the Meet name: participants still address the twin by its plain name. No setting
+turns it off.
+
 The twin knocks on a meeting once. `FAKEYOU_MEETING__LOBBY_TIMEOUT_SECONDS` is the whole
 wait for admission, and a lobby that runs out ends the session as `lobby_timeout_reached`
 instead of knocking again. `FAKEYOU_MEETING__JOIN_MAX_ATTEMPTS` and the
