@@ -1,15 +1,13 @@
 import argparse
 import functools
-import hashlib
 import json
 import math
-import re
 import sys
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Annotated, Literal, Protocol, get_args
+from typing import Annotated, Literal, get_args
 
 from pydantic import (
     AwareDatetime,
@@ -27,6 +25,15 @@ from fakeyou.debrief.debrief_schema import (
     ItemStatus,
 )
 from fakeyou.debrief.lineage import comparison_window
+from fakeyou.debrief.lineage_classifier import LABELS, Label, SidedEvidence
+from fakeyou.debrief.lineage_retrieval import (
+    EmbeddingIndex,
+    LexicalIndex,
+    Retrieval,
+    SimilarityIndex,
+    retrieval_text,
+    text_digest,
+)
 from fakeyou.debrief.register import (
     DecisionRecord,
     DecisionRegister,
@@ -39,14 +46,6 @@ FIXTURE = Path(__file__).parent / "fixtures" / "decision-lineage-pairs.json"
 SPLIT_FIXTURE = Path(__file__).parent / "fixtures" / "decision-lineage-split.json"
 EMBEDDINGS = Path(__file__).parent / "fixtures" / "decision-lineage-embeddings.json"
 
-Label = Literal[
-    "related_discussion",
-    "potential_contradiction",
-    "potential_supersession",
-    "no_established_relationship",
-    "abstain",
-]
-LABELS: tuple[Label, ...] = get_args(Label)
 RELATIONSHIPS: tuple[Label, ...] = (
     "related_discussion",
     "potential_contradiction",
@@ -114,13 +113,6 @@ class FixtureMeeting(BaseModel):
     defect: Defect | None
     sources: tuple[FixtureSource, ...]
     items: tuple[FixtureItem, ...]
-
-
-class SidedEvidence(BaseModel):
-    model_config = _STRICT
-
-    first: tuple[str, ...]
-    second: tuple[str, ...]
 
 
 class LabeledPair(BaseModel):
@@ -611,31 +603,6 @@ def oracle_labels_citing_everything(pairs: Sequence[ResolvedPair]) -> Prediction
     )
 
 
-def _tokens(text: str) -> set[str]:
-    return set(re.findall(r"\w+", text.casefold()))
-
-
-class LexicalIndex:
-    def __init__(self, texts: Sequence[str]) -> None:
-        self._size = len(texts)
-        self._frequency = Counter(token for text in texts for token in _tokens(text))
-
-    def _weight(self, token: str) -> float:
-        return math.log(self._size / self._frequency[token]) if self._frequency[token] else 0.0
-
-    def similarity(self, first: str, second: str) -> float:
-        left, right = _tokens(first), _tokens(second)
-        union = sum(self._weight(token) for token in left | right)
-        return sum(self._weight(token) for token in left & right) / union if union else 0.0
-
-
-class SimilarityIndex(Protocol):
-    def similarity(self, first: str, second: str) -> float: ...
-
-
-Retrieval = Literal["lexical", "embedding"]
-
-
 class EmbeddingStore(BaseModel):
     model_config = _STRICT
 
@@ -644,34 +611,14 @@ class EmbeddingStore(BaseModel):
     vectors: dict[str, tuple[float, ...]]
 
 
-def text_digest(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
 @functools.cache
 def load_embeddings(path: Path = EMBEDDINGS) -> EmbeddingStore:
     return EmbeddingStore.model_validate_json(path.read_text(encoding="utf-8"))
 
 
-class EmbeddingIndex:
-    def __init__(self, store: EmbeddingStore) -> None:
-        self._vectors = store.vectors
-
-    def _vector(self, text: str) -> tuple[float, ...]:
-        vector = self._vectors.get(text_digest(text))
-        if vector is None:
-            raise ValueError("a claim has no stored embedding; rebuild the embedding fixture")
-        return vector
-
-    def similarity(self, first: str, second: str) -> float:
-        return math.fsum(
-            a * b for a, b in zip(self._vector(first), self._vector(second), strict=True)
-        )
-
-
 def similarity_index(texts: Sequence[str], retrieval: Retrieval) -> SimilarityIndex:
     if retrieval == "embedding":
-        return EmbeddingIndex(load_embeddings())
+        return EmbeddingIndex(load_embeddings().vectors)
     return LexicalIndex(texts)
 
 
@@ -732,10 +679,6 @@ def dataset_register(
         meetings.append(MeetingCoverage(scope, "available" if found else "invalid", len(found), ()))
         records.extend(found)
     return DecisionRegister(tuple(records), tuple(meetings))
-
-
-def retrieval_text(record: DecisionRecord) -> str:
-    return " ".join([record.text, *(evidence.quote for evidence in record.evidence)])
 
 
 @dataclass(frozen=True, slots=True)

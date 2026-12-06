@@ -11,40 +11,40 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError
 
 from evals._decision_lineage import (
-    LABELS,
     RELATIONSHIPS,
     FixtureMeeting,
-    Label,
-    LexicalIndex,
     LineageDataset,
     LineageSplit,
     ResolvedPair,
-    _tokens,
     dataset_register,
     load_dataset,
     load_split,
     partition_claims,
     partition_pairs,
     resolve_pairs,
-    retrieval_text,
 )
 from evals._lineage_classifier import (
-    MAX_CANDIDATES,
-    ClassifierOutput,
-    Decision,
-    PreparedCall,
     ReplayProvider,
-    ValidatorVersion,
-    claim_view,
     estimate_input_tokens,
     forced_calls,
     load_plan,
     pilot_scope,
     replay_report,
     spend,
-    validate_output,
 )
 from fakeyou.debrief.lineage import comparison_window
+from fakeyou.debrief.lineage_classifier import (
+    LABELS,
+    MAX_CANDIDATES,
+    ClassifierOutput,
+    Decision,
+    Label,
+    PreparedCall,
+    ValidatorVersion,
+    claim_view,
+    validate_output,
+)
+from fakeyou.debrief.lineage_retrieval import LexicalIndex, retrieval_text, tokens
 from fakeyou.debrief.register import DecisionRecord, DecisionRegister
 
 PILOT_1 = Path(__file__).parent / "fixtures" / "lineage-pilot-1"
@@ -293,7 +293,7 @@ def retrieval_diagnosis(pilot: Pilot) -> list[dict[str, object]]:
             key=lambda item: (-item[0], item[1]),
         )
         rank = next(n for n, (_, i) in enumerate(scores, 1) if i == earlier.record_id)
-        shared = _tokens(retrieval_text(later)) & _tokens(retrieval_text(earlier))
+        shared = tokens(retrieval_text(later)) & tokens(retrieval_text(earlier))
         report.append(
             {
                 "pair": trace.resolved.pair.id,

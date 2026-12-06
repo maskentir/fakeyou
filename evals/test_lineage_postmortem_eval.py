@@ -10,17 +10,14 @@ from pydantic import ValidationError
 import evals._lineage_postmortem as postmortem
 from evals._decision_lineage import (
     FIXTURE,
-    Label,
     Prediction,
     PredictionSet,
-    SidedEvidence,
     evidence_is_valid,
     load_dataset,
     load_split,
     partition_claims,
     score,
 )
-from evals._lineage_classifier import PreparedCall, validate_output
 from evals._lineage_postmortem import (
     PILOT_1,
     SEMANTIC_PAIRS,
@@ -38,6 +35,12 @@ from evals._lineage_postmortem import (
     retrieval_diagnosis,
     unlabeled_relationships,
     verify_artifacts,
+)
+from fakeyou.debrief.lineage_classifier import (
+    Label,
+    PreparedCall,
+    SidedEvidence,
+    validate_output,
 )
 
 

@@ -19,12 +19,8 @@ from evals._decision_lineage import (
     resolve_pairs,
 )
 from evals._lineage_classifier import (
-    PROMPT_VERSION,
-    SYSTEM_PROMPTS,
     CassetteEntry,
     CassetteMissError,
-    ClassifierRequest,
-    PreparedCall,
     ReplayProvider,
     RunCaps,
     end_to_end,
@@ -36,6 +32,12 @@ from evals._lineage_classifier import (
     planned_calls,
     replay_report,
     run_pipeline,
+)
+from fakeyou.debrief.lineage_classifier import (
+    PROMPT_VERSION,
+    SYSTEM_PROMPTS,
+    ClassifierRequest,
+    PreparedCall,
     validate_output,
 )
 

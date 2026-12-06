@@ -9,7 +9,6 @@ import fakeyou.debrief.lineage as lineage_module
 from evals._decision_lineage import (
     BASELINES,
     GATE,
-    LABELS,
     RELATIONSHIPS,
     Category,
     LabeledPair,
@@ -19,7 +18,6 @@ from evals._decision_lineage import (
     Prediction,
     PredictionSet,
     ResolvedPair,
-    SidedEvidence,
     candidate_retrieval,
     constant_predictions,
     dataset_register,
@@ -37,6 +35,10 @@ from evals._decision_lineage import (
     score,
     selects_evidence,
     wilson_interval,
+)
+from fakeyou.debrief.lineage_classifier import (
+    LABELS,
+    SidedEvidence,
 )
 
 

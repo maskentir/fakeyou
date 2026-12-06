@@ -18,7 +18,6 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, Validation
 
 from evals._decision_lineage import (
     FIXTURE,
-    LABELS,
     SPLIT_FIXTURE,
     LineageDataset,
     LineageSplit,
@@ -30,7 +29,6 @@ from evals._lineage_classifier import (
     CallFailedError,
     CassetteEntry,
     CassetteFailure,
-    ClassifierRequest,
     PilotPlan,
     Provenance,
     RunStoppedError,
@@ -42,6 +40,10 @@ from evals._lineage_classifier import (
 )
 from fakeyou.catalog.config import ConfigKey
 from fakeyou.config.settings import GoogleReply, Settings, require_secret
+from fakeyou.debrief.lineage_classifier import (
+    LABELS,
+    ClassifierRequest,
+)
 from fakeyou.observability.provider_faults import ProviderFault, classify_exception, classify_http
 
 GEMINI_SCHEMA_KEYWORDS = frozenset(

@@ -31,9 +31,7 @@ from evals._decision_lineage import (
 )
 from evals._lineage_classifier import (
     PILOT_FIXTURE,
-    ClassifierOutput,
     PilotPlan,
-    PreparedCall,
     ReplayProvider,
     RunCaps,
     load_plan,
@@ -42,7 +40,6 @@ from evals._lineage_classifier import (
     replay_report,
     run_pipeline,
     spend,
-    validate_output,
 )
 from evals._lineage_live import (
     GEMINI_SCHEMA_KEYWORDS,
@@ -58,6 +55,11 @@ from evals._lineage_live import (
     preflight,
     pricing_expired,
     response_schema,
+)
+from fakeyou.debrief.lineage_classifier import (
+    ClassifierOutput,
+    PreparedCall,
+    validate_output,
 )
 
 SECRET = "AIzaPlaceholderNeverARealKey0000000000"

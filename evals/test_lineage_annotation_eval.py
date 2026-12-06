@@ -7,7 +7,6 @@ from pydantic import ValidationError
 
 from evals._decision_lineage import (
     FIXTURE,
-    LABELS,
     LineageDataset,
     ResolvedPair,
     load_dataset,
@@ -25,6 +24,9 @@ from evals._lineage_annotation import (
     main,
     package_leaks,
     proposed_corrections,
+)
+from fakeyou.debrief.lineage_classifier import (
+    LABELS,
 )
 
 

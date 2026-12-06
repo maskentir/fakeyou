@@ -14,12 +14,14 @@ from evals._decision_lineage import (
     resolve_pairs,
 )
 from evals._lineage_classifier import (
-    PreparedCall,
     ReplayProvider,
-    ValidatorVersion,
     forced_calls,
     load_plan,
     replay_report,
+)
+from fakeyou.debrief.lineage_classifier import (
+    PreparedCall,
+    ValidatorVersion,
     validate_output,
 )
 from fakeyou.debrief.register import DecisionRecord

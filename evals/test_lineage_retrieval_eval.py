@@ -6,10 +6,8 @@ from typing import Any
 import pytest
 
 from evals._decision_lineage import (
-    EmbeddingIndex,
     LineageDataset,
     Partition,
-    Retrieval,
     candidate_retrieval,
     load_dataset,
     load_embeddings,
@@ -18,8 +16,16 @@ from evals._decision_lineage import (
     partition_pairs,
     resolve_pairs,
 )
-from evals._lineage_classifier import ReplayProvider, load_plan, replay_report
+from evals._lineage_classifier import (
+    ReplayProvider,
+    load_plan,
+    replay_report,
+)
 from evals._lineage_embeddings import missing
+from fakeyou.debrief.lineage_retrieval import (
+    EmbeddingIndex,
+    Retrieval,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -39,7 +45,7 @@ def test_every_claim_has_a_unit_embedding(dataset: LineageDataset) -> None:
 
 
 def test_an_unknown_text_is_refused_rather_than_ranked_last() -> None:
-    index = EmbeddingIndex(load_embeddings())
+    index = EmbeddingIndex(load_embeddings().vectors)
 
     with pytest.raises(ValueError, match="rebuild"):
         index.similarity("a claim nobody embedded", "another")
