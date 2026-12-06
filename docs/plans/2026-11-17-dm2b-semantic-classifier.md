@@ -917,6 +917,32 @@ can present it as independent human data.
   if the report has no gate failure. The result is recorded as a cross-model
   held-out result; it does not retroactively make the set independent.
 
+### Cross-model set as built (2026-12-06, before the gate run)
+
+- MiniMax-M3 wrote 12 topics (40 meetings, 109 pairs) and revised its own output
+  three times against mechanical checks; the assistant then dropped 4
+  structurally invalid pairs (same-meeting pairs, a wrong time order, a defect
+  meeting labelled as a relationship) and normalised one empty evidence object.
+  No claim, quote or label was edited. Equal-timestamp pairs disappeared during
+  the author's revisions: the set has none, a coverage gap.
+- The blind reviewer (Opus, package verified leak-free) agreed on 70 of 105
+  pairs (observed 0.667, Cohen's kappa 0.573). The author's contradictions were
+  the weak class: the reviewer agreed on 6 of 23 and read 13 as related.
+- The owner ruled on all 35 disagreements through a review page and adopted the
+  reviewer's label every time. Every gold label therefore equals the blind
+  reviewer's, a Claude-family judgment; the author contributed the meetings and
+  claims. This is recorded in the dataset's provenance and `label_corrections`.
+- Final labels: related 46, supersession 21, none 21, contradiction 10,
+  abstain 7. With 10 contradictions, one error moves contradiction precision or
+  recall by about 0.1.
+- Files: `evals/fixtures/decision-lineage-heldout-cross-model*.json`, authoring
+  record (prompts, raw MiniMax output, scripts, blind package, reviewer labels,
+  owner rulings) under `evals/fixtures/lineage-heldout-cross-model/authoring/`.
+- Run plan `decision-lineage-heldout-cross-model-run.json`: the pilot-5 settings
+  on all 105 pairs, 93 planned calls, caps 160 calls and $1.50; the per-call
+  input bound rises from 8,000 to 9,000 tokens because one request's byte bound
+  is 8,238.
+
 ## Production integration
 
 Authorized to build on 2026-12-06 with classification disabled; see

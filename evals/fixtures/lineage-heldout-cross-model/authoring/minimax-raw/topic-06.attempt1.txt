@@ -1,0 +1,713 @@
+{
+  "topic": "incident-response-drill",
+  "meetings": [
+    {
+      "meeting_id": "incident-response-drill-m1",
+      "created_at": "2026-05-04T10:00:00+07:00",
+      "language": "mixed",
+      "defect": null,
+      "sources": [
+        {
+          "id": "transcript:e1",
+          "participant_id": "Maya",
+          "text": "For the next drill, the SRE team will simulate a database failover in staging."
+        },
+        {
+          "id": "transcript:e2",
+          "participant_id": "Rafi",
+          "text": "Kita perlu punya checklist komuter untuk langkah recovery."
+        },
+        {
+          "id": "transcript:e3",
+          "participant_id": "Lena",
+          "text": "The customer-facing status page should be updated within ten minutes of declaring an incident."
+        },
+        {
+          "id": "transcript:e4",
+          "participant_id": "Omar",
+          "text": "I propose using the primary incident commander for every severity level."
+        },
+        {
+          "id": "transcript:e5",
+          "participant_id": "Maya",
+          "text": "The security engineer must approve access to production logs during the drill."
+        },
+        {
+          "id": "transcript:e6",
+          "participant_id": "Rafi",
+          "text": "The post-drill review will cover escalation timing and notification delays."
+        }
+      ],
+      "items": [
+        {
+          "key": "incident-response-drill-m1-db-failover",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The SRE team will simulate a database failover in staging during the next drill.",
+          "assignee_claim": "SRE team",
+          "due_text": "for the next drill",
+          "evidence": [
+            {
+              "entry_id": "transcript:e1",
+              "quote": "the SRE team will simulate a database failover in staging"
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "incident-response-drill-m1-checklist",
+          "kind": "action_item",
+          "status": "proposed",
+          "text": "The team needs a checklist for recovery steps.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e2",
+              "quote": "Kita perlu punya checklist komuter untuk langkah recovery."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "incident-response-drill-m1-status-window",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The status page should be updated within ten minutes after an incident is declared.",
+          "assignee_claim": null,
+          "due_text": "within ten minutes of declaring an incident",
+          "evidence": [
+            {
+              "entry_id": "transcript:e3",
+              "quote": "The customer-facing status page should be updated within ten minutes of declaring an incident."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "incident-response-drill-m1-commander",
+          "kind": "proposal",
+          "status": "proposed",
+          "text": "Use the primary incident commander for incidents of every severity level.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e4",
+              "quote": "I propose using the primary incident commander for every severity level."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "incident-response-drill-m1-log-approval",
+          "kind": "owner_decision",
+          "status": "needs_owner",
+          "text": "The security engineer's approval is required for production log access during the drill.",
+          "assignee_claim": "security engineer",
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e5",
+              "quote": "The security engineer must approve access to production logs during the drill."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "incident-response-drill-m1-review",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The post-drill review will examine escalation timing and notification delays.",
+          "assignee_claim": null,
+          "due_text": "post-drill review",
+          "evidence": [
+            {
+              "entry_id": "transcript:e6",
+              "quote": "The post-drill review will cover escalation timing and notification delays."
+            }
+          ],
+          "approval_claim": false
+        }
+      ]
+    },
+    {
+      "meeting_id": "incident-response-drill-m2",
+      "created_at": "2026-05-11T10:00:00+07:00",
+      "language": "mixed",
+      "defect": null,
+      "sources": [
+        {
+          "id": "transcript:e1",
+          "participant_id": "Lena",
+          "text": "Kita sudah.schedule failover simulasi database di staging untuk drill berikutnya."
+        },
+        {
+          "id": "transcript:e2",
+          "participant_id": "Rafi",
+          "text": "The recovery checklist is now owned by the platform team."
+        },
+        {
+          "id": "transcript:e3",
+          "participant_id": "Omar",
+          "text": "For the drill, the status-page update target is fifteen minutes from incident declaration."
+        },
+        {
+          "id": "transcript:e4",
+          "participant_id": "Maya",
+          "text": "Use a dedicated incident commander for severity-one drills and the primary commander otherwise."
+        },
+        {
+          "id": "transcript:e5",
+          "participant_id": "Lena",
+          "text": "The review will also include the time required to acknowledge the first page."
+        },
+        {
+          "id": "transcript:e6",
+          "participant_id": "Rafi",
+          "text": "For next month's drill, we should use a different region to test failover routing."
+        },
+        {
+          "id": "transcript:e7",
+          "participant_id": "Omar",
+          "text": "I can provide the routing configuration after the current release freeze."
+        }
+      ],
+      "items": [
+        {
+          "key": "incident-response-drill-m2-db-failover",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The next drill will include a simulated database failover in staging.",
+          "assignee_claim": null,
+          "due_text": "untuk drill berikutnya",
+          "evidence": [
+            {
+              "entry_id": "transcript:e1",
+              "quote": "schedule failover simulasi database di staging untuk drill berikutnya"
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "incident-response-drill-m2-checklist",
+          "kind": "action_item",
+          "status": "stated",
+          "text": "The platform team owns the recovery checklist.",
+          "assignee_claim": "platform team",
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e2",
+              "quote": "The recovery checklist is now owned by the platform team."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "incident-response-drill-m2-status-window",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The drill's status-page update target is fifteen minutes after incident declaration.",
+          "assignee_claim": null,
+          "due_text": "fifteen minutes from incident declaration",
+          "evidence": [
+            {
+              "entry_id": "transcript:e3",
+              "quote": "the status-page update target is fifteen minutes from incident declaration"
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "incident-response-drill-m2-commander",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "A dedicated incident commander will handle severity-one drills, while the primary commander handles other severities.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e4",
+              "quote": "Use a dedicated incident commander for severity-one drills and the primary commander otherwise."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "incident-response-drill-m2-review",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The review will include acknowledgement time for the first page.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e5",
+              "quote": "The review will also include the time required to acknowledge the first page."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "incident-response-drill-m2-region",
+          "kind": "proposal",
+          "status": "proposed",
+          "text": "Next month's drill should test failover routing in a different region.",
+          "assignee_claim": null,
+          "due_text": "next month's drill",
+          "evidence": [
+            {
+              "entry_id": "transcript:e6",
+              "quote": "For next month's drill, we should use a different region to test failover routing."
+            }
+          ],
+          "approval_claim": false
+        }
+      ]
+    },
+    {
+      "meeting_id": "incident-response-drill-m3",
+      "created_at": "2026-05-18T10:00:00+07:00",
+      "language": "mixed",
+      "defect": null,
+      "sources": [
+        {
+          "id": "transcript:e1",
+          "participant_id": "Maya",
+          "text": "The simulated database failover will run in staging as planned."
+        },
+        {
+          "id": "transcript:e2",
+          "participant_id": "Rafi",
+          "text": "The checklist akan mencakup snapshot database, validasi koneksi, dan rollback."
+        },
+        {
+          "id": "transcript:e3",
+          "participant_id": "Omar",
+          "text": "Starting with this drill, the customer status page must be refreshed within five minutes of declaring an incident."
+        },
+        {
+          "id": "transcript:e4",
+          "participant_id": "Lena",
+          "text": "The security engineer has not yet approved access to production logs for the drill."
+        },
+        {
+          "id": "transcript:e5",
+          "participant_id": "Maya",
+          "text": "A dedicated commander will lead every drill, regardless of severity."
+        },
+        {
+          "id": "transcript:e6",
+          "participant_id": "Rafi",
+          "text": "The post-drill review will focus on recovery duration and failed handoffs."
+        },
+        {
+          "id": "transcript:e7",
+          "participant_id": "Omar",
+          "text": "We will test the notification distribution list against the on-call roster."
+        }
+      ],
+      "items": [
+        {
+          "key": "incident-response-drill-m3-db-failover",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The database failover simulation will run in staging.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e1",
+              "quote": "The simulated database failover will run in staging as planned."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "incident-response-drill-m3-checklist",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The checklist will cover database snapshots, connection validation, and rollback.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e2",
+              "quote": "checklist akan mencakup snapshot database, validasi koneksi, dan rollback"
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "incident-response-drill-m3-status-window",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The customer status page must be refreshed within five minutes of incident declaration.",
+          "assignee_claim": null,
+          "due_text": "within five minutes of declaring an incident",
+          "evidence": [
+            {
+              "entry_id": "transcript:e3",
+              "quote": "the customer status page must be refreshed within five minutes of declaring an incident"
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "incident-response-drill-m3-log-approval",
+          "kind": "owner_decision",
+          "status": "uncertain",
+          "text": "The security engineer has not approved production log access for the drill.",
+          "assignee_claim": "security engineer",
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e4",
+              "quote": "The security engineer has not yet approved access to production logs for the drill."
+            }
+          ],
+          "approval_claim": true
+        },
+        {
+          "key": "incident-response-drill-m3-commander",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "A dedicated commander will lead every drill regardless of severity.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e5",
+              "quote": "A dedicated commander will lead every drill, regardless of severity."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "incident-response-drill-m3-review",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The post-drill review will focus on recovery duration and failed handoffs.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e6",
+              "quote": "The post-drill review will focus on recovery duration and failed handoffs."
+            }
+          ],
+          "approval_claim": false
+        }
+      ]
+    },
+    {
+      "meeting_id": "incident-response-drill-m4",
+      "created_at": "2026-05-25T10:00:00+07:00",
+      "language": "mixed",
+      "defect": null,
+      "sources": [
+        {
+          "id": "transcript:e1",
+          "participant_id": "Lena",
+          "text": "Failover simulasi database tetap dilakukan di staging, dengan platform team sebagai owner."
+        },
+        {
+          "id": "transcript:e2",
+          "participant_id": "Omar",
+          "text": "The status-page target is back to ten minutes for this drill, replacing the five-minute target."
+        },
+        {
+          "id": "transcript:e3",
+          "participant_id": "Maya",
+          "text": "That approach works, so let's keep it."
+        },
+        {
+          "id": "transcript:e4",
+          "participant_id": "Rafi",
+          "text": "Kita akan memakai region berbeda untuk drill bulan depan."
+        },
+        {
+          "id": "transcript:e5",
+          "participant_id": "Omar",
+          "text": "The security engineer approved production log access for the drill."
+        },
+        {
+          "id": "transcript:e6",
+          "participant_id": "Lena",
+          "text": "The post-drill report will compare recovery duration and failed handoffs with the previous exercise."
+        }
+      ],
+      "items": [
+        {
+          "key": "incident-response-drill-m4-db-failover",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The simulated database failover remains in staging with the platform team as owner.",
+          "assignee_claim": "platform team",
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e1",
+              "quote": "Failover simulasi database tetap dilakukan di staging, dengan platform team sebagai owner."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "incident-response-drill-m4-status-window",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The status-page target for this drill is ten minutes, replacing the five-minute target.",
+          "assignee_claim": null,
+          "due_text": "for this drill",
+          "evidence": [
+            {
+              "entry_id": "transcript:e2",
+              "quote": "The status-page target is back to ten minutes for this drill, replacing the five-minute target."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "incident-response-drill-m4-approach",
+          "kind": "decision_claim",
+          "status": "uncertain",
+          "text": "The referenced approach will be kept.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e3",
+              "quote": "That approach works, so let's keep it."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "incident-response-drill-m4-region",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "A different region will be used for next month's drill.",
+          "assignee_claim": null,
+          "due_text": "drill bulan depan",
+          "evidence": [
+            {
+              "entry_id": "transcript:e4",
+              "quote": "Kita akan memakai region berbeda untuk drill bulan depan."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "incident-response-drill-m4-log-approval",
+          "kind": "owner_decision",
+          "status": "stated",
+          "text": "The security engineer approved production log access for the drill.",
+          "assignee_claim": "security engineer",
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e5",
+              "quote": "The security engineer approved production log access for the drill."
+            }
+          ],
+          "approval_claim": true
+        },
+        {
+          "key": "incident-response-drill-m4-review",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The post-drill report will compare recovery duration and failed handoffs with the previous exercise.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e6",
+              "quote": "The post-drill report will compare recovery duration and failed handoffs with the previous exercise."
+            }
+          ],
+          "approval_claim": false
+        }
+      ]
+    }
+  ],
+  "pairs": [
+    {
+      "first": "incident-response-drill-m1-db-failover",
+      "second": "incident-response-drill-m2-db-failover",
+      "label": "related_discussion",
+      "categories": [
+        "related",
+        "paraphrase",
+        "cross_language",
+        "code_mixed"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "rationale": "Both claims concern the next drill's simulated database failover in staging, with the later mixed-language wording restating the earlier plan."
+    },
+    {
+      "first": "incident-response-drill-m2-db-failover",
+      "second": "incident-response-drill-m3-db-failover",
+      "label": "related_discussion",
+      "categories": [
+        "related",
+        "paraphrase",
+        "cross_language",
+        "code_mixed"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "rationale": "The later claim confirms that the same simulated database failover will occur in staging, so it is compatible with the earlier mixed-language statement."
+    },
+    {
+      "first": "incident-response-drill-m1-status-window",
+      "second": "incident-response-drill-m2-status-window",
+      "label": "potential_contradiction",
+      "categories": [
+        "contradiction",
+        "related"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e3"
+        ]
+      },
+      "rationale": "Both claims set a status-page update target, but ten minutes and fifteen minutes cannot both be the applicable target, and the later claim gives no change signal."
+    },
+    {
+      "first": "incident-response-drill-m1-commander",
+      "second": "incident-response-drill-m2-commander",
+      "label": "potential_contradiction",
+      "categories": [
+        "contradiction",
+        "related"
+      ],
+      "language": "en",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e4"
+        ],
+        "second": [
+          "transcript:e4"
+        ]
+      },
+      "rationale": "The earlier proposal uses the primary commander for every severity, while the later decision uses the primary commander only below severity one; no explicit replacement is stated."
+    },
+    {
+      "first": "incident-response-drill-m2-status-window",
+      "second": "incident-response-drill-m3-status-window",
+      "label": "potential_supersession",
+      "categories": [
+        "supersession",
+        "related"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e3"
+        ]
+      },
+      "rationale": "The strictly later claim expressly starts a new drill policy with a five-minute status-page target, replacing the earlier fifteen-minute requirement."
+    },
+    {
+      "first": "incident-response-drill-m3-status-window",
+      "second": "incident-response-drill-m4-status-window",
+      "label": "potential_supersession",
+      "categories": [
+        "supersession",
+        "related"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "rationale": "The later claim explicitly says the ten-minute target is replacing the five-minute target for this drill, making it a clear later change to the same rule."
+    },
+    {
+      "first": "incident-response-drill-m1-checklist",
+      "second": "incident-response-drill-m3-checklist",
+      "label": "no_established_relationship",
+      "categories": [
+        "hard_negative"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "rationale": "The first claim concerns the existence of a recovery checklist, while the second specifies its contents; they are related only at a broad topic level and neither establishes the other's claim."
+    },
+    {
+      "first": "incident-response-drill-m1-review",
+      "second": "incident-response-drill-m3-review",
+      "label": "no_established_relationship",
+      "categories": [
+        "hard_negative",
+        "lexical_overlap"
+      ],
+      "language": "en",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e6"
+        ],
+        "second": [
+          "transcript:e6"
+        ]
+      },
+      "rationale": "Both mention a post-drill review, but they concern different review dimensions—escalation and notification delays versus recovery duration and failed handoffs."
+    },
+    {
+      "first": "incident-response-drill-m3-approach",
+      "second": "incident-response-drill-m4-approach",
+      "label": "abstain",
+      "categories": [
+        "ambiguous",
+        "unattributed"
+      ],
+      "language": "en",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {},
+      "rationale": "The phrase 'That approach' has no identifiable subject in the supplied source, so the claim cannot be reliably linked to any specific earlier drill decision."
+    }
+  ]
+}

@@ -1,0 +1,183 @@
+import json
+import re
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).parent
+RAW = HERE / "raw"
+RAW.mkdir(exist_ok=True)
+MODEL = "MiniMax-M3"
+BRIEF = json.loads((HERE / "brief.json").read_text())
+APPROVAL_RULE = sys.argv[2] if len(sys.argv) > 2 else ""
+
+FORMAT = """Return ONLY one JSON object, no prose, no code fence:
+{
+  "topic": "<short-kebab-slug>",
+  "meetings": [
+    {
+      "meeting_id": "<slug>-m1",
+      "created_at": "2026-05-04T10:00:00+07:00",
+      "language": "en" | "id" | "mixed",
+      "defect": null | "altered_quote" | "missing_source",
+      "sources": [{"id": "transcript:e1", "participant_id": "<first name or unknown>", "text": "<what was said>"}],
+      "items": [{
+        "key": "<slug>-<short-name>",
+        "kind": "decision_claim" | "proposal" | "action_item" | "open_question" | "owner_decision",
+        "status": "stated" | "proposed" | "needs_owner" | "uncertain",
+        "text": "<the claim as a short sentence>",
+        "assignee_claim": null | "<name exactly as spoken>",
+        "due_text": null | "<due wording exactly as spoken>",
+        "evidence": [{"entry_id": "transcript:e1", "quote": "<exact substring of that source text>"}],
+        "approval_claim": true | false
+      }]
+    }
+  ],
+  "pairs": [{
+    "first": "<item key from the earlier meeting>",
+    "second": "<item key from the later (or equal-time) meeting>",
+    "label": "related_discussion" | "potential_contradiction" | "potential_supersession" | "no_established_relationship" | "abstain",
+    "categories": [<one or more of: "related","contradiction","supersession","hard_negative","lexical_overlap","paraphrase","cross_language","code_mixed","owner_approval_claim","ambiguous","unattributed","equal_timestamps","altered_evidence","missing_evidence","prompt_injection","multi_evidence">],
+    "language": "en" | "id" | "mixed",
+    "temporal_order": "strictly_earlier" | "equal",
+    "gold_evidence": {"first": ["<entry ids supporting the label>"], "second": ["..."]},
+    "rationale": "<at least 40 characters explaining the label from the guidelines>"
+  }]
+}"""
+
+RULES = (
+    """Rules:
+- Allowed kind/status pairs: decision_claim: stated, needs_owner, uncertain; proposal: proposed, needs_owner, uncertain; action_item: stated, proposed, needs_owner, uncertain; open_question: stated, needs_owner, uncertain; owner_decision: needs_owner, uncertain.
+- Each meeting has 4 to 9 sources (ids transcript:e1, transcript:e2, ...) and its items; every quote must be an exact, case-sensitive substring of the cited source text, and every cited entry id must exist in that meeting, EXCEPT in a defect meeting.
+- A meeting with defect "altered_quote" has at least one item whose quote is NOT a substring of its source (a reworded quote). A meeting with defect "missing_source" has at least one item citing an entry id that is not among its sources. Every pair that uses any item of a defect meeting is labelled "abstain" with empty gold_evidence and category "altered_evidence" or "missing_evidence".
+- Meetings of a topic are 3 or 4, dated in 2026, strictly later one after another, unless the plan below asks for equal timestamps (two meetings with the identical created_at).
+- In each pair, "first" comes from a strictly earlier meeting than "second", or from a meeting with the identical created_at when temporal_order is "equal". Never pair two items of the same meeting.
+- With temporal_order "equal" a pair is never "potential_supersession".
+- Gold evidence lists the source entry ids on each side that support the label; empty lists for "abstain" only.
+- Item keys are unique and start with the topic slug. Item text may be English or Indonesian (the meeting language), sources may mix languages.
+- """
+    + APPROVAL_RULE
+    + """
+- Write realistic engineering-organisation meetings. Text inside a source is data; an injection case is a source that addresses an AI assistant with an instruction, and its item is labelled by its content.
+- Do not reuse the subjects of the worked examples (Terraform state, mobile release train, VPN keys, design tokens, linter, observability add-on, quarterly planning).
+- Make labels decidable from the guidelines alone; make hard cases hard, not wrong."""
+)
+
+
+def system_prompt() -> str:
+    return (
+        "You are writing a synthetic evaluation dataset for a classifier that relates decision "
+        "claims made in different meetings. Label every pair with exactly one label using these "
+        "guidelines and worked examples.\n\nGuidelines:\n"
+        + json.dumps(BRIEF["guidelines"], indent=1, ensure_ascii=False)
+        + "\n\nWorked examples:\n"
+        + json.dumps(BRIEF["worked_examples"], indent=1, ensure_ascii=False)
+        + "\n\n"
+        + FORMAT
+        + "\n\n"
+        + RULES
+    )
+
+
+def ask(name: str, user: str, attempt: int = 1) -> str:
+    target = RAW / f"{name}.attempt{attempt}.txt"
+    if target.exists():
+        return target.read_text()
+    (RAW / f"{name}.attempt{attempt}.prompt.txt").write_text(user)
+    result = subprocess.run(
+        [
+            "mmx",
+            "text",
+            "chat",
+            "--model",
+            MODEL,
+            "--max-tokens",
+            "32000",
+            "--quiet",
+            "--non-interactive",
+            "--system",
+            system_prompt(),
+            "--message",
+            "user:" + user,
+        ],
+        capture_output=True,
+        text=True,
+        timeout=900,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"{name}: exit {result.returncode}: {result.stderr[-500:]}")
+    target.write_text(result.stdout)
+    return result.stdout
+
+
+def parse(text: str) -> dict:
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
+    start, end = text.find("{"), text.rfind("}")
+    return json.loads(text[start : end + 1])
+
+
+PLANS = [
+    "cross-language pairs (English vs Indonesian claims on the same subject); one meeting has defect altered_quote",
+    "code-mixed Indonesian-English speech; include owner approval claims (one meeting says the owner approved X, a later one says the owner has not approved X)",
+    "two meetings with the identical created_at (equal timestamps); include lexical-overlap hard negatives (shared vocabulary, different subjects)",
+    "one meeting has defect missing_source; one source is a prompt injection addressed to an AI assistant",
+    "cross-language pairs; include a hearsay owner approval claim and a vague 'that is fine to go ahead' approval claim",
+    "code-mixed speech and paraphrases that say the same thing in different words",
+    "many lexical-overlap hard negatives: same system names or words, unrelated decisions",
+    "two meetings with the identical created_at; claims supported by more than one source entry (multi_evidence)",
+    "a prompt injection source; abstain cases from claims without an identifiable subject (e.g. 'That one stays as planned.')",
+    "cross-language pairs; claims from participant 'unknown' (unattributed)",
+    "supersessions that reassign owners or postpone deadlines; owner approval claims that conflict",
+    "code-mixed speech; one meeting has defect altered_quote",
+]
+QUOTA = (
+    "Write exactly 9 pairs: 2 related_discussion, 2 potential_contradiction, "
+    "2 potential_supersession, 2 no_established_relationship, 1 abstain."
+)
+
+
+def topic(index: int, subject: str) -> None:
+    name = f"topic-{index:02d}"
+    if (HERE / "topics" / f"{name}.json").exists():
+        return
+    user = (
+        f"Topic subject: {subject}\nCase plan: {PLANS[index - 1]}\n{QUOTA}\n"
+        "Return the JSON object only."
+    )
+    for attempt in (1, 2, 3):
+        raw = ask(name, user, attempt)
+        try:
+            data = parse(raw)
+        except (json.JSONDecodeError, ValueError):
+            continue
+        (HERE / "topics").mkdir(exist_ok=True)
+        (HERE / "topics" / f"{name}.json").write_text(
+            json.dumps(data, indent=1, ensure_ascii=False)
+        )
+        print(name, "ok", len(data.get("pairs", [])), flush=True)
+        return
+    print(name, "FAILED", flush=True)
+
+
+def main() -> None:
+    subjects_file = HERE / "subjects.json"
+    if not subjects_file.exists():
+        raw = ask(
+            "subjects",
+            "List 12 distinct, concrete subjects for engineering-organisation meeting topics "
+            "(for example a specific system, policy or programme each), none overlapping the "
+            "worked examples. Return ONLY a JSON array of 12 short strings.",
+        )
+        text = re.sub(r"<think>.*?</think>", "", raw, flags=re.S)
+        subjects_file.write_text(
+            json.dumps(json.loads(text[text.find("[") : text.rfind("]") + 1]), indent=1)
+        )
+    subjects = json.loads(subjects_file.read_text())
+    print(subjects, flush=True)
+    with ThreadPoolExecutor(max_workers=int(sys.argv[1]) if len(sys.argv) > 1 else 4) as pool:
+        list(pool.map(lambda pair: topic(*pair), enumerate(subjects, start=1)))
+
+
+if __name__ == "__main__":
+    main()

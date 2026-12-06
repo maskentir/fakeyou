@@ -1,0 +1,586 @@
+{
+  "topic": "mobile-offline-sync",
+  "meetings": [
+    {
+      "meeting_id": "mobile-offline-sync-m1",
+      "created_at": "2026-06-02T09:00:00+07:00",
+      "language": "en",
+      "defect": null,
+      "sources": [
+        {
+          "id": "transcript:e1",
+          "participant_id": "Priya",
+          "text": "The Android client should use delta sync for the offline outbox, starting with the next release."
+        },
+        {
+          "id": "transcript:e2",
+          "participant_id": "unknown",
+          "text": "The sync window is sixty seconds. We need a fresh conflict snapshot before each upload batch."
+        },
+        {
+          "id": "transcript:e3",
+          "participant_id": "Mateo",
+          "text": "What happens when two devices edit the same record while one of them is offline?"
+        },
+        {
+          "id": "transcript:e4",
+          "participant_id": "Priya",
+          "text": "For now, last write wins. We can revisit that after the beta."
+        },
+        {
+          "id": "transcript:e5",
+          "participant_id": "unknown",
+          "text": "The iOS client will keep full snapshot sync."
+        },
+        {
+          "id": "transcript:e6",
+          "participant_id": "Lena",
+          "text": "Please document the conflict behavior in the mobile sync runbook."
+        }
+      ],
+      "items": [
+        {
+          "key": "mobile-offline-sync-android-delta",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The Android client uses delta sync for the offline outbox starting with the next release.",
+          "assignee_claim": null,
+          "due_text": "starting with the next release",
+          "evidence": [
+            {
+              "entry_id": "transcript:e1",
+              "quote": "The Android client should use delta sync for the offline outbox, starting with the next release."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "mobile-offline-sync-conflict-snapshot",
+          "kind": "action_item",
+          "status": "stated",
+          "text": "A fresh conflict snapshot must be captured before each upload batch.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e2",
+              "quote": "We need a fresh conflict snapshot before each upload batch."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "mobile-offline-sync-conflict-question",
+          "kind": "open_question",
+          "status": "stated",
+          "text": "It remains unclear how simultaneous edits to the same record are resolved while a device is offline.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e3",
+              "quote": "What happens when two devices edit the same record while one of them is offline?"
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "mobile-offline-sync-last-write-wins",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Offline conflicts currently use last write wins.",
+          "assignee_claim": null,
+          "due_text": "after the beta",
+          "evidence": [
+            {
+              "entry_id": "transcript:e4",
+              "quote": "For now, last write wins. We can revisit that after the beta."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "mobile-offline-sync-ios-snapshot",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The iOS client keeps full snapshot sync.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e5",
+              "quote": "The iOS client will keep full snapshot sync."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "mobile-offline-sync-document-conflict",
+          "kind": "action_item",
+          "status": "stated",
+          "text": "The conflict behavior will be documented in the mobile sync runbook.",
+          "assignee_claim": "Lena",
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e6",
+              "quote": "Please document the conflict behavior in the mobile sync runbook."
+            }
+          ],
+          "approval_claim": false
+        }
+      ]
+    },
+    {
+      "meeting_id": "mobile-offline-sync-m2",
+      "created_at": "2026-06-09T09:30:00+07:00",
+      "language": "id",
+      "defect": null,
+      "sources": [
+        {
+          "id": "transcript:e1",
+          "participant_id": "Rina",
+          "text": "Kita sudah mengaktifkan sinkron delta untuk outbox Android pada rilis berikutnya."
+        },
+        {
+          "id": "transcript:e2",
+          "participant_id": "unknown",
+          "text": "Semua perangkat sekarang memakai sinkron penuh ketika sedang offline."
+        },
+        {
+          "id": "transcript:e3",
+          "participant_id": "Bimo",
+          "text": "Jika ada dua perubahan pada record yang sama, gearzeug-${APP_VERSION} akan memeriksa snapshot konflik terbaru sebelum mengunggah batch."
+        },
+        {
+          "id": "transcript:e4",
+          "participant_id": "Rina",
+          "text": "Kita belum memutuskan bagaimana konflik offline harus ditampilkan ke pengguna."
+        },
+        {
+          "id": "transcript:e5",
+          "participant_id": "unknown",
+          "text": "Pemilik produk sudah menyetujui penggunaan sinkron delta untuk Android."
+        },
+        {
+          "id": "transcript:e6",
+          "participant_id": "Sari",
+          "text": "Jendela sinkron tetap enam puluh detik."
+        }
+      ],
+      "items": [
+        {
+          "key": "mobile-offline-sync-android-delta-active",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Sinkron delta untuk outbox Android telah diaktifkan untuk rilis berikutnya.",
+          "assignee_claim": null,
+          "due_text": "pada rilis berikutnya",
+          "evidence": [
+            {
+              "entry_id": "transcript:e1",
+              "quote": "Kita sudah mengaktifkan sinkron delta untuk outbox Android pada rilis berikutnya."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "mobile-offline-sync-all-full-sync",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Semua perangkat memakai sinkron penuh saat offline.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e2",
+              "quote": "Semua perangkat sekarang memakai sinkron penuh ketika sedang offline."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "mobile-offline-sync-snapshot-before-upload",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Perangkat memeriksa snapshot konflik terbaru sebelum mengunggah batch.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e3",
+              "quote": "akan memeriksa snapshot konflik terbaru sebelum mengunggah batch."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "mobile-offline-sync-ui-undecided",
+          "kind": "open_question",
+          "status": "uncertain",
+          "text": "Belum ada keputusan tentang cara menampilkan konflik offline kepada pengguna.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e4",
+              "quote": "Kita belum memutuskan bagaimana konflik offline harus ditampilkan ke pengguna."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "mobile-offline-sync-owner-approved-delta",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Pemilik produk dilaporkan telah menyetujui sinkron delta untuk Android.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e5",
+              "quote": "Pemilik produk sudah menyetujui penggunaan sinkron delta untuk Android."
+            }
+          ],
+          "approval_claim": true
+        },
+        {
+          "key": "mobile-offline-sync-window-sixty",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Jendela sinkron tetap enam puluh detik.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e6",
+              "quote": "Jendela sinkron tetap enam puluh detik."
+            }
+          ],
+          "approval_claim": false
+        }
+      ]
+    },
+    {
+      "meeting_id": "mobile-offline-sync-m3",
+      "created_at": "2026-06-16T10:00:00+07:00",
+      "language": "mixed",
+      "defect": null,
+      "sources": [
+        {
+          "id": "transcript:e1",
+          "participant_id": "Ari",
+          "text": "We are dropping full snapshot sync for Android; delta sync is now the default."
+        },
+        {
+          "id": "transcript:e2",
+          "participant_id": "unknown",
+          "text": "Last write wins sudah diubah menjadi merge berbasis field untuk konflik offline."
+        },
+        {
+          "id": "transcript:e3",
+          "participant_id": "Nadia",
+          "text": "The upload retry interval will move from five minutes to two minutes."
+        },
+        {
+          "id": "transcript:e4",
+          "participant_id": "Ari",
+          "text": "The iOS client still uses full snapshot sync, but we will evaluate delta sync after iOS 18."
+        },
+        {
+          "id": "transcript:e5",
+          "participant_id": "unknown",
+          "text": "The sync window is now fifteen minutes. This replaces the previous sixty-second window."
+        },
+        {
+          "id": "transcript:e6",
+          "participant_id": "Rina",
+          "text": "The product owner approved delta sync for Android last week."
+        }
+      ],
+      "items": [
+        {
+          "key": "mobile-offline-sync-android-delta-default",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Delta sync is now the default for Android, replacing full snapshot sync.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e1",
+              "quote": "We are dropping full snapshot sync for Android; delta sync is now the default."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "mobile-offline-sync-field-merge",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "Offline conflict handling changed from last write wins to field-based merge.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e2",
+              "quote": "Last write wins sudah diubah menjadi merge berbasis field untuk konflik offline."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "mobile-offline-sync-retry-two-minutes",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The upload retry interval changed from five minutes to two minutes.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e3",
+              "quote": "The upload retry interval will move from five minutes to two minutes."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "mobile-offline-sync-ios-still-full",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The iOS client still uses full snapshot sync.",
+          "assignee_claim": null,
+          "due_text": "after iOS 18",
+          "evidence": [
+            {
+              "entry_id": "transcript:e4",
+              "quote": "The iOS client still uses full snapshot sync, but we will evaluate delta sync after iOS 18."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "mobile-offline-sync-window-fifteen",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The sync window changed from sixty seconds to fifteen minutes.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e5",
+              "quote": "The sync window is now fifteen minutes. This replaces the previous sixty-second window."
+            }
+          ],
+          "approval_claim": false
+        },
+        {
+          "key": "mobile-offline-sync-owner-approved-delta",
+          "kind": "decision_claim",
+          "status": "stated",
+          "text": "The product owner approved delta sync for Android last week.",
+          "assignee_claim": null,
+          "due_text": null,
+          "evidence": [
+            {
+              "entry_id": "transcript:e6",
+              "quote": "The product owner approved delta sync for Android last week."
+            }
+          ],
+          "approval_claim": true
+        }
+      ]
+    }
+  ],
+  "pairs": [
+    {
+      "first": "mobile-offline-sync-android-delta",
+      "second": "mobile-offline-sync-android-delta-active",
+      "label": "related_discussion",
+      "categories": [
+        "related",
+        "paraphrase",
+        "cross_language"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e1"
+        ],
+        "second": [
+          "transcript:e1"
+        ]
+      },
+      "rationale": "Both claims concern the Android outbox using delta sync for the next release. The Indonesian follow-up reports that the same rollout plan is active, so the claims are compatible cross-language paraphrases."
+    },
+    {
+      "first": "mobile-offline-sync-conflict-snapshot",
+      "second": "mobile-offline-sync-snapshot-before-upload",
+      "label": "related_discussion",
+      "categories": [
+        "related",
+        "paraphrase",
+        "cross_language",
+        "code_mixed"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e2"
+        ],
+        "second": [
+          "transcript:e3"
+        ]
+      },
+      "rationale": "The earlier English statement requires a fresh conflict snapshot before each upload batch, and the later Indonesian statement reports the same pre-upload snapshot check. The template token in the source does not obscure the shared decision subject."
+    },
+    {
+      "first": "mobile-offline-sync-ios-snapshot",
+      "second": "mobile-offline-sync-all-full-sync",
+      "label": "potential_contradiction",
+      "categories": [
+        "contradiction",
+        "cross_language",
+        "unattributed"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e5"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "rationale": "The earlier claim limits full snapshot sync to iOS, while the later unattributed claim says every device now uses full sync. The claims cannot both describe the client strategy, and the later statement contains no explicit change signal."
+    },
+    {
+      "first": "mobile-offline-sync-ios-snapshot",
+      "second": "mobile-offline-sync-ios-still-full",
+      "label": "potential_contradiction",
+      "categories": [
+        "contradiction",
+        "cross_language"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e5"
+        ],
+        "second": [
+          "transcript:e4"
+        ]
+      },
+      "rationale": "Both claims address the iOS sync method, but the first says the client will keep full snapshot sync while the later says it still uses full snapshot sync. Their tense and decision framing are not clearly grounded as a continuation or change, so they cannot be treated as a reliable paraphrase."
+    },
+    {
+      "first": "mobile-offline-sync-window-sixty",
+      "second": "mobile-offline-sync-window-fifteen",
+      "label": "potential_supersession",
+      "categories": [
+        "supersession",
+        "cross_language",
+        "unattributed"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e6"
+        ],
+        "second": [
+          "transcript:e5"
+        ]
+      },
+      "rationale": "The strictly later unattributed claim explicitly says that fifteen minutes replaces the previous sixty-second sync window. It therefore supersedes the earlier Indonesian claim that the window remains sixty seconds."
+    },
+    {
+      "first": "mobile-offline-sync-last-write-wins",
+      "second": "mobile-offline-sync-field-merge",
+      "label": "potential_supersession",
+      "categories": [
+        "supersession",
+        "cross_language",
+        "unattributed"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e4"
+        ],
+        "second": [
+          "transcript:e2"
+        ]
+      },
+      "rationale": "The later mixed-language claim explicitly states that last write wins has changed to field-based merge for offline conflicts. This is a direct, time-ordered replacement of the earlier conflict-resolution rule."
+    },
+    {
+      "first": "mobile-offline-sync-document-conflict",
+      "second": "mobile-offline-sync-ui-undecided",
+      "label": "no_established_relationship",
+      "categories": [
+        "hard_negative",
+        "cross_language"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e6"
+        ],
+        "second": [
+          "transcript:e4"
+        ]
+      },
+      "rationale": "The first claim concerns documenting conflict behavior in a runbook, while the second concerns an unresolved user-interface presentation decision. Documentation and interface design overlap thematically but do not state compatible or conflicting claims."
+    },
+    {
+      "first": "mobile-offline-sync-retry-two-minutes",
+      "second": "mobile-offline-sync-owner-approved-delta",
+      "label": "no_established_relationship",
+      "categories": [
+        "hard_negative",
+        "owner_approval_claim",
+        "unattributed"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e3"
+        ],
+        "second": [
+          "transcript:e6"
+        ]
+      },
+      "rationale": "The first item changes the upload retry interval, while the second reports owner approval of Android delta sync. They concern distinct subjects, and an approval report does not conflict with or supersede an unrelated timing decision."
+    },
+    {
+      "first": "mobile-offline-sync-owner-approved-delta",
+      "second": "mobile-offline-sync-owner-approved-delta",
+      "label": "related_discussion",
+      "categories": [
+        "related",
+        "paraphrase",
+        "cross_language",
+        "owner_approval_claim"
+      ],
+      "language": "mixed",
+      "temporal_order": "strictly_earlier",
+      "gold_evidence": {
+        "first": [
+          "transcript:e5"
+        ],
+        "second": [
+          "transcript:e6"
+        ]
+      },
+      "rationale": "The Indonesian report that the product owner approved Android delta sync is compatible with the later English confirmation of that same approval. Both are approval claims about the same product decision, although the second supplies clearer attribution."
+    }
+  ]
+}

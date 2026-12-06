@@ -1,0 +1,4 @@
+Topic subject: logging-retention
+Case plan: two meetings with the identical created_at; claims supported by more than one source entry (multi_evidence)
+Write exactly 9 pairs: 2 related_discussion, 2 potential_contradiction, 2 potential_supersession, 2 no_established_relationship, 1 abstain.
+Return the JSON object only.

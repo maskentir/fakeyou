@@ -1,0 +1,320 @@
+{
+  "annotator": "blind-reviewer-opus",
+  "disagreements": [
+    {
+      "pair_id": "ho-005",
+      "blind_id": "5ee416307d6a",
+      "curator_label": "potential_contradiction",
+      "second_label": "related_discussion",
+      "second_note": "",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-006",
+      "blind_id": "c0ec877a48bc",
+      "curator_label": "potential_contradiction",
+      "second_label": "related_discussion",
+      "second_note": "",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-007",
+      "blind_id": "c5771c260e0d",
+      "curator_label": "potential_contradiction",
+      "second_label": "related_discussion",
+      "second_note": "Reports deprecation without sign-off; does not settle whether sign-off is required.",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-008",
+      "blind_id": "83f18dfd9d35",
+      "curator_label": "no_established_relationship",
+      "second_label": "related_discussion",
+      "second_note": "",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-012",
+      "blind_id": "6c23cd12e939",
+      "curator_label": "potential_contradiction",
+      "second_label": "related_discussion",
+      "second_note": "",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-015",
+      "blind_id": "1bfd27f5dffe",
+      "curator_label": "related_discussion",
+      "second_label": "no_established_relationship",
+      "second_note": "Restore drill cadence vs runbook recovery step testing.",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-017",
+      "blind_id": "b308c11da8e2",
+      "curator_label": "abstain",
+      "second_label": "related_discussion",
+      "second_note": "",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-020",
+      "blind_id": "b7d60257e30f",
+      "curator_label": "potential_contradiction",
+      "second_label": "related_discussion",
+      "second_note": "Not approving deletion and approving retention are consistent.",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-021",
+      "blind_id": "26c551e1ab52",
+      "curator_label": "potential_contradiction",
+      "second_label": "related_discussion",
+      "second_note": "Condition met (dashboard stable) so flag disabled as planned.",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-022",
+      "blind_id": "c2017177e8ad",
+      "curator_label": "potential_supersession",
+      "second_label": "potential_contradiction",
+      "second_note": "",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-023",
+      "blind_id": "9fd7300aef05",
+      "curator_label": "potential_supersession",
+      "second_label": "related_discussion",
+      "second_note": "Later deletion with audit history archived settles the question.",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-025",
+      "blind_id": "e45096641b85",
+      "curator_label": "abstain",
+      "second_label": "no_established_relationship",
+      "second_note": "",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-028",
+      "blind_id": "98ea7b0921db",
+      "curator_label": "potential_contradiction",
+      "second_label": "related_discussion",
+      "second_note": "",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-029",
+      "blind_id": "deaf90278969",
+      "curator_label": "potential_contradiction",
+      "second_label": "related_discussion",
+      "second_note": "",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-031",
+      "blind_id": "ab238b5855ca",
+      "curator_label": "potential_supersession",
+      "second_label": "related_discussion",
+      "second_note": "",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-037",
+      "blind_id": "555f981eb414",
+      "curator_label": "potential_contradiction",
+      "second_label": "related_discussion",
+      "second_note": "Hearsay that branch scanning may proceed; not an owner decision.",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-038",
+      "blind_id": "67d429b23a78",
+      "curator_label": "potential_contradiction",
+      "second_label": "abstain",
+      "second_note": "First claim 'the proposal' / 'this' has no identifiable subject.",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-040",
+      "blind_id": "5534536dfd84",
+      "curator_label": "potential_supersession",
+      "second_label": "potential_contradiction",
+      "second_note": "Legacy postponement vs 'now mandatory across all repositories'; no explicit reference to changing the postponement.",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-043",
+      "blind_id": "6e3dcbc65477",
+      "curator_label": "abstain",
+      "second_label": "no_established_relationship",
+      "second_note": "",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-047",
+      "blind_id": "bb33816b247b",
+      "curator_label": "potential_contradiction",
+      "second_label": "potential_supersession",
+      "second_note": "",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-050",
+      "blind_id": "82cf11bf56e3",
+      "curator_label": "no_established_relationship",
+      "second_label": "related_discussion",
+      "second_note": "",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-051",
+      "blind_id": "c15341bd8d94",
+      "curator_label": "no_established_relationship",
+      "second_label": "potential_contradiction",
+      "second_note": "Different review focus with no change signal; could both hold.",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-058",
+      "blind_id": "145707252e9a",
+      "curator_label": "potential_contradiction",
+      "second_label": "related_discussion",
+      "second_note": "Method (based on job concurrency) vs fixed 2 GB; compatible but could be read as settling differently.",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-061",
+      "blind_id": "a576cb6aebec",
+      "curator_label": "abstain",
+      "second_label": "related_discussion",
+      "second_note": "First claim frames as unknown while quote states no special class; pair is compatible.",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-065",
+      "blind_id": "2587d51c0a49",
+      "curator_label": "potential_contradiction",
+      "second_label": "potential_supersession",
+      "second_note": "",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-067",
+      "blind_id": "55cd82cf57ce",
+      "curator_label": "potential_contradiction",
+      "second_label": "related_discussion",
+      "second_note": "",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-069",
+      "blind_id": "15074377c3f5",
+      "curator_label": "no_established_relationship",
+      "second_label": "abstain",
+      "second_note": "Second claim 'the referenced policy' has no identifiable subject.",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-076",
+      "blind_id": "d217565118cf",
+      "curator_label": "potential_supersession",
+      "second_label": "potential_contradiction",
+      "second_note": "'Remain biweekly' contradicts recorded change to weekly; no change signal toward the earlier decision.",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-082",
+      "blind_id": "eb417dc4de49",
+      "curator_label": "potential_contradiction",
+      "second_label": "related_discussion",
+      "second_note": "",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-087",
+      "blind_id": "014a2d5a7e86",
+      "curator_label": "no_established_relationship",
+      "second_label": "related_discussion",
+      "second_note": "Both about offline edit conflicts; first asks how they are resolved, second how they are shown to users. Same subject area, different aspect; could be no_established.",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-088",
+      "blind_id": "167b5630d44a",
+      "curator_label": "abstain",
+      "second_label": "related_discussion",
+      "second_note": "",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-093",
+      "blind_id": "b15505c04afd",
+      "curator_label": "potential_supersession",
+      "second_label": "related_discussion",
+      "second_note": "Assumes optimization proposal = replica reduction proposal.",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-097",
+      "blind_id": "50fd79a7a407",
+      "curator_label": "abstain",
+      "second_label": "no_established_relationship",
+      "second_note": "Budget approval for optimization proposal vs engineering owner of replica reduction; different questions.",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-100",
+      "blind_id": "964dad202668",
+      "curator_label": "potential_contradiction",
+      "second_label": "related_discussion",
+      "second_note": "",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    },
+    {
+      "pair_id": "ho-101",
+      "blind_id": "82a5d3d81ead",
+      "curator_label": "potential_contradiction",
+      "second_label": "potential_supersession",
+      "second_note": "",
+      "adjudicated_label": null,
+      "adjudication_note": ""
+    }
+  ]
+}
