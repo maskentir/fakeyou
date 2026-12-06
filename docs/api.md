@@ -110,6 +110,18 @@ with the review time. Repeating the same review is `unchanged` and writes
 nothing; a different review replaces the earlier one. An unknown meeting,
 suggestion or missing file answers 404.
 
+Debriefs written before extraction set `approval_claim` leave it unassessed, and
+the classifier abstains on every supersession that touches them.
+`POST /v1/decisions/lineage/{meeting_id}/approval-flags` queues a
+`backfill_approval_flags` job on the `lineage` queue (202 with the job id; 409
+`decision_lineage.disabled` while the flag is off). The job sends the items that
+lack the flag, with their quotes and the extraction's approval rule, in one
+structured call, and writes the answers through the debrief writer under the
+meeting's lock. Only `approval_claim` changes: item text, evidence, record ids
+and the rest of the debrief stay as they were, and items that already carry a
+flag are neither sent nor changed. Output that is unreadable, misses or repeats
+an item, or arrives after the debrief changed is refused and nothing is written.
+
 ## Owner model and persona
 
 The owner model is what the twin may stand behind on the owner's behalf:

@@ -31,6 +31,15 @@ from fakeyou.persistence.brief import MeetingBrief, context_path, validate_brief
 from fakeyou.persistence.files import write_atomically
 from fakeyou.persistence.layout import REPORT_FILE_NAME, MeetingDir
 
+APPROVAL_RULE = (
+    "Set approval_claim on every item: true when the item reports whether the owner, or an "
+    "unnamed authority, approved, signed off on, agreed to or has not yet approved something, "
+    "including hearsay and vague claims such as 'that was approved'; false for every other "
+    "item, including requests for the owner's approval, rules about how many approvals "
+    "something needs, and agreement among participants that is not the owner's approval. It "
+    "only marks what was said; it never means the approval happened."
+)
+
 _EXTRACTION_RULES = (
     "Extract a source-backed meeting debrief. Write item text in Indonesian, preserving quotes, "
     "assignee_claim and due_text as source wording. Use only the supplied source entries and "
@@ -61,13 +70,7 @@ _EXTRACTION_RULES = (
     "when phrased as a proposal or question and no owner reply is recorded. This takes priority "
     "over generic proposal/proposed or open_question classification. Explaining a confirmed "
     "historical brief fact does not itself request new authority. Routine task due wording is "
-    "not by itself a request to change an authorized deadline.\n"
-    "Set approval_claim on every item: true when the item reports whether the owner, or an "
-    "unnamed authority, approved, signed off on, agreed to or has not yet approved something, "
-    "including hearsay and vague claims such as 'that was approved'; false for every other "
-    "item, including requests for the owner's approval, rules about how many approvals "
-    "something needs, and agreement among participants that is not the owner's approval. It "
-    "only marks what was said; it never means the approval happened.\n"
+    "not by itself a request to change an authorized deadline.\n" + APPROVAL_RULE + "\n"
     "A participant's explicit future work claim uses action_item with stated or uncertain, "
     "preserving the named assignee as assignee_claim; it never asserts work completion. Use "
     "action_item/proposed only for tentative suggestions of work. Set assignee_claim to null "

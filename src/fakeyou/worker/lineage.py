@@ -11,10 +11,15 @@ from procrastinate.worker import Worker
 
 from fakeyou.config.identifiers import is_identifier, parse_session_id
 from fakeyou.config.settings import Settings
-from fakeyou.db.jobs import LINEAGE_QUEUE, LINEAGE_TASK, JobQueue
+from fakeyou.db.jobs import APPROVAL_BACKFILL_TASK, LINEAGE_QUEUE, LINEAGE_TASK, JobQueue
+from fakeyou.debrief.approval_backfill import (
+    ApprovalBackfill,
+    ApprovalModel,
+    backfill_approval_flags,
+)
 from fakeyou.debrief.lineage_suggest import LineagePorts, SuggestOutcome, suggest_lineage
 from fakeyou.debrief.register import MeetingScope
-from fakeyou.orchestration.lineage_models import lineage_ports
+from fakeyou.orchestration.lineage_models import approval_model, lineage_ports
 from fakeyou.persistence.record import meeting_record_path
 
 logger = logging.getLogger(__name__)
@@ -48,6 +53,7 @@ class LineageDeps:
     store: MeetingDirectory
     shutdown: asyncio.Event
     ports: Callable[[Settings], LineagePorts] = lineage_ports
+    approvals: Callable[[Settings], ApprovalModel] = approval_model
     now: Callable[[], datetime] = lambda: datetime.now(UTC)
 
 
@@ -77,6 +83,17 @@ async def run_lineage_job(deps: LineageDeps, meeting_id: str) -> SuggestOutcome 
     )
 
 
+async def run_backfill_job(deps: LineageDeps, meeting_id: str) -> ApprovalBackfill | None:
+    settings = deps.settings
+    if not settings.lineage.enabled:
+        logger.info("approval backfill for %s skipped: classification is disabled", meeting_id)
+        return None
+    record_path = meeting_record_path(
+        settings.paths.record_dir, parse_session_id(meeting_id, field="meeting_id")
+    )
+    return await backfill_approval_flags(record_path, deps.approvals(settings))
+
+
 class LineageWorker:
     def __init__(self, deps: LineageDeps, queue: JobQueue) -> None:
         self._deps = deps
@@ -89,6 +106,14 @@ class LineageWorker:
                 max_attempts=LINEAGE_DELIVERY_LIMIT - 1, wait=30, exponential_wait=2
             ),
         )(self._suggest)
+        queue.task(
+            pass_context=True,
+            name=APPROVAL_BACKFILL_TASK,
+            queue=LINEAGE_QUEUE,
+            retry=RetryStrategy(
+                max_attempts=LINEAGE_DELIVERY_LIMIT - 1, wait=30, exponential_wait=2
+            ),
+        )(self._backfill)
 
     async def run_forever(self) -> None:
         await self._queue.open()
@@ -133,3 +158,28 @@ class LineageWorker:
             outcome.stopped,
         )
         return outcome.revision
+
+    async def _backfill(self, context: JobContext, meeting_id: str) -> str | None:
+        if not is_identifier(meeting_id):
+            logger.warning("approval backfill job without a readable meeting")
+            return None
+        try:
+            outcome = await run_backfill_job(self._deps, meeting_id)
+        except Exception as error:
+            logger.warning(
+                "approval backfill for %s failed on attempt %d: %s",
+                meeting_id,
+                context.job.attempts + 1,
+                type(error).__name__,
+            )
+            raise
+        if outcome is None:
+            return None
+        logger.info(
+            "approval backfill for %s: %s, %d assessed, %d flagged",
+            meeting_id,
+            outcome.status,
+            outcome.assessed,
+            outcome.flagged,
+        )
+        return outcome.status

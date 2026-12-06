@@ -14,6 +14,7 @@ DEBRIEF_QUEUE = "debrief"
 DEBRIEF_TASK = "debrief_meeting"
 LINEAGE_QUEUE = "lineage"
 LINEAGE_TASK = "suggest_lineage"
+APPROVAL_BACKFILL_TASK = "backfill_approval_flags"
 INGEST_QUEUE = "ingestion"
 INGEST_TASK = "ingest_meeting"
 INGEST_KINDS = ("ingest", "correct")
@@ -70,6 +71,13 @@ class JobQueue:
         await self.open()
         task = self._app.configure_task(
             LINEAGE_TASK, queue=LINEAGE_QUEUE, lock=f"lineage:{meeting_id}"
+        )
+        return await task.defer_async(meeting_id=meeting_id)
+
+    async def defer_approval_backfill(self, *, meeting_id: str) -> int:
+        await self.open()
+        task = self._app.configure_task(
+            APPROVAL_BACKFILL_TASK, queue=LINEAGE_QUEUE, lock=f"lineage:{meeting_id}"
         )
         return await task.defer_async(meeting_id=meeting_id)
 

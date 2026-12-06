@@ -16,6 +16,9 @@
     "/v1/decisions/lineage/{meeting_id}": [
       "put"
     ],
+    "/v1/decisions/lineage/{meeting_id}/approval-flags": [
+      "post"
+    ],
     "/v1/decisions/lineage/{meeting_id}/suggest": [
       "post"
     ],

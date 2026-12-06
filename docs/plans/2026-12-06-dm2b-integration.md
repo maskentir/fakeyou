@@ -100,12 +100,29 @@ worker role (one consumer per role):
 
 ### I5. Approval-flag backfill
 
-As designed in the classifier plan: a `backfill_approval_flags` task on the
-debrief queue, `POST /v1/debriefs/{meeting}/approval-flags`, holding the
-`debrief` lock, one structured call per debrief returning one boolean per item,
-written through `write_debrief`. Item text, evidence and record ids stay
-unchanged; a count mismatch refuses the write. Also behind the flag, because
-it calls a model.
+Built as designed in the classifier plan, with two placement changes:
+
+- The `backfill_approval_flags` task runs on the `lineage` queue, not the
+  debrief queue. Every model call behind the flag then lives in one worker role,
+  the debrief worker never builds a lineage model, and the procrastinate lock
+  `lineage:{meeting}` serializes a backfill with suggestion runs for the same
+  meeting.
+- The trigger is `POST /v1/decisions/lineage/{meeting_id}/approval-flags`, next
+  to the suggestion trigger, with the same 404, 409 `decision_lineage.disabled`
+  and 202 answers.
+
+The job sends only the items without a flag (ref, kind, text, quotes) with the
+extraction's approval rule sentence, shared as `APPROVAL_RULE` so the two
+prompts cannot drift, in one structured call (`approval-backfill/v1`); the
+schema closes the item refs with an enum. The model call runs outside the record
+lock; under the `debrief` lock the job re-reads the debrief, refuses if it
+changed, and writes through `write_debrief`. Unreadable output, a missing or
+repeated item, and a changed debrief are refused with nothing written. Item
+text, evidence, record ids and every other debrief field stay unchanged.
+
+The debrief keeps its original `provider`, `model` and `generated_at`; the
+backfilled flags carry no separate provenance. Recording it would change the
+debrief schema, and the flag only feeds validator v3's abstention.
 
 ## Not in scope
 
