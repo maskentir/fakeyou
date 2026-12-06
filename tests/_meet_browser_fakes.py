@@ -16,6 +16,7 @@ from fakeyou.meet.meet import (
     ACCESSIBLE_NAME_PROBE,
     MIC_DISABLED_SELECTOR,
     MIC_ENABLED_SELECTOR,
+    SAME_NODE_PROBE,
     VISIBLE_BODY_SELECTOR,
     VISIBLE_CONTROLS_SELECTOR,
     control_selector,
@@ -205,6 +206,12 @@ class FakeNode:
         self.name = name
 
 
+HUMANIZE_HANDLE_REFUSAL = (
+    "cloakbrowser humanize: cannot identify the element behind this ElementHandle inside the "
+    "isolated world (it shares its box with another element); use a Locator instead"
+)
+
+
 class FakeElementHandle:
     def __init__(self, page: FakePage, selector: str, node: FakeNode | None) -> None:
         self._page = page
@@ -215,6 +222,10 @@ class FakeElementHandle:
     def node_key(self) -> str:
         return self._node.key if self._node is not None else ""
 
+    @property
+    def identity(self) -> tuple[str, str]:
+        return self._selector, self.node_key
+
     def _detached(self) -> bool:
         if self._node is None:
             return False
@@ -222,6 +233,8 @@ class FakeElementHandle:
         return not any(entry is self._node for entry in current)
 
     async def evaluate(self, expression: str, arg: Any = None, **kwargs: Any) -> Any:
+        if expression == SAME_NODE_PROBE:
+            return isinstance(arg, FakeElementHandle) and arg.identity == self.identity
         if expression == ACCESSIBLE_NAME_PROBE:
             if self._node is not None:
                 return self._node.name
@@ -243,14 +256,11 @@ class FakeElementHandle:
 
     async def click(self, **kwargs: Any) -> None:
         del kwargs
-        if self._detached():
-            raise PlaywrightError(f"element is not attached: {self._selector}")
-        self._page.record_click(self._selector, self.node_key)
+        raise PlaywrightError(HUMANIZE_HANDLE_REFUSAL)
 
     async def hover(self, **kwargs: Any) -> None:
         del kwargs
-        if self._detached():
-            raise PlaywrightError(f"element is not attached: {self._selector}")
+        raise PlaywrightError(HUMANIZE_HANDLE_REFUSAL)
 
 
 class FakeLocator:
@@ -356,6 +366,12 @@ class FakeLocator:
         if self.selector == VISIBLE_CONTROLS_SELECTOR:
             return rendered(self._page.last_content).controls
         return []
+
+    async def hover(self, **kwargs: Any) -> None:
+        del kwargs
+        node = self._attached_node()
+        if self._index is not None and self.selector in self._page.nodes and node is None:
+            raise PlaywrightError(f"no element at index: {self.selector}")
 
     async def click(self, **kwargs: Any) -> None:
         del kwargs

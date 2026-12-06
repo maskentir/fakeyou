@@ -528,18 +528,35 @@ def control_selector(name: str) -> str:
     return f"xpath=//*[self::button or @role='button'][{matches}]"
 
 
-async def _official_handle(page: Page, name: str) -> ElementHandle | None:
+async def _official_control(page: Page, name: str) -> tuple[Locator, ElementHandle] | None:
     locator = page.locator(control_selector(name))
     for index in range(await locator.count()):
+        target = locator.nth(index)
         try:
-            handle = await locator.nth(index).element_handle()
+            handle = await target.element_handle()
         except PlaywrightError:
             continue
         if handle is None:
             continue
         if await _handle_is_official(handle, name):
-            return handle
+            return target, handle
     return None
+
+
+SAME_NODE_PROBE = "(node, other) => node === other"
+
+
+async def _still_targets(target: Locator, handle: ElementHandle) -> bool:
+    try:
+        current = await target.element_handle()
+        return current is not None and bool(await handle.evaluate(SAME_NODE_PROBE, current))
+    except PlaywrightError:
+        return False
+
+
+async def _official_handle(page: Page, name: str) -> ElementHandle | None:
+    control = await _official_control(page, name)
+    return None if control is None else control[1]
 
 
 async def _handle_is_official(handle: ElementHandle, name: str) -> bool:
@@ -565,24 +582,27 @@ async def click_official_when_ready(
             if held is not None:
                 return held
         try:
-            handle = await _official_handle(page, name)
+            control = await _official_control(page, name)
         except PlaywrightError as error:
             last_error = type(error).__name__
             await sleep(_CLICK_RETRY_DELAY_SECONDS)
             continue
-        if handle is None or not await _handle_is_official(handle, name):
+        if control is None:
             await sleep(_CLICK_RETRY_DELAY_SECONDS)
             continue
+        target, handle = control
         try:
-            await handle.hover(timeout=_CLICK_WAIT_MS, force=True)
+            await target.hover(timeout=_CLICK_WAIT_MS, force=True)
             if guard is not None:
                 held = await guard()
                 if held is not None:
                     return held
-            if not await _handle_is_official(handle, name):
+            if not (
+                await _handle_is_official(handle, name) and await _still_targets(target, handle)
+            ):
                 await sleep(_CLICK_RETRY_DELAY_SECONDS)
                 continue
-            await handle.click(timeout=_CLICK_TIMEOUT_MS)
+            await target.click(timeout=_CLICK_TIMEOUT_MS)
         except (PlaywrightError, ActionabilityError) as error:
             last_error = type(error).__name__
             await sleep(_CLICK_RETRY_DELAY_SECONDS)
@@ -594,16 +614,19 @@ async def click_official_when_ready(
 async def _choose_guest_mode(page: Page, signals: MeetSignals) -> str | None:
     for name in signals.guest_mode_labels:
         try:
-            handle = await _official_handle(page, name)
+            control = await _official_control(page, name)
         except PlaywrightError:
             continue
-        if handle is None or not await _handle_is_official(handle, name):
+        if control is None:
             continue
+        target, handle = control
         try:
-            await handle.hover(timeout=_CLICK_WAIT_MS, force=True)
-            if not await _handle_is_official(handle, name):
+            await target.hover(timeout=_CLICK_WAIT_MS, force=True)
+            if not (
+                await _handle_is_official(handle, name) and await _still_targets(target, handle)
+            ):
                 continue
-            await handle.click(timeout=_CLICK_TIMEOUT_MS)
+            await target.click(timeout=_CLICK_TIMEOUT_MS)
         except (PlaywrightError, ActionabilityError) as error:
             return f"click failed ({type(error).__name__})"
         return "chosen"
