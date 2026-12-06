@@ -1,5 +1,5 @@
 import json
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Sequence
 from typing import Any
 
 import pytest
@@ -122,3 +122,78 @@ async def test_an_empty_question_is_refused(api: MemoryHarness) -> None:
     response = await api.post("/v1/decisions/ask", json={"question": ""})
 
     assert response.status_code == 400
+
+
+async def test_a_blank_question_is_refused_before_any_work(api: MemoryHarness) -> None:
+    seed(api, FIRST, EARLY)
+    model = ScriptedAnswer(billing_answer)
+    answering(api, model)
+
+    response = await api.post("/v1/decisions/ask", json={"question": "   "})
+
+    assert response.status_code == 400
+    assert model.requests == []
+
+
+async def test_missing_answer_configuration_is_a_service_error(api: MemoryHarness) -> None:
+    api.settings.memory.embedder.api_key = None
+
+    response = await api.post("/v1/decisions/ask", json={"question": "Where does billing run?"})
+
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "provider.unavailable"
+
+
+class FailingAnswer:
+    def __init__(self, raw: str | None) -> None:
+        self._raw = raw
+
+    async def answer(self, request: AnswerRequest) -> str:
+        del request
+        if self._raw is None:
+            raise TimeoutError
+        return self._raw
+
+
+@pytest.mark.parametrize("raw", [None, ""], ids=["provider-timeout", "unusable-output"])
+async def test_a_failed_answer_is_a_service_error_not_no_evidence(
+    api: MemoryHarness, raw: str | None
+) -> None:
+    seed(api, FIRST, EARLY)
+    api.app.dependency_overrides[decision_answer_ports] = lambda: AnswerPorts(
+        FailingAnswer(raw), HashEmbedder()
+    )
+
+    response = await api.post("/v1/decisions/ask", json={"question": "Where does billing run?"})
+
+    assert response.status_code == 503
+
+
+class ZeroEmbedder:
+    async def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        return [[0.0, 0.0] for _ in texts]
+
+
+async def test_a_question_no_record_resembles_makes_no_model_call(api: MemoryHarness) -> None:
+    seed(api, FIRST, EARLY)
+    model = ScriptedAnswer(billing_answer)
+    api.app.dependency_overrides[decision_answer_ports] = lambda: AnswerPorts(model, ZeroEmbedder())
+
+    body = await ask(api, "Where does billing run?")
+
+    assert body["status"] == "no_evidence"
+    assert model.requests == []
+
+
+async def test_record_embeddings_are_reused_across_questions(api: MemoryHarness) -> None:
+    seed(api, FIRST, EARLY)
+    embedder = HashEmbedder()
+    ports = AnswerPorts(
+        ScriptedAnswer(lambda _request: [{"text": "Recorded.", "records": ["r1"]}]), embedder
+    )
+    api.app.dependency_overrides[decision_answer_ports] = lambda: ports
+
+    await ask(api, "Where does billing run?")
+    await ask(api, "Who owns the rollback plan?")
+
+    assert [len(batch) for batch in embedder.calls][2:] == [1]

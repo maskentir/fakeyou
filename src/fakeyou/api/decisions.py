@@ -2,11 +2,12 @@ import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 
 from fakeyou.api.auth import Principal, require_owner
 from fakeyou.api.sessions import SessionStore, now_iso, snapshot_store
@@ -16,7 +17,7 @@ from fakeyou.config.identifiers import IDENTIFIER_BODY, parse_session_id
 from fakeyou.config.settings import Settings
 from fakeyou.db.jobs import JobQueue
 from fakeyou.debrief.debrief_schema import ItemKind, ItemStatus, SourceKind
-from fakeyou.debrief.decision_answers import AnswerPorts, answer_question
+from fakeyou.debrief.decision_answers import AnswerOutputInvalid, AnswerPorts, answer_question
 from fakeyou.debrief.lineage import (
     Direction,
     LineageAccounting,
@@ -55,6 +56,7 @@ from fakeyou.debrief.register import (
     register_page,
     short_digest,
 )
+from fakeyou.observability.faults import capture_error
 from fakeyou.orchestration.lineage_models import answer_ports
 from fakeyou.persistence.record import meeting_record_path
 
@@ -602,7 +604,7 @@ async def read_lineage_review_statistics(
 class DecisionQuestion(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    question: Annotated[str, Field(min_length=1, max_length=500)]
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
 
 class AnswerStatementView(BaseModel):
@@ -623,7 +625,17 @@ class DecisionAnswerView(BaseModel):
 
 
 def decision_answer_ports(request: Request) -> AnswerPorts:
-    return answer_ports(request.app.state.settings)
+    cached: AnswerPorts | None = getattr(request.app.state, "answer_ports", None)
+    if cached is not None:
+        return cached
+    try:
+        ports = answer_ports(request.app.state.settings)
+    except FakeYouError:
+        raise FakeYouError(
+            ErrorCode.PROVIDER_UNAVAILABLE, reason="decision answers are not configured"
+        ) from None
+    request.app.state.answer_ports = ports
+    return ports
 
 
 @router.post("/ask", response_model=DecisionAnswerView)
@@ -632,9 +644,18 @@ async def ask_decisions(
     body: DecisionQuestion,
     ports: Annotated[AnswerPorts, Depends(decision_answer_ports)],
 ) -> DecisionAnswerView:
-    answer = await answer_question(
-        owner.scopes, owner.record_path_for, body.question.strip(), ports
+    answer, error = await capture_error(
+        partial(answer_question, owner.scopes, owner.record_path_for, body.question, ports)
     )
+    if isinstance(error, FakeYouError):
+        raise error
+    if error is not None or answer is None:
+        reason = (
+            "the answer model returned unusable output"
+            if isinstance(error, AnswerOutputInvalid)
+            else f"decision answers failed ({type(error).__name__})"
+        )
+        raise FakeYouError(ErrorCode.PROVIDER_UNAVAILABLE, reason=reason)
     return DecisionAnswerView(
         question=answer.question,
         status=answer.status,

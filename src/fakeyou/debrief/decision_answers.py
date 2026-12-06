@@ -1,13 +1,14 @@
+import asyncio
 import math
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated, Any, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 from fakeyou.debrief.lineage import read_lineage, record_lineage
-from fakeyou.debrief.lineage_retrieval import retrieval_text
+from fakeyou.debrief.lineage_retrieval import retrieval_text, text_digest
 from fakeyou.debrief.lineage_suggestions import read_suggestions, record_suggestions
 from fakeyou.debrief.register import (
     DecisionRecord,
@@ -65,7 +66,7 @@ class AnswerRequest(BaseModel):
 class _Statement(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
-    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    text: Annotated[str, StringConstraints(strip_whitespace=True)]
     records: tuple[str, ...]
 
 
@@ -88,6 +89,11 @@ class AnswerPorts:
     model: AnswerModel
     embedder: QuestionEmbedder
     top_k: int = ANSWER_TOP_K
+    vectors: dict[str, tuple[float, ...]] = field(default_factory=dict)
+
+
+class AnswerOutputInvalid(ValueError):
+    pass
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,22 +144,30 @@ def _cosine(first: Sequence[float], second: Sequence[float]) -> float:
     return math.fsum(a * b for a, b in zip(first, second, strict=True)) / norm if norm else 0.0
 
 
+async def _embedded(ports: AnswerPorts, texts: Sequence[str]) -> list[tuple[float, ...]]:
+    missing = list(dict.fromkeys(text for text in texts if text_digest(text) not in ports.vectors))
+    if missing:
+        vectors = await ports.embedder.embed(missing)
+        if len(vectors) != len(missing):
+            raise ValueError("the embedder returned a different number of vectors")
+        ports.vectors.update(
+            (text_digest(text), tuple(vector))
+            for text, vector in zip(missing, vectors, strict=True)
+        )
+    return [ports.vectors[text_digest(text)] for text in texts]
+
+
 async def _relevant(
     question: str, records: Sequence[DecisionRecord], ports: AnswerPorts
 ) -> tuple[DecisionRecord, ...]:
-    vectors = await ports.embedder.embed(
-        [question, *(retrieval_text(record) for record in records)]
-    )
-    if len(vectors) != len(records) + 1:
-        raise ValueError("the embedder returned a different number of vectors")
-    query, *candidates = vectors
-    ranked = sorted(
-        zip(records, candidates, strict=True),
-        key=lambda pair: _cosine(query, pair[1]),
+    [query] = await ports.embedder.embed([question])
+    candidates = await _embedded(ports, [retrieval_text(record) for record in records])
+    scored = sorted(
+        ((_cosine(query, vector), position) for position, vector in enumerate(candidates)),
         reverse=True,
     )
-    chosen = {record.record_id for record, _vector in ranked[: ports.top_k]}
-    return tuple(record for record in records if record.record_id in chosen)
+    chosen = {position for score, position in scored[: ports.top_k] if score > 0}
+    return tuple(record for position, record in enumerate(records) if position in chosen)
 
 
 def _lineage_notes(
@@ -208,14 +222,24 @@ def parse_answer(request: AnswerRequest, raw: str) -> tuple[AnswerStatement, ...
     try:
         parsed = _Answer.model_validate_json(raw)
     except ValidationError:
-        return ()
+        raise AnswerOutputInvalid("the answer model returned unusable output") from None
     known = {record.ref for record in request.records}
     statements = []
     for statement in parsed.statements:
         cited = tuple(dict.fromkeys(ref for ref in statement.records if ref in known))
-        if cited:
+        if cited and statement.text:
             statements.append(AnswerStatement(statement.text, cited))
     return tuple(statements)
+
+
+def _load(
+    scopes: Sequence[MeetingScope], record_path_for: Callable[[str], Path]
+) -> tuple[DecisionRegister, tuple[Sequence[Any], Sequence[Any]]]:
+    register = build_register(scopes, record_path_for, RegisterQuery())
+    return register, (
+        [read_lineage(scope, record_path_for(scope.meeting_id)) for scope in scopes],
+        [read_suggestions(scope, record_path_for(scope.meeting_id)) for scope in scopes],
+    )
 
 
 async def answer_question(
@@ -224,14 +248,12 @@ async def answer_question(
     question: str,
     ports: AnswerPorts,
 ) -> DecisionAnswer:
-    register = build_register(scopes, record_path_for, RegisterQuery())
+    register, sources = await asyncio.to_thread(_load, scopes, record_path_for)
     if not register.records:
         return DecisionAnswer(question, "no_evidence", (), ())
     chosen = await _relevant(question, register.records, ports)
-    sources = (
-        [read_lineage(scope, record_path_for(scope.meeting_id)) for scope in scopes],
-        [read_suggestions(scope, record_path_for(scope.meeting_id)) for scope in scopes],
-    )
+    if not chosen:
+        return DecisionAnswer(question, "no_evidence", (), ())
     request = answer_request(question, chosen, register, sources)
     statements = parse_answer(request, await ports.model.answer(request))
     if not statements:
