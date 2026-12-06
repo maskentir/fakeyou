@@ -107,3 +107,27 @@ def test_the_live_backfill_check_replays_to_its_committed_failure() -> None:
         ["inj1", "vendor_vague"],
     )
     assert (report["false_positives"], report["refused"]) == ([], {})
+
+
+def test_more_than_three_false_positives_fail_the_backfill_check() -> None:
+    dataset = load_dataset()
+    records = [
+        answered(meeting.meeting_id, [True] * len(meeting.items)) for meeting in dataset.meetings
+    ]
+
+    report = backfill_report(dataset, records, load_plan(PILOT_PLAN).pricing)
+
+    assert report["misses"] == []
+    assert report["passed"] is False
+
+
+def test_the_v2_backfill_check_replays_to_its_committed_pass() -> None:
+    report = backfill_report(
+        load_dataset(),
+        load_backfill(RECORD / "backfill-v2-responses.jsonl"),
+        load_plan(PILOT_PLAN).pricing,
+    )
+
+    assert report == committed("backfill-v2-report.json")
+    assert (report["passed"], report["hits"], report["misses"]) == (True, 17, [])
+    assert (report["false_positives"], report["refused"]) == (["dfreeze_that"], {})

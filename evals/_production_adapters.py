@@ -43,6 +43,7 @@ PILOT_PLAN = FIXTURES / "decision-lineage-pilot-5.json"
 CLASSIFIER_SPEND_CAP_USD = 0.60
 BACKFILL_SPEND_CAP_USD = 0.40
 MAX_INVALID_OUTPUT_RATE = 0.10
+MAX_BACKFILL_FALSE_POSITIVES = 3
 
 _STRICT = ConfigDict(extra="forbid", frozen=True)
 
@@ -212,7 +213,8 @@ def backfill_report(
         "input_tokens": input_tokens,
         "output_tokens": output_tokens,
         "spend_usd": round(spend(pricing, input_tokens, output_tokens), 6),
-        "passed": not (misses or refused or unanswered),
+        "passed": not (misses or refused or unanswered)
+        and len(false_positives) <= MAX_BACKFILL_FALSE_POSITIVES,
     }
 
 

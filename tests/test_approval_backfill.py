@@ -10,6 +10,7 @@ from fakeyou.debrief.approval_backfill import (
     APPROVAL_SYSTEM_PROMPT,
     ApprovalBackfillRefused,
     ApprovalRequest,
+    approval_request,
     approval_schema,
     backfill_approval_flags,
 )
@@ -184,3 +185,13 @@ def test_the_backfill_asks_with_the_extraction_rule_and_a_closed_item_list() -> 
     assert APPROVAL_RULE in APPROVAL_SYSTEM_PROMPT
     assert schema["properties"]["assessments"]["items"]["properties"]["item"]["enum"] == []
     assert schema["properties"]["assessments"]["maxItems"] == 0
+
+
+def test_the_current_prompt_extends_the_first_and_keeps_it_for_replay() -> None:
+    first = ApprovalRequest(prompt_version="approval-backfill/v1", items=())
+    current = approval_request(())
+
+    assert current.prompt_version == "approval-backfill/v2"
+    assert current.system_prompt.startswith(first.system_prompt)
+    assert current.system_prompt != first.system_prompt
+    assert APPROVAL_RULE in first.system_prompt

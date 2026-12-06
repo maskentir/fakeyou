@@ -1,0 +1,16 @@
+{
+  "annotated_approval_claims": 17,
+  "calls": 35,
+  "false_positives": [
+    "dfreeze_that"
+  ],
+  "hits": 17,
+  "input_tokens": 14430,
+  "meetings": 35,
+  "misses": [],
+  "output_tokens": 2460,
+  "passed": true,
+  "refused": {},
+  "spend_usd": 0.020047,
+  "unanswered": []
+}
