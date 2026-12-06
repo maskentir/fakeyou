@@ -1,0 +1,113 @@
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from fakeyou.catalog.errors import ErrorCode, FakeYouError
+from fakeyou.db.accounts import TOKEN_PREFIX, AccountStore, NewAccount
+from tests._error_support import message_pattern
+
+NOW = datetime(2026, 12, 7, 9, 0, tzinfo=UTC)
+LATER = NOW + timedelta(hours=1)
+RANI = NewAccount("rani", "Rani@Example.com", "Rani")
+ADI = NewAccount("adi", "adi@example.com", "Adi")
+
+
+async def test_an_account_is_created_once_by_id_and_by_email(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    store = AccountStore(migrated_async_engine)
+
+    created = await store.create_account(RANI, NOW)
+
+    assert (created.email, created.is_admin, created.google_subject) == (
+        "rani@example.com",
+        False,
+        None,
+    )
+    assert await store.account_by_email("RANI@example.com") == created
+    for duplicate in (RANI, NewAccount("other", "rani@example.com", "Other")):
+        with pytest.raises(
+            FakeYouError, match=message_pattern(ErrorCode.ACCOUNT_EXISTS)
+        ) as refused:
+            await store.create_account(duplicate, NOW)
+        assert refused.value.code is ErrorCode.ACCOUNT_EXISTS
+
+
+async def test_a_sign_in_binds_the_google_subject_and_admin_is_a_flag(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    store = AccountStore(migrated_async_engine)
+    await store.create_account(RANI, NOW)
+
+    signed_in = await store.record_sign_in("rani", "google-123", LATER)
+    promoted = await store.set_admin("rani", is_admin=True)
+
+    assert (signed_in.google_subject, signed_in.last_login_at) == ("google-123", LATER)
+    assert await store.account_by_subject("google-123") == promoted
+    assert promoted.is_admin is True
+    with pytest.raises(FakeYouError, match=message_pattern(ErrorCode.ACCOUNT_UNKNOWN)) as refused:
+        await store.set_admin("nobody", is_admin=True)
+    assert refused.value.code is ErrorCode.ACCOUNT_UNKNOWN
+
+
+async def test_an_account_owns_many_twins_and_retires_only_its_own(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    store = AccountStore(migrated_async_engine)
+    await store.create_account(RANI, NOW)
+    await store.create_account(ADI, NOW)
+    await store.create_twin("rani", "rani-eng", "Rani engineering", NOW)
+    await store.create_twin("rani", "rani-ops", "Rani ops", LATER)
+    await store.create_twin("adi", "adi-main", "Adi", NOW)
+
+    with pytest.raises(FakeYouError, match=message_pattern(ErrorCode.TWIN_UNKNOWN)) as foreign:
+        await store.retire_twin("adi", "rani-eng", LATER)
+    retired = await store.retire_twin("rani", "rani-eng", LATER)
+
+    assert foreign.value.code is ErrorCode.TWIN_UNKNOWN
+    assert retired.retired_at == LATER
+    assert [twin.twin_id for twin in await store.twins("rani")] == ["rani-ops"]
+    with pytest.raises(FakeYouError, match=message_pattern(ErrorCode.TWIN_EXISTS)) as taken:
+        await store.create_twin("adi", "rani-ops", "Taken", NOW)
+    assert taken.value.code is ErrorCode.TWIN_EXISTS
+
+
+async def test_a_personal_token_authenticates_until_revoked_and_is_stored_hashed(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    store = AccountStore(migrated_async_engine)
+    await store.create_account(RANI, NOW)
+    await store.create_account(ADI, NOW)
+
+    token, secret = await store.issue_token("rani", "laptop", NOW)
+    found = await store.token_account(secret, LATER)
+    [listed] = await store.tokens("rani")
+    with pytest.raises(FakeYouError, match=message_pattern(ErrorCode.API_TOKEN_UNKNOWN)) as foreign:
+        await store.revoke_token("adi", token.token_id, LATER)
+    await store.revoke_token("rani", token.token_id, LATER)
+
+    assert secret.startswith(TOKEN_PREFIX)
+    assert found is not None
+    assert found.account_id == "rani"
+    assert listed.last_used_at == LATER
+    assert foreign.value.code is ErrorCode.API_TOKEN_UNKNOWN
+    assert await store.token_account(secret, LATER) is None
+    assert await store.token_account(secret + "x", NOW) is None
+
+
+async def test_a_web_session_expires_and_can_be_revoked(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    store = AccountStore(migrated_async_engine)
+    await store.create_account(RANI, NOW)
+
+    secret = await store.open_session("rani", NOW, timedelta(hours=2))
+    other = await store.open_session("rani", NOW, timedelta(hours=2))
+    await store.revoke_session(other, LATER)
+
+    current = await store.session_account(secret, LATER)
+    assert current is not None
+    assert current.account_id == "rani"
+    assert await store.session_account(secret, NOW + timedelta(hours=3)) is None
+    assert await store.session_account(other, LATER) is None

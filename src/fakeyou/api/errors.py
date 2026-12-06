@@ -16,6 +16,8 @@ CONFLICT_CODES: frozenset[str] = frozenset(
         str(ErrorCode.DECISION_LINEAGE_EXISTS),
         str(ErrorCode.DECISION_LINEAGE_REVISION_STALE),
         str(ErrorCode.DECISION_LINEAGE_DISABLED),
+        str(ErrorCode.ACCOUNT_EXISTS),
+        str(ErrorCode.TWIN_EXISTS),
     }
 )
 
@@ -23,6 +25,9 @@ _API_STATUS: dict[str, int] = {
     str(ErrorCode.API_UNAUTHORIZED): 401,
     str(ErrorCode.API_FORBIDDEN): 403,
     str(ErrorCode.API_NOT_FOUND): 404,
+    str(ErrorCode.ACCOUNT_UNKNOWN): 404,
+    str(ErrorCode.TWIN_UNKNOWN): 404,
+    str(ErrorCode.API_TOKEN_UNKNOWN): 404,
     str(ErrorCode.OWNER_MODEL_ITEM_UNKNOWN): 404,
     str(ErrorCode.API_RATE_LIMITED): 429,
 }

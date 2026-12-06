@@ -11,6 +11,12 @@ from pydantic import AwareDatetime, TypeAdapter, ValidationError
 
 from fakeyou.catalog.errors import ErrorCode, FakeYouError, render_error
 from fakeyou.catalog.exit_codes import ExitCode
+from fakeyou.cli.accounts import (
+    add_account_twin,
+    issue_account_token,
+    register_account,
+    set_account_admin,
+)
 from fakeyou.cli.audio import audio_purge_expired, perception_purge_expired
 from fakeyou.cli.brief import default_brief_path, prepare_brief
 from fakeyou.cli.calibrate import calibrate_eval, calibrate_lock
@@ -61,6 +67,7 @@ from fakeyou.cli.voiceprint import (
 )
 from fakeyou.config.identifiers import parse_session_id
 from fakeyou.config.settings import Settings
+from fakeyou.db.accounts import NewAccount
 from fakeyou.db.checkpoint import is_database_error
 from fakeyou.db.owner_model import ItemDisclosure
 from fakeyou.diarization.diarize_service import diarize_run
@@ -164,6 +171,10 @@ perception_app = typer.Typer(
     pretty_exceptions_enable=False,
     rich_markup_mode=None,
 )
+accounts_app = typer.Typer(
+    help="Bootstrap accounts, twins and personal tokens directly in PostgreSQL",
+    no_args_is_help=True,
+)
 owner_model_app = typer.Typer(
     help="Review and edit what the twin knows about the owner's positions and style",
     add_completion=False,
@@ -194,6 +205,7 @@ app.add_typer(audio_app, name="audio")
 app.add_typer(perception_app, name="perception")
 app.add_typer(diarize_app, name="diarize")
 app.add_typer(owner_model_app, name="owner-model")
+app.add_typer(accounts_app, name="accounts")
 app.add_typer(decisions_app, name="decisions")
 
 
@@ -911,3 +923,53 @@ def decisions_lineage_command(
     cursor: Annotated[str | None, typer.Option("--cursor")] = None,
 ) -> None:
     asyncio.run(show_decision_lineage(client_settings_from_env(), record_id, cursor=cursor))
+
+
+@accounts_app.command("create", help="Create an account")
+@_guard_interrupts
+def accounts_create_command(
+    *,
+    account_id: Annotated[str, typer.Option("--account-id")],
+    email: Annotated[str, typer.Option("--email")],
+    name: Annotated[str, typer.Option("--name")],
+    admin: Annotated[bool, typer.Option("--admin")] = False,
+) -> None:
+    asyncio.run(
+        register_account(
+            _load_settings(),
+            NewAccount(parse_session_id(account_id, field="--account-id"), email, name, admin),
+        )
+    )
+
+
+@accounts_app.command("admin", help="Grant or withdraw the admin flag")
+@_guard_interrupts
+def accounts_admin_command(
+    account_id: Annotated[str, typer.Argument()],
+    *,
+    revoke: Annotated[bool, typer.Option("--revoke")] = False,
+) -> None:
+    asyncio.run(set_account_admin(_load_settings(), account_id, is_admin=not revoke))
+
+
+@accounts_app.command("twin", help="Create a twin for an account")
+@_guard_interrupts
+def accounts_twin_command(
+    account_id: Annotated[str, typer.Argument()],
+    twin_id: Annotated[str, typer.Option("--twin-id")],
+    name: Annotated[str, typer.Option("--name")],
+) -> None:
+    asyncio.run(
+        add_account_twin(
+            _load_settings(), account_id, parse_session_id(twin_id, field="--twin-id"), name
+        )
+    )
+
+
+@accounts_app.command("token", help="Issue a personal API token; the secret is shown once")
+@_guard_interrupts
+def accounts_token_command(
+    account_id: Annotated[str, typer.Argument()],
+    name: Annotated[str, typer.Option("--name")],
+) -> None:
+    asyncio.run(issue_account_token(_load_settings(), account_id, name))
