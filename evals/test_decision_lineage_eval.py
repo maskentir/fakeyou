@@ -57,11 +57,19 @@ def test_dataset_is_synthetic_curated_and_scoped_to_one_owner_and_twin(
         "synthetic / single-curator / provisional evaluation benchmark"
     )
     assert "second annotator" in dataset.provenance
-    assert dataset.label_corrections == ()
     assert dataset.synthetic is True
     assert dataset.label_authority == "curated_evaluation_judgment"
     assert set(dataset.guidelines) == set(LABELS)
     assert (dataset.owner_id, dataset.twin_id) == ("eval_owner", "eval_twin")
+
+
+def test_every_label_correction_is_applied_to_its_pair(dataset: LineageDataset) -> None:
+    labels = {pair.id: pair.label for pair in dataset.pairs}
+
+    assert [correction.pair_id for correction in dataset.label_corrections] == ["pair-036"]
+    for correction in dataset.label_corrections:
+        assert correction.previous_label != correction.corrected_label
+        assert labels[correction.pair_id] == correction.corrected_label
 
 
 def test_dataset_covers_every_label_language_and_hard_case(dataset: LineageDataset) -> None:

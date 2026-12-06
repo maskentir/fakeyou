@@ -45,14 +45,17 @@ they are scored as abstentions, as in every earlier run.
   marker, so v3's rules call it a contradiction.
 - **Pair 036's gold label is contestable.** Opening two SRE positions during a
   Q4 hiring freeze can be read as a conflict, not a compatible follow-up. It was
-  never shown to a model before this run. It should go to human adjudication;
-  the label is not changed here.
+  never shown to a model before this run. The owner adjudicated it as
+  `potential_contradiction` on 2026-12-06 (recorded in `label_corrections`).
+  The model's supersession is still wrong under that label, so the pilot
+  stays failed at 16/18.
 - With 18 supersession predictions, one error moves precision across the 0.90
   gate. Development is too small to tell a real gap from noise at this margin.
 
 ## Decisions needed (none taken here)
 
-1. Adjudicate pair 036 with a human, through `label_corrections` if it changes.
+1. ~~Adjudicate pair 036~~: done 2026-12-06, `potential_contradiction`; the
+   outcome is unchanged.
 2. Accept the configuration as the candidate for held-out evaluation, or tune
    again on development first. Tuning on 055-like pairs risks fitting the
    remaining handful of development errors.

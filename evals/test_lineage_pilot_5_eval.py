@@ -49,3 +49,20 @@ def test_the_run_fails_only_on_supersession_precision(committed: Any) -> None:
     assert committed["abstention_recall"] == 1.0
     assert confusion["potential_contradiction"]["potential_supersession"] == 1
     assert confusion["related_discussion"]["potential_supersession"] == 1
+
+
+def test_the_pair_036_correction_leaves_the_pilot_failed() -> None:
+    report = json.loads(
+        json.dumps(
+            replay_report(
+                load_dataset(),
+                load_plan(PLAN),
+                ReplayProvider.load(RECORD / "cassette.jsonl"),
+                split=load_split(RECORD / "split.json"),
+            )
+        )
+    )
+
+    assert report["gate_failures"] == ["potential_supersession precision 0.8888888888888888 < 0.9"]
+    assert report["confusion"]["related_discussion"]["potential_supersession"] == 0
+    assert report["confusion"]["potential_contradiction"]["potential_supersession"] == 2
