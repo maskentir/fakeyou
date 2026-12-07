@@ -19,6 +19,7 @@ CONFLICT_CODES: frozenset[str] = frozenset(
         str(ErrorCode.ACCOUNT_EXISTS),
         str(ErrorCode.ACCOUNT_SUBJECT_MISMATCH),
         str(ErrorCode.TWIN_EXISTS),
+        str(ErrorCode.TWIN_JOIN_PROFILE_STALE),
     }
 )
 
@@ -35,6 +36,7 @@ _API_STATUS: dict[str, int] = {
     str(ErrorCode.ACCOUNT_UNKNOWN): 404,
     str(ErrorCode.TWIN_UNKNOWN): 404,
     str(ErrorCode.CALENDAR_NOT_CONNECTED): 404,
+    str(ErrorCode.TWIN_JOIN_PROFILE_MISSING): 404,
     str(ErrorCode.API_TOKEN_UNKNOWN): 404,
     str(ErrorCode.OWNER_MODEL_ITEM_UNKNOWN): 404,
     str(ErrorCode.API_RATE_LIMITED): 429,

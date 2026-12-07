@@ -15,6 +15,16 @@ picks the twin that attends (one of the account's own). `DELETE /v1/calendar` fo
 the token; so does `DELETE /v1/me/credentials`. When Google did not return a refresh
 token (an earlier consent), sign in through `/v1/auth/google/start?consent=1`.
 
+## Join profiles
+
+`PUT /v1/twins/{id}/join-profile` stores how a twin joins a meeting nobody starts by hand:
+its persona and the session flags (`audio`, `conversation`, `memory`, `wake_phrase`,
+`barge_in`, `lobby_timeout`, `duration`, `initial_speech`, the participant switches). It
+is checked exactly like `POST /v1/sessions`: the persona must name this owner and twin,
+and the flag combinations must hold. The default is a silent notetaker (`audio: true`,
+`conversation: false`). Calendar auto-join uses it and skips a meeting when the calendar
+twin has none.
+
 ## Accounts, twins and tokens
 
 Every twin belongs to one account. A route that names a twin (`/v1/twins/{id}/...`, a

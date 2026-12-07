@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 from sqlalchemy import delete, exists, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -55,6 +55,7 @@ class Twin:
     display_name: str
     created_at: datetime
     retired_at: datetime | None
+    join_profile: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,6 +189,10 @@ class AccountRepository(Protocol):
 
     async def forget_calendar(self, account_id: str) -> None: ...
 
+    async def set_join_profile(
+        self, account_id: str, twin_id: str, profile: dict[str, Any] | None
+    ) -> Twin: ...
+
 
 def _account(row: RowMapping) -> Account:
     return Account(
@@ -221,6 +226,7 @@ def _twin(row: RowMapping) -> Twin:
         display_name=row["display_name"],
         created_at=row["created_at"],
         retired_at=row["retired_at"],
+        join_profile=row["join_profile"],
     )
 
 
@@ -456,6 +462,26 @@ class AccountStore:
                 row = (await connection.execute(statement)).mappings().first()
                 if row is not None:
                     await connection.execute(unchosen)
+        if row is None:
+            raise FakeYouError(ErrorCode.TWIN_UNKNOWN, twin_id=twin_id)
+        return _twin(row)
+
+    async def set_join_profile(
+        self, account_id: str, twin_id: str, profile: dict[str, Any] | None
+    ) -> Twin:
+        statement = (
+            update(twins)
+            .where(
+                twins.c.twin_id == twin_id,
+                twins.c.account_id == account_id,
+                twins.c.retired_at.is_(None),
+            )
+            .values(join_profile=profile)
+            .returning(twins)
+        )
+        with _reachable():
+            async with self._engine.begin() as connection:
+                row = (await connection.execute(statement)).mappings().first()
         if row is None:
             raise FakeYouError(ErrorCode.TWIN_UNKNOWN, twin_id=twin_id)
         return _twin(row)

@@ -122,6 +122,7 @@ twins = Table(
     Column("display_name", Text, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("retired_at", DateTime(timezone=True), nullable=True),
+    Column("join_profile", JSONB, nullable=True),
 )
 
 

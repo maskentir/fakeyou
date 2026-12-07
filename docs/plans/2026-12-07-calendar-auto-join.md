@@ -32,7 +32,9 @@ Date: 2026-12-07. Builds on the accounts series (#338-#342).
 - A session today carries its persona and flags in the create request. Auto-join needs
   them stored: `PUT /v1/twins/{id}/join-profile` saves a session template (persona,
   brief-free flags: audio, conversation, memory, wake phrase, lobby timeout, duration).
-  Without one, the twin joins as a silent notetaker under its display name.
+  A persona is required (a notetaker needs one), so auto-join skips a meeting, with the
+  reason recorded, when the calendar twin has no profile. The default flags make a silent
+  notetaker.
 - Session creation moves out of the API route into one service used by the route and by
   the scheduler, so ownership checks, limits and snapshots stay identical.
 

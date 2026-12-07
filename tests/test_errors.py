@@ -125,6 +125,8 @@ def test_exit_code_classification_is_deliberate() -> None:
         ErrorCode.API_ORIGIN_REFUSED,
         ErrorCode.ACCOUNT_LIMIT_REACHED,
         ErrorCode.CALENDAR_NOT_CONNECTED,
+        ErrorCode.TWIN_JOIN_PROFILE_MISSING,
+        ErrorCode.TWIN_JOIN_PROFILE_STALE,
         ErrorCode.AUTH_GOOGLE_DISABLED,
         ErrorCode.AUTH_GOOGLE_FAILED,
         ErrorCode.AUTH_EMAIL_UNVERIFIED,

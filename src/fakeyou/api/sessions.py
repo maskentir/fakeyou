@@ -3,7 +3,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Annotated, Protocol, cast
-from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Request, Response
 
@@ -15,17 +14,16 @@ from fakeyou.api.schemas import (
     SessionCreate,
     SessionSnapshot,
     SessionView,
-    build_snapshot,
 )
+from fakeyou.api.session_start import SessionStarter, StartStamp, refuse_existing
 from fakeyou.api.status import session_status, status_now
 from fakeyou.api.transport import shared_stream_transport
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.identifiers import parse_session_id
 from fakeyou.config.settings import Settings
-from fakeyou.db.owner_model import OwnerModelRepository, TwinScope
+from fakeyou.db.owner_model import OwnerModelRepository
 from fakeyou.db.session_status import DesiredState, SessionStatus, SessionStatusRepository
 from fakeyou.observability.trace import mint_trace_id, trace_id_from
-from fakeyou.persistence.owner_model import FrozenOwnerModel
 
 if TYPE_CHECKING:
     from fakeyou.api.app import ApiDeps
@@ -90,10 +88,6 @@ def _now(request: Request) -> str:
     return now_iso()
 
 
-def _owner_id(principal: Principal) -> str:
-    return principal.owner_id
-
-
 async def _owned_session(
     repository: SessionStatusRepository,
     store: SessionStore,
@@ -102,7 +96,7 @@ async def _owned_session(
 ) -> tuple[SessionSnapshot, SessionStatus]:
     snapshot = await store.load(meeting_id)
     status = await repository.get(meeting_id)
-    if snapshot is None or status is None or status.owner_id != _owner_id(principal):
+    if snapshot is None or status is None or status.owner_id != principal.owner_id:
         raise FakeYouError(ErrorCode.API_NOT_FOUND)
     return snapshot, status
 
@@ -122,25 +116,6 @@ def _view(snapshot: SessionSnapshot, status: SessionStatus) -> SessionView:
     )
 
 
-def _refuse_existing(status: SessionStatus | None, meeting_id: str) -> FakeYouError:
-    if status is not None and status.terminal:
-        return FakeYouError(ErrorCode.MEETING_ALREADY_ENDED, meeting_id=meeting_id)
-    return FakeYouError(ErrorCode.MEETING_UNFINISHED_SESSION, meeting_id=meeting_id)
-
-
-def _verify_identity(create: SessionCreate, owner_id: str) -> None:
-    if create.owner_id != owner_id:
-        raise FakeYouError(ErrorCode.PERSONA_IDENTITY_MISMATCH)
-    if create.persona is not None and (
-        create.persona.owner_id != create.owner_id or create.persona.twin_id != create.twin_id
-    ):
-        raise FakeYouError(ErrorCode.PERSONA_IDENTITY_MISMATCH)
-    if create.brief is not None and (
-        create.brief.owner_id != create.owner_id or create.brief.twin_id != create.twin_id
-    ):
-        raise FakeYouError(ErrorCode.MEETING_BRIEF_SCOPE_MISMATCH)
-
-
 router = APIRouter(prefix="/v1/sessions", tags=["sessions"])
 
 _Owner = Annotated[Principal, Depends(require_owner)]
@@ -157,41 +132,19 @@ async def start_session(
     repository: _Repository,
     owner_models: _OwnerModel,
 ) -> SessionView:
-    owner = spender.owner
-    owner_id = _owner_id(owner.principal)
-    _verify_identity(payload, owner_id)
-    await owner.require_twin(payload.twin_id)
-    longest = _settings(request).meeting.session_duration_seconds
-    if payload.duration is not None:
-        spender.require_within(payload.duration, longest, "seconds per meeting")
-    meeting_id = (
-        uuid4().hex
-        if payload.meeting_id is None
-        else parse_session_id(payload.meeting_id, field="meeting_id")
-    )
     overrides = overrides_from_headers(request.headers)
-    frozen = await owner_models.snapshot(TwinScope(owner_id, payload.twin_id))
-    snapshot = build_snapshot(
-        payload,
-        meeting_id=meeting_id,
-        at=_now(request),
-        keys_supplied=bool(overrides),
-        owner_model=FrozenOwnerModel.of(frozen),
-    ).with_trace_id(trace_id_from(request.headers) or mint_trace_id())
-    status = await repository.create(
-        meeting_id, owner_id, status_now(), payload=snapshot.model_dump(mode="json")
+    starter = SessionStarter(
+        spender, repository, owner_models, _settings(request).meeting.session_duration_seconds
     )
-    if status is None:
-        existing = await repository.get(meeting_id)
-        visible = existing if existing is not None and existing.owner_id == owner_id else None
-        raise _refuse_existing(visible, meeting_id)
-    try:
-        await spender.spend("meeting")
-    except FakeYouError:
-        await repository.discard(meeting_id)
-        raise
+    stamp = StartStamp(
+        at=_now(request),
+        created=status_now(),
+        trace_id=trace_id_from(request.headers) or mint_trace_id(),
+        keys_supplied=bool(overrides),
+    )
+    snapshot, status = await starter.start(payload, stamp)
     if overrides:
-        await stage_overrides(_command_transport(request), meeting_id, request.headers)
+        await stage_overrides(_command_transport(request), snapshot.meeting_id, request.headers)
     return _view(snapshot, status)
 
 
@@ -205,7 +158,7 @@ async def join_session(
     owner = spender.owner
     snapshot, status = await _owned_session(repository, store, meeting_id, owner.principal)
     if status.terminal or status.desired_state == "joined":
-        raise _refuse_existing(status, meeting_id)
+        raise refuse_existing(status, meeting_id)
     await owner.require_twin(snapshot.twin_id)
     if owner.principal.is_admin:
         wanted = await _desire(repository, meeting_id, "joined")
@@ -217,7 +170,7 @@ async def join_session(
             status_now(),
         )
         if joined is None:
-            raise _refuse_existing(await repository.get(meeting_id), meeting_id)
+            raise refuse_existing(await repository.get(meeting_id), meeting_id)
         wanted = joined
     return _view(snapshot, wanted)
 
@@ -273,7 +226,7 @@ async def list_sessions(
     repository: _Repository,
     store: _Snapshots,
 ) -> list[SessionView]:
-    owner_id = _owner_id(principal)
+    owner_id = principal.owner_id
     statuses = await repository.list_for(owner_id)
     views: list[SessionView] = []
     for status in statuses:
@@ -288,5 +241,5 @@ async def _desire(
 ) -> SessionStatus:
     wanted = await repository.desire(meeting_id, state, status_now())
     if wanted is None:
-        raise _refuse_existing(await repository.get(meeting_id), meeting_id)
+        raise refuse_existing(await repository.get(meeting_id), meeting_id)
     return wanted

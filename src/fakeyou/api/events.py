@@ -63,15 +63,11 @@ def _keepalive_seconds(request: Request) -> float:
     return _DEFAULT_KEEPALIVE_SECONDS if configured is None else configured
 
 
-def _owner_id(principal: Principal) -> str:
-    return principal.owner_id
-
-
 async def _owned_status(
     repository: SessionStatusRepository, meeting_id: str, principal: Principal
 ) -> SessionStatus:
     status = await repository.get(meeting_id)
-    if status is None or status.owner_id != _owner_id(principal):
+    if status is None or status.owner_id != principal.owner_id:
         raise FakeYouError(ErrorCode.API_NOT_FOUND)
     return status
 
