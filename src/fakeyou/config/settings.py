@@ -88,8 +88,26 @@ def _optional_secure_url(value: Any, info: ValidationInfo) -> Any:
     return _require_secure_endpoint(value, info)
 
 
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
+def _web_origin(value: Any, info: ValidationInfo) -> Any:
+    secured = _require_secure_endpoint(value, info)
+    parsed = urlsplit(secured)
+    if parsed.scheme.lower() not in _DEFAULT_PORTS or parsed.path not in ("", "/"):
+        raise ValueError(f"{info.field_name} must be scheme://host[:port] without a path")
+    if parsed.query or parsed.fragment or parsed.username or parsed.password:
+        raise ValueError(f"{info.field_name} must be scheme://host[:port] without a path")
+    scheme = parsed.scheme.lower()
+    origin = f"{scheme}://{(parsed.hostname or '').lower()}"
+    if parsed.port is not None and parsed.port != _DEFAULT_PORTS[scheme]:
+        origin = f"{origin}:{parsed.port}"
+    return origin
+
+
 OptionalURL = Annotated[str | None, BeforeValidator(_optional_secure_url)]
 SecureURL = Annotated[str, BeforeValidator(_require_secure_endpoint)]
+WebOrigin = Annotated[str, BeforeValidator(_web_origin)]
 
 
 def export_dotenv() -> None:
@@ -524,10 +542,11 @@ class ApiSettings(Section):
 class SignInSettings(Section):
     google_client_id: str | None = None
     google_client_secret: SecretStr | None = None
-    google_redirect_url: str = "http://127.0.0.1:8000/v1/auth/google/callback"
-    web_origin: str = "http://127.0.0.1:8000"
+    google_redirect_url: SecureURL = "http://127.0.0.1:8000/v1/auth/google/callback"
+    web_origin: WebOrigin = "http://127.0.0.1:8000"
     session_days: int = Field(default=14, gt=0, le=90)
     state_secret: SecretStr | None = None
+    open_sign_up: bool = False
 
 
 class RedisSettings(Section):

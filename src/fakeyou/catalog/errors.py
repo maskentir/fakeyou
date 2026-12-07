@@ -23,6 +23,8 @@ class ErrorCode(StrEnum):
     AUTH_GOOGLE_DISABLED = "auth.google_disabled"
     AUTH_GOOGLE_FAILED = "auth.google_failed"
     AUTH_EMAIL_UNVERIFIED = "auth.email_unverified"
+    AUTH_EMAIL_NOT_GOOGLE_MANAGED = "auth.email_not_google_managed"
+    AUTH_SIGN_UP_CLOSED = "auth.sign_up_closed"
     DATABASE_SCHEMA_OUTDATED = "database.schema_outdated"
     DATABASE_SCHEMA_DRIFT = "database.schema_drift"
     DATABASE_SCHEMA_UNVERSIONED = "database.schema_unversioned"
@@ -257,8 +259,14 @@ CATALOG: dict[ErrorCode, ErrorSpec] = {
         "Google sign-in is off; set FAKEYOU_SIGN_IN__GOOGLE_CLIENT_ID to enable it",
         ExitCode.INPUT_REJECTED,
     ),
-    ErrorCode.AUTH_GOOGLE_FAILED: ErrorSpec(
-        "Google sign-in failed: {reason}", ExitCode.INPUT_REJECTED
+    ErrorCode.AUTH_GOOGLE_FAILED: ErrorSpec("Google sign-in failed", ExitCode.INPUT_REJECTED),
+    ErrorCode.AUTH_EMAIL_NOT_GOOGLE_MANAGED: ErrorSpec(
+        "this email belongs to an existing account and Google does not manage it; "
+        "ask an admin to link the account",
+        ExitCode.INPUT_REJECTED,
+    ),
+    ErrorCode.AUTH_SIGN_UP_CLOSED: ErrorSpec(
+        "sign-up is closed; ask an admin for an account", ExitCode.INPUT_REJECTED
     ),
     ErrorCode.AUTH_EMAIL_UNVERIFIED: ErrorSpec(
         "the Google account email is not verified", ExitCode.INPUT_REJECTED

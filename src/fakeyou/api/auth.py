@@ -14,7 +14,7 @@ from fakeyou.db.accounts import Account, AccountRepository, AccountStore
 if TYPE_CHECKING:
     from fakeyou.api.ratelimit import RateLimiter
 
-SESSION_COOKIE = "fakeyou_session"
+SESSION_COOKIE = "__Host-fakeyou_session"
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
@@ -46,7 +46,7 @@ def _presented_token(authorization: str) -> str:
     return token
 
 
-def _require_web_origin(request: Request) -> None:
+def require_web_origin(request: Request) -> None:
     if request.method in _SAFE_METHODS:
         return
     settings: Settings = request.app.state.settings
@@ -61,7 +61,7 @@ async def _signed_in(request: Request, accounts: AccountRepository) -> Principal
     if authorization is not None:
         account = await accounts.token_account(_presented_token(authorization), now)
     elif session:
-        _require_web_origin(request)
+        require_web_origin(request)
         account = await accounts.session_account(session, now)
     else:
         raise FakeYouError(ErrorCode.API_UNAUTHORIZED)

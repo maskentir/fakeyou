@@ -126,6 +126,8 @@ def test_exit_code_classification_is_deliberate() -> None:
         ErrorCode.AUTH_GOOGLE_DISABLED,
         ErrorCode.AUTH_GOOGLE_FAILED,
         ErrorCode.AUTH_EMAIL_UNVERIFIED,
+        ErrorCode.AUTH_EMAIL_NOT_GOOGLE_MANAGED,
+        ErrorCode.AUTH_SIGN_UP_CLOSED,
         ErrorCode.API_TOKEN_UNKNOWN,
         ErrorCode.RECORD_RETENTION_DAYS_NOT_POSITIVE,
         ErrorCode.RECORD_ROOT_MISSING,

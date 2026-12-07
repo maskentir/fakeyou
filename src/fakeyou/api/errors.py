@@ -27,6 +27,8 @@ _API_STATUS: dict[str, int] = {
     str(ErrorCode.API_FORBIDDEN): 403,
     str(ErrorCode.API_ORIGIN_REFUSED): 403,
     str(ErrorCode.AUTH_EMAIL_UNVERIFIED): 403,
+    str(ErrorCode.AUTH_EMAIL_NOT_GOOGLE_MANAGED): 403,
+    str(ErrorCode.AUTH_SIGN_UP_CLOSED): 403,
     str(ErrorCode.AUTH_GOOGLE_FAILED): 401,
     str(ErrorCode.AUTH_GOOGLE_DISABLED): 404,
     str(ErrorCode.API_NOT_FOUND): 404,

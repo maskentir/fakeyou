@@ -51,6 +51,7 @@ dependencies = [
     "opentelemetry-api>=1.27,<2",
     "authlib==1.9.10",
     "itsdangerous>=2.2,<3",
+    "joserfc>=1.8,<2",
 ]
 
 [project.optional-dependencies]
