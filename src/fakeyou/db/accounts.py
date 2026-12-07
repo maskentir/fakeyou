@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any, Literal, Protocol
 
-from sqlalchemy import delete, exists, or_, select, update
+from sqlalchemy import delete, exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import DisconnectionError, IntegrityError, OperationalError
@@ -142,6 +142,10 @@ class AccountRepository(Protocol):
 
     async def create_twin(
         self, account_id: str, twin_id: str, display_name: str, at: datetime
+    ) -> Twin: ...
+
+    async def create_twin_within(
+        self, account_id: str, twin_id: str, display_name: str, at: datetime, *, limit: int
     ) -> Twin: ...
 
     async def twins(self, account_id: str) -> list[Twin]: ...
@@ -424,6 +428,41 @@ class AccountStore:
         try:
             with _reachable():
                 async with self._engine.begin() as connection:
+                    row = (await connection.execute(statement)).mappings().one()
+        except IntegrityError as error:
+            if _violation(error) == FOREIGN_KEY_VIOLATION:
+                raise FakeYouError(ErrorCode.ACCOUNT_UNKNOWN, account_id=account_id) from None
+            raise FakeYouError(ErrorCode.TWIN_EXISTS, twin_id=twin_id) from None
+        return _twin(row)
+
+    async def create_twin_within(
+        self, account_id: str, twin_id: str, display_name: str, at: datetime, *, limit: int
+    ) -> Twin:
+        active = (
+            select(func.count())
+            .select_from(twins)
+            .where(twins.c.account_id == account_id, twins.c.retired_at.is_(None))
+        )
+        statement = (
+            twins.insert()
+            .values(
+                twin_id=twin_id,
+                account_id=account_id,
+                display_name=_named(display_name, "twin name"),
+                created_at=at,
+            )
+            .returning(twins)
+        )
+        try:
+            with _reachable():
+                async with self._engine.begin() as connection:
+                    await connection.execute(
+                        select(func.pg_advisory_xact_lock(func.hashtext(account_id)))
+                    )
+                    if (await connection.execute(active)).scalar_one() >= limit:
+                        raise FakeYouError(
+                            ErrorCode.ACCOUNT_LIMIT_REACHED, limit=f"{limit} twins per account"
+                        )
                     row = (await connection.execute(statement)).mappings().one()
         except IntegrityError as error:
             if _violation(error) == FOREIGN_KEY_VIOLATION:

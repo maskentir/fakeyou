@@ -554,6 +554,7 @@ class SignInSettings(Section):
 class LimitSettings(Section):
     twins_per_account: int = Field(default=10, gt=0)
     live_meetings_per_account: int = Field(default=2, gt=0)
+    live_minutes_per_day: int = Field(default=480, gt=0)
     meetings_per_day: int = Field(default=20, gt=0)
     debriefs_per_day: int = Field(default=40, gt=0)
     answers_per_day: int = Field(default=200, gt=0)

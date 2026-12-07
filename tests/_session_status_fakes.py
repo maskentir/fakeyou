@@ -155,6 +155,16 @@ class MemorySessionStatus:
         self.rows.pop(meeting_id, None)
         self.payloads.pop(meeting_id, None)
 
+    async def live_seconds(self, owner_id: str, since: datetime, now: datetime) -> float:
+        total = 0.0
+        for status in self.rows.values():
+            if status.owner_id != owner_id or status.admitted_at is None:
+                continue
+            ended = status.updated_at if status.terminal else now
+            if ended > since:
+                total += (ended - max(status.admitted_at, since)).total_seconds()
+        return max(total, 0.0)
+
     async def schedule(self, meeting_id: str, scheduled_at: datetime) -> None:
         self.scheduled.setdefault(meeting_id, scheduled_at)
 

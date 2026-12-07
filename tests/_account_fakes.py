@@ -306,6 +306,13 @@ class MemoryAccounts:
             current, last_synced_at=synced, last_error=error, last_attempt_at=at
         )
 
+    async def create_twin_within(
+        self, account_id: str, twin_id: str, display_name: str, at: datetime, *, limit: int
+    ) -> Twin:
+        if len(await self.twins(account_id)) >= limit:
+            raise FakeYouError(ErrorCode.ACCOUNT_LIMIT_REACHED, limit=f"{limit} twins per account")
+        return await self.create_twin(account_id, twin_id, display_name, at)
+
 
 SEEDED_AT = datetime(2026, 10, 1, tzinfo=UTC)
 

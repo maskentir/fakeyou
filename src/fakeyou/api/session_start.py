@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, time
 from typing import Protocol
 from uuid import uuid4
 
@@ -10,6 +10,8 @@ from fakeyou.config.identifiers import parse_session_id
 from fakeyou.db.owner_model import OwnerModelSnapshot, TwinScope
 from fakeyou.db.session_status import SessionStatus, SessionStatusRepository
 from fakeyou.persistence.owner_model import FrozenOwnerModel
+
+SECONDS_PER_MINUTE = 60
 
 
 class OwnerModelSnapshots(Protocol):
@@ -73,11 +75,27 @@ class SessionStarter:
     owner_models: OwnerModelSnapshots
     longest_seconds: float
 
+    async def _within_live_minutes(self, payload: SessionCreate, now: datetime) -> SessionCreate:
+        principal = self.allowance.principal
+        if principal.is_admin:
+            return payload
+        minutes = self.allowance.limits.live_minutes_per_day
+        day = datetime.combine(now.astimezone(UTC).date(), time(), UTC)
+        used = await self.repository.live_seconds(principal.owner_id, day, now)
+        remaining = minutes * SECONDS_PER_MINUTE - used
+        if remaining < SECONDS_PER_MINUTE:
+            raise FakeYouError(
+                ErrorCode.ACCOUNT_LIMIT_REACHED, limit=f"{minutes} live minutes per day"
+            )
+        duration = min(payload.duration or self.longest_seconds, remaining)
+        return payload.model_copy(update={"duration": duration})
+
     async def start(
         self, payload: SessionCreate, stamp: StartStamp
     ) -> tuple[SessionSnapshot, SessionStatus]:
         owner_id = self.allowance.principal.owner_id
         await check_request(self.allowance, payload, self.longest_seconds)
+        payload = await self._within_live_minutes(payload, stamp.created)
         meeting_id = (
             uuid4().hex
             if payload.meeting_id is None

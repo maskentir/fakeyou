@@ -1,12 +1,16 @@
+import asyncio
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from fakeyou.api.ratelimit import FailedSignIns
+from fakeyou.catalog.errors import FakeYouError
 from fakeyou.config.settings import Settings
 from fakeyou.db.accounts import AccountStore, NewAccount
+from fakeyou.db.session_status import PhaseUpdate, SessionStatusStore
 from tests.test_api_sessions import SESSION_PAYLOAD, ApiHarness
 
 TODAY = datetime(2026, 12, 7, tzinfo=UTC).date()
@@ -150,3 +154,93 @@ async def test_a_daily_allowance_is_spent_atomically_per_day_and_kind(
 
     assert today == [True, True, False]
     assert (other_kind, tomorrow) == (True, True)
+
+
+async def test_live_minutes_cap_new_sessions_and_their_length(api: ApiHarness) -> None:
+    api.settings.limits.live_minutes_per_day = 10
+    now = datetime.now(UTC)
+    await api.status.create("earlier", "demo_owner", now, payload={})
+    await api.status.desire("earlier", "joined", now)
+    await api.status.record_phase("earlier", PhaseUpdate("admitted", now - timedelta(minutes=8)))
+
+    capped = await api.post("/v1/sessions", json=_meeting("m-1"))
+    stored = await api.store.load("m-1")
+    await api.status.record_phase("earlier", PhaseUpdate("active", now))
+    api.status.rows["earlier"] = replace(
+        api.status.rows["earlier"], admitted_at=now - timedelta(minutes=9, seconds=30)
+    )
+    refused = await api.post("/v1/sessions", json=_meeting("m-2"))
+
+    assert capped.status_code == 201
+    assert stored is not None
+    assert stored.duration is not None
+    assert 115 <= stored.duration <= 120
+    assert refused.json()["error"]["message"] == "account limit reached: 10 live minutes per day"
+
+
+async def test_an_admin_has_no_live_minutes_cap(api: ApiHarness) -> None:
+    api.settings.limits.live_minutes_per_day = 1
+    api.accounts.seed_twin("demo_admin", "admin_twin", datetime.now(UTC))
+    persona = {**SESSION_PAYLOAD["persona"], "owner_id": "demo_admin", "twin_id": "admin_twin"}
+    payload = {
+        **SESSION_PAYLOAD,
+        "owner_id": "demo_admin",
+        "twin_id": "admin_twin",
+        "persona": persona,
+        "brief": None,
+        "meeting_id": "admin-1",
+    }
+
+    response = await api.post("/v1/sessions", principal="admin", json=payload)
+    stored = await api.store.load("admin-1")
+
+    assert response.status_code == 201
+    assert stored is not None
+    assert stored.duration is None
+
+
+async def test_live_seconds_count_today_only_in_postgresql(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    sessions = SessionStatusStore(migrated_async_engine)
+    midnight = datetime(2026, 12, 8, tzinfo=UTC)
+    now = midnight + timedelta(hours=2)
+    for meeting_id in ("overnight", "ended", "live", "never"):
+        await sessions.create(meeting_id, "rani", midnight - timedelta(hours=2))
+    await sessions.record_phase("overnight", PhaseUpdate("admitted", midnight - timedelta(hours=1)))
+    await sessions.record_phase(
+        "overnight",
+        PhaseUpdate("ended", midnight + timedelta(minutes=30), terminal_reason="ended_by_host"),
+    )
+    await sessions.record_phase("ended", PhaseUpdate("admitted", midnight + timedelta(hours=1)))
+    await sessions.record_phase(
+        "ended",
+        PhaseUpdate(
+            "ended", midnight + timedelta(hours=1, minutes=10), terminal_reason="ended_by_host"
+        ),
+    )
+    await sessions.record_phase("live", PhaseUpdate("active", now - timedelta(minutes=5)))
+
+    seconds = await sessions.live_seconds("rani", midnight, now)
+
+    assert seconds == pytest.approx((30 + 10 + 5) * 60)
+
+
+async def test_parallel_twin_creates_stop_at_the_cap_in_postgresql(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    store = AccountStore(migrated_async_engine)
+    await store.create_account(NewAccount("rani", "rani@example.com", "Rani"), datetime.now(UTC))
+
+    async def attempt(index: int) -> str:
+        try:
+            await store.create_twin_within(
+                "rani", f"twin_{index}", "Twin", datetime.now(UTC), limit=2
+            )
+        except FakeYouError as refused:
+            return str(refused.code)
+        return "created"
+
+    outcomes = await asyncio.gather(*(attempt(index) for index in range(5)))
+
+    assert sorted(outcomes) == ["account.limit_reached"] * 3 + ["created"] * 2

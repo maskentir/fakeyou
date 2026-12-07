@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Literal, Protocol, cast
 
-from sqlalchemy import ColumnElement, Executable, and_, delete, func, or_, select, update
+from sqlalchemy import ColumnElement, Executable, and_, case, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import DisconnectionError, OperationalError
@@ -94,6 +94,8 @@ class SessionStatusRepository(Protocol):
     async def discard(self, meeting_id: str) -> None: ...
 
     async def join_records(self, owner_id: str, since: datetime) -> list[JoinRecord]: ...
+
+    async def live_seconds(self, owner_id: str, since: datetime, now: datetime) -> float: ...
 
     async def schedule(self, meeting_id: str, scheduled_at: datetime) -> None: ...
 
@@ -315,6 +317,24 @@ class SessionStatusStore:
             )
             for row in rows
         ]
+
+    async def live_seconds(self, owner_id: str, since: datetime, now: datetime) -> float:
+        sessions = meeting_sessions
+        ended = case(
+            (sessions.c.phase.in_(sorted(TERMINAL_PHASES)), sessions.c.updated_at), else_=now
+        )
+        started = func.greatest(sessions.c.admitted_at, since)
+        statement = select(
+            func.coalesce(func.sum(func.extract("epoch", ended - started)), 0)
+        ).where(
+            sessions.c.owner_id == owner_id,
+            sessions.c.admitted_at.is_not(None),
+            ended > since,
+        )
+        with _reachable():
+            async with self._engine.connect() as connection:
+                total = (await connection.execute(statement)).scalar_one()
+        return max(float(total), 0.0)
 
     async def schedule(self, meeting_id: str, scheduled_at: datetime) -> None:
         statement = (
