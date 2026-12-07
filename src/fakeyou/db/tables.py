@@ -19,6 +19,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     false,
+    true,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 
@@ -121,6 +122,20 @@ twins = Table(
     Column("display_name", Text, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("retired_at", DateTime(timezone=True), nullable=True),
+)
+
+
+calendar_connections = Table(
+    "calendar_connections",
+    metadata,
+    Column("account_id", Text, ForeignKey("accounts.account_id"), primary_key=True),
+    Column("refresh_token", LargeBinary, nullable=False),
+    Column("scopes", Text, nullable=False),
+    Column("connected_at", DateTime(timezone=True), nullable=False),
+    Column("auto_join", Boolean, nullable=False, server_default=true()),
+    Column("twin_id", Text, ForeignKey("twins.twin_id"), nullable=True),
+    Column("last_synced_at", DateTime(timezone=True), nullable=True),
+    Column("last_error", Text, nullable=True),
 )
 
 

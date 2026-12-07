@@ -6,6 +6,15 @@ need an account with the admin flag. The endpoint list is in the [README](../REA
 the running API serves interactive documentation at `http://127.0.0.1:8000/docs`.
 This page describes the behaviour behind the endpoints.
 
+## Calendar
+
+Google sign-in asks for read-only calendar access with offline access. When the person
+grants it, the refresh token is stored encrypted and `GET /v1/calendar` shows the
+connection; it never returns the token. `PUT /v1/calendar` turns auto-join on or off and
+picks the twin that attends (one of the account's own). `DELETE /v1/calendar` forgets
+the token; so does `DELETE /v1/me/credentials`. When Google did not return a refresh
+token (an earlier consent), sign in through `/v1/auth/google/start?consent=1`.
+
 ## Accounts, twins and tokens
 
 Every twin belongs to one account. A route that names a twin (`/v1/twins/{id}/...`, a

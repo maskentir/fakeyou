@@ -9,6 +9,7 @@ from fakeyou.db.accounts import (
     TOKEN_PREFIX,
     Account,
     ApiToken,
+    CalendarConnection,
     NewAccount,
     Twin,
     UsageKind,
@@ -25,6 +26,7 @@ class MemoryAccounts:
         self._sessions: dict[str, tuple[str, datetime, datetime | None]] = {}
         self._invites: dict[str, tuple[str, datetime]] = {}
         self.usage: dict[tuple[str, date, str], int] = {}
+        self.calendars: dict[str, CalendarConnection] = {}
 
     def seed(self, account: NewAccount, at: datetime) -> Account:
         created = Account(
@@ -217,6 +219,7 @@ class MemoryAccounts:
         for digest, session in list(self._sessions.items()):
             if session[0] == account_id and session[2] is None:
                 self._sessions[digest] = (session[0], session[1], at)
+        self.calendars.pop(account_id, None)
 
     async def spend_allowance(
         self, account_id: str, kind: UsageKind, day: date, limit: int
@@ -226,6 +229,40 @@ class MemoryAccounts:
             return False
         self.usage[key] = self.usage.get(key, 0) + 1
         return True
+
+    async def connect_calendar(
+        self, account_id: str, refresh_token: bytes, scopes: str, at: datetime
+    ) -> CalendarConnection:
+        self._known(account_id)
+        previous = self.calendars.get(account_id)
+        connection = CalendarConnection(
+            account_id=account_id,
+            refresh_token=refresh_token,
+            scopes=scopes,
+            connected_at=at,
+            auto_join=previous.auto_join if previous is not None else True,
+            twin_id=previous.twin_id if previous is not None else None,
+            last_synced_at=previous.last_synced_at if previous is not None else None,
+            last_error=None,
+        )
+        self.calendars[account_id] = connection
+        return connection
+
+    async def calendar(self, account_id: str) -> CalendarConnection | None:
+        return self.calendars.get(account_id)
+
+    async def set_calendar(
+        self, account_id: str, *, auto_join: bool, twin_id: str | None
+    ) -> CalendarConnection:
+        current = self.calendars.get(account_id)
+        if current is None:
+            raise FakeYouError(ErrorCode.CALENDAR_NOT_CONNECTED)
+        updated = replace(current, auto_join=auto_join, twin_id=twin_id)
+        self.calendars[account_id] = updated
+        return updated
+
+    async def forget_calendar(self, account_id: str) -> None:
+        self.calendars.pop(account_id, None)
 
 
 SEEDED_AT = datetime(2026, 10, 1, tzinfo=UTC)

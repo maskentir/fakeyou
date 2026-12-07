@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Literal, Protocol
 
-from sqlalchemy import exists, or_, select, update
+from sqlalchemy import delete, exists, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import DisconnectionError, IntegrityError, OperationalError
@@ -21,7 +21,14 @@ from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.settings import Settings
 from fakeyou.db.engine import configured_url, create_async_engine_for_url, require_url
 from fakeyou.db.schema import require_current_on
-from fakeyou.db.tables import account_usage, accounts, api_tokens, twins, web_sessions
+from fakeyou.db.tables import (
+    account_usage,
+    accounts,
+    api_tokens,
+    calendar_connections,
+    twins,
+    web_sessions,
+)
 
 TOKEN_PREFIX = "fyt_"
 SESSION_PREFIX = "fys_"
@@ -48,6 +55,18 @@ class Twin:
     display_name: str
     created_at: datetime
     retired_at: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
+class CalendarConnection:
+    account_id: str
+    refresh_token: bytes
+    scopes: str
+    connected_at: datetime
+    auto_join: bool
+    twin_id: str | None
+    last_synced_at: datetime | None
+    last_error: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,6 +176,18 @@ class AccountRepository(Protocol):
         self, account_id: str, kind: UsageKind, day: date, limit: int
     ) -> bool: ...
 
+    async def connect_calendar(
+        self, account_id: str, refresh_token: bytes, scopes: str, at: datetime
+    ) -> CalendarConnection: ...
+
+    async def calendar(self, account_id: str) -> CalendarConnection | None: ...
+
+    async def set_calendar(
+        self, account_id: str, *, auto_join: bool, twin_id: str | None
+    ) -> CalendarConnection: ...
+
+    async def forget_calendar(self, account_id: str) -> None: ...
+
 
 def _account(row: RowMapping) -> Account:
     return Account(
@@ -167,6 +198,19 @@ def _account(row: RowMapping) -> Account:
         google_subject=row["google_subject"],
         created_at=row["created_at"],
         last_login_at=row["last_login_at"],
+    )
+
+
+def _calendar(row: RowMapping) -> CalendarConnection:
+    return CalendarConnection(
+        account_id=row["account_id"],
+        refresh_token=row["refresh_token"],
+        scopes=row["scopes"],
+        connected_at=row["connected_at"],
+        auto_join=row["auto_join"],
+        twin_id=row["twin_id"],
+        last_synced_at=row["last_synced_at"],
+        last_error=row["last_error"],
     )
 
 
@@ -565,6 +609,11 @@ class AccountStore:
             async with self._engine.begin() as connection:
                 await connection.execute(tokens)
                 await connection.execute(sessions)
+                await connection.execute(
+                    delete(calendar_connections).where(
+                        calendar_connections.c.account_id == account_id
+                    )
+                )
 
     async def spend_allowance(
         self, account_id: str, kind: UsageKind, day: date, limit: int
@@ -583,6 +632,69 @@ class AccountStore:
             async with self._engine.begin() as connection:
                 spent = (await connection.execute(statement)).scalar_one_or_none()
         return spent is not None and spent <= limit
+
+    async def connect_calendar(
+        self, account_id: str, refresh_token: bytes, scopes: str, at: datetime
+    ) -> CalendarConnection:
+        statement = (
+            insert(calendar_connections)
+            .values(
+                account_id=account_id,
+                refresh_token=refresh_token,
+                scopes=scopes,
+                connected_at=at,
+            )
+            .on_conflict_do_update(
+                index_elements=["account_id"],
+                set_={
+                    "refresh_token": refresh_token,
+                    "scopes": scopes,
+                    "connected_at": at,
+                    "last_error": None,
+                },
+            )
+            .returning(calendar_connections)
+        )
+        try:
+            with _reachable():
+                async with self._engine.begin() as connection:
+                    row = (await connection.execute(statement)).mappings().one()
+        except IntegrityError:
+            raise FakeYouError(ErrorCode.ACCOUNT_UNKNOWN, account_id=account_id) from None
+        return _calendar(row)
+
+    async def calendar(self, account_id: str) -> CalendarConnection | None:
+        statement = select(calendar_connections).where(
+            calendar_connections.c.account_id == account_id
+        )
+        with _reachable():
+            async with self._engine.connect() as connection:
+                row = (await connection.execute(statement)).mappings().first()
+        return _calendar(row) if row is not None else None
+
+    async def set_calendar(
+        self, account_id: str, *, auto_join: bool, twin_id: str | None
+    ) -> CalendarConnection:
+        statement = (
+            update(calendar_connections)
+            .where(calendar_connections.c.account_id == account_id)
+            .values(auto_join=auto_join, twin_id=twin_id)
+            .returning(calendar_connections)
+        )
+        with _reachable():
+            async with self._engine.begin() as connection:
+                row = (await connection.execute(statement)).mappings().first()
+        if row is None:
+            raise FakeYouError(ErrorCode.CALENDAR_NOT_CONNECTED)
+        return _calendar(row)
+
+    async def forget_calendar(self, account_id: str) -> None:
+        statement = delete(calendar_connections).where(
+            calendar_connections.c.account_id == account_id
+        )
+        with _reachable():
+            async with self._engine.begin() as connection:
+                await connection.execute(statement)
 
 
 def create_account_store(settings: Settings) -> AccountStore:
