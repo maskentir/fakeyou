@@ -163,6 +163,13 @@ The running api serves interactive documentation at `http://127.0.0.1:8000/docs`
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
+| `GET` | `/v1/auth/google/start` | Sign in with Google; `/callback` sets the session cookie |
+| `POST` | `/v1/auth/logout` | End the browser session |
+| `GET` | `/v1/me` | The signed-in account and its twins |
+| `GET` `POST` | `/v1/twins` | List or create twins |
+| `DELETE` | `/v1/twins/{id}` | Retire a twin |
+| `GET` `POST` | `/v1/tokens` | List or issue personal tokens; the secret is shown once |
+| `DELETE` | `/v1/tokens/{id}` | Revoke a token |
 | `POST` | `/v1/sessions` | Register a meeting and its persona |
 | `POST` | `/v1/sessions/{id}/join` | Send the twin in |
 | `POST` | `/v1/sessions/{id}/stop` | Stop the twin |
@@ -190,6 +197,8 @@ The running api serves interactive documentation at `http://127.0.0.1:8000/docs`
 | `POST` | `/v1/sessions/{id}/forget` | Erase a meeting; `keep_record: true` erases derived memory only |
 | `POST` | `/v1/admin/memory-init` | Create Graphiti indexes |
 | `GET` | `/v1/admin/check` | Effective configuration, with secrets masked |
+| `GET` `POST` | `/v1/admin/accounts` | List accounts, or invite one by email |
+| `PUT` | `/v1/admin/accounts/{id}/admin` | Grant or withdraw the admin flag |
 
 </details>
 

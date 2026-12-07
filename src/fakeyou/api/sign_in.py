@@ -135,7 +135,7 @@ async def signed_in_account(
     account = await accounts.account_by_subject(identity.subject)
     if account is None:
         account = await accounts.account_by_email(identity.email)
-        if account is not None and not identity.google_manages_email:
+        if account is not None and account.is_admin and not identity.google_manages_email:
             raise FakeYouError(ErrorCode.AUTH_EMAIL_NOT_GOOGLE_MANAGED)
     if account is None:
         if not open_sign_up:

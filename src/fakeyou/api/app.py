@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
+from fakeyou.api.accounts import router as accounts_router
 from fakeyou.api.admin import router as admin_router
 from fakeyou.api.auth import Principal, require_admin, require_owner
 from fakeyou.api.debrief import router as debrief_router
@@ -164,6 +165,7 @@ def create_app(settings: Settings, deps: ApiDeps | None = None) -> FastAPI:
     app.include_router(admin_router)
     app.include_router(owner_model_router)
     app.include_router(sign_in_router)
+    app.include_router(accounts_router)
 
     if resolved_deps.test_routes:
 

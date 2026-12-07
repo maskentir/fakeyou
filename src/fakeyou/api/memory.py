@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict
 
 from fakeyou.api.auth import Principal, require_owner
 from fakeyou.api.overrides import stage_overrides
+from fakeyou.api.owner_model import owned_twin
 from fakeyou.api.schemas import (
     ForgetMeeting,
     ForgetStageView,
@@ -22,6 +23,7 @@ from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.identifiers import parse_session_id
 from fakeyou.config.settings import Settings
 from fakeyou.db.jobs import INGEST_KINDS, INGEST_TASK, REEMBED_TASK, JobQueue, QueuedJob
+from fakeyou.db.owner_model import TwinScope
 from fakeyou.db.session_status import SessionStatusRepository
 from fakeyou.memory.forget import ForgottenFiles, run_forget
 from fakeyou.memory.operator_access import OperatorAccess
@@ -275,13 +277,12 @@ async def forget_meeting(
 
 @router.post("/v1/twins/{twin_id}/reembeddings", status_code=202, response_model=JobView)
 async def submit_reembedding(
-    twin_id: str,
-    principal: _Owner,
+    scope: Annotated[TwinScope, Depends(owned_twin)],
     request: Request,
     store: _Snapshots,
     queue: Annotated[JobQueue | None, Depends(queued_jobs)],
 ) -> JobView:
-    owner_id = _owner_id(principal)
+    owner_id, twin_id = scope.owner_id, scope.twin_id
     await _twin_persona(store, twin_id, owner_id)
     await stage_overrides(_job_transport(request), f"twin:{twin_id}", request.headers)
     job_id = await require_jobs(queue).defer_reembed(owner_id=owner_id, twin_id=twin_id)

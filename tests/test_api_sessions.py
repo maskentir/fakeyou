@@ -151,6 +151,9 @@ class ApiHarness:
     ) -> httpx2.Response:
         return await self.client.put(path, json=json, headers=self._headers(principal, None))
 
+    async def delete(self, path: str, *, principal: str | None = "owner") -> httpx2.Response:
+        return await self.client.delete(path, headers=self._headers(principal, None))
+
     async def create_terminal_session(
         self,
         *,

@@ -35,7 +35,7 @@ def target(settings: Settings, store: OwnerModelStore) -> OwnerModelTarget:
     app = create_app(settings)
     app.dependency_overrides[owner_model] = lambda: store
     app.dependency_overrides[account_store] = lambda: accounts_for(
-        "demo_owner", ("demo_twin",), "owner-secret"
+        "demo_owner", ("demo_twin", "other_twin"), "owner-secret"
     )
     return OwnerModelTarget(SETTINGS, "demo_twin", httpx2.ASGITransport(app=app))
 

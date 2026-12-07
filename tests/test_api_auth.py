@@ -308,7 +308,7 @@ async def test_other_owner_twins_are_not_found(settings: Settings, method: str, 
             json=_valid_body(method, foreign),
         )
     assert response.status_code == 404
-    assert response.json()["error"]["code"] == "api.not_found"
+    assert response.json()["error"]["code"] == "twin.unknown"
 
 
 ADMIN_OPERATIONS: tuple[tuple[str, str], ...] = (

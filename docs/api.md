@@ -1,9 +1,24 @@
 # API reference
 
-All routes are authenticated with `Authorization: Bearer <token>`, using a personal
-account token. Admin routes need an account with the admin flag. The endpoint list is in the [README](../README.md#api);
+Routes are authenticated with `Authorization: Bearer <token>` using a personal account
+token, or with the `__Host-fakeyou_session` cookie that Google sign-in sets. Admin routes
+need an account with the admin flag. The endpoint list is in the [README](../README.md#api);
 the running API serves interactive documentation at `http://127.0.0.1:8000/docs`.
 This page describes the behaviour behind the endpoints.
+
+## Accounts, twins and tokens
+
+Every twin belongs to one account. A route that names a twin (`/v1/twins/{id}/...`, a
+session's `twin_id`, chat memory) answers `twin.unknown` (404) when the twin belongs to
+another account, is retired, or does not exist. `POST /v1/twins` mints the twin id;
+retiring a twin keeps its records. `POST /v1/tokens` returns the token secret once;
+lists show only names and dates.
+
+An admin invites people with `POST /v1/admin/accounts`. An invited account binds to the
+first verified Google account that signs in with its email. An admin account binds only
+to a Google-managed email (`gmail.com`, or a Workspace domain equal to the email's), so a
+consumer Google account opened on a company address cannot claim it. An admin cannot
+withdraw their own admin flag.
 
 ## Decision register and decision lineage
 

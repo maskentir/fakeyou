@@ -261,8 +261,8 @@ CATALOG: dict[ErrorCode, ErrorSpec] = {
     ),
     ErrorCode.AUTH_GOOGLE_FAILED: ErrorSpec("Google sign-in failed", ExitCode.INPUT_REJECTED),
     ErrorCode.AUTH_EMAIL_NOT_GOOGLE_MANAGED: ErrorSpec(
-        "this email belongs to an existing account and Google does not manage it; "
-        "ask an admin to link the account",
+        "an admin account signs in only with a Google-managed email "
+        "(gmail.com or its Workspace domain)",
         ExitCode.INPUT_REJECTED,
     ),
     ErrorCode.AUTH_SIGN_UP_CLOSED: ErrorSpec(

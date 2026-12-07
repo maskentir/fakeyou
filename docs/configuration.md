@@ -97,9 +97,9 @@ Google Cloud console, register `FAKEYOU_SIGN_IN__GOOGLE_REDIRECT_URL` as its red
 and set `FAKEYOU_SIGN_IN__GOOGLE_CLIENT_ID`, `FAKEYOU_SIGN_IN__GOOGLE_CLIENT_SECRET` and a
 random `FAKEYOU_SIGN_IN__STATE_SECRET` (it signs the short-lived sign-in cookie). Sign-in
 stays off while the client id is empty; personal tokens from `fakeyou accounts token`
-keep working either way. A first sign-in binds an account bootstrapped with the same
-email when Google manages that email (a `gmail.com` address, or a Workspace domain
-that matches the email); otherwise it creates an account and one twin, but only while
+keep working either way. A first sign-in binds an invited account with the same email;
+an admin account binds only when Google manages that email (a `gmail.com` address, or a
+Workspace domain that matches the email). Otherwise it creates an account and one twin, but only while
 `FAKEYOU_SIGN_IN__OPEN_SIGN_UP` is on. Keep open sign-up off on a reachable
 deployment until per-account limits exist. The sign-in cookies are `Secure`: Chrome
 and Firefox accept them on `http://127.0.0.1`, Safari only over https. A sign-in session

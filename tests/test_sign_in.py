@@ -131,7 +131,7 @@ async def test_a_bootstrapped_account_binds_when_google_manages_its_email(
     )
 
 
-async def test_an_email_google_does_not_manage_never_claims_an_existing_account() -> None:
+async def test_an_email_google_does_not_manage_never_claims_an_admin_account() -> None:
     accounts = MemoryAccounts()
     accounts.seed(
         NewAccount("hard_owner", "rani@example.com", "Hard Owner", is_admin=True), SEEDED_AT
@@ -146,6 +146,16 @@ async def test_an_email_google_does_not_manage_never_claims_an_existing_account(
     hard_owner = await accounts.account("hard_owner")
     assert hard_owner is not None
     assert hard_owner.google_subject is None
+
+
+async def test_an_invited_account_binds_to_any_verified_google_account_with_its_email() -> None:
+    accounts = MemoryAccounts()
+    accounts.seed(NewAccount("partner", "rani@example.com", "Partner"), SEEDED_AT)
+    consumer = RANI.model_copy(update={"hosted_domain": None})
+
+    account = await signed_in_account(accounts, consumer, AT, open_sign_up=False)
+
+    assert (account.account_id, account.google_subject) == ("partner", "google-rani")
 
 
 async def test_an_unverified_email_never_signs_in() -> None:
