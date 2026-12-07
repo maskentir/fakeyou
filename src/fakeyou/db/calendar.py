@@ -4,7 +4,19 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Protocol
 
-from sqlalchemy import ColumnElement, Select, Update, and_, case, delete, func, or_, select, update
+from sqlalchemy import (
+    ColumnElement,
+    Select,
+    Update,
+    and_,
+    case,
+    delete,
+    exists,
+    func,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.dialects.postgresql import Insert, insert
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -18,7 +30,8 @@ from fakeyou.db.engine import (
     require_url,
 )
 from fakeyou.db.schema import require_current_on
-from fakeyou.db.tables import calendar_meetings
+from fakeyou.db.tables import calendar_meetings, meeting_sessions
+from fakeyou.foundation.taxonomy import TERMINAL_PHASES
 
 SCHEDULER_LOCK = 0x43414C454E444152
 
@@ -79,6 +92,8 @@ class CalendarMeetingRepository(Protocol):
     async def settle(
         self, meeting: CalendarMeeting, meeting_id: str, outcome: str, at: datetime
     ) -> None: ...
+
+    async def release(self, meeting: CalendarMeeting, meeting_id: str, at: datetime) -> None: ...
 
     async def set_skipped(
         self, account_id: str, event_id: str, *, skipped: bool, at: datetime
@@ -203,6 +218,18 @@ class CalendarMeetingStore:
         )
         await self._execute(statement)
 
+    async def release(self, meeting: CalendarMeeting, meeting_id: str, at: datetime) -> None:
+        statement = (
+            update(calendar_meetings)
+            .where(
+                _row(meeting),
+                calendar_meetings.c.meeting_id == meeting_id,
+                calendar_meetings.c.settled_at.is_(None),
+            )
+            .values(meeting_id=None, updated_at=at)
+        )
+        await self._execute(statement)
+
     async def set_skipped(
         self, account_id: str, event_id: str, *, skipped: bool, at: datetime
     ) -> CalendarMeeting:
@@ -260,7 +287,11 @@ def _upsert(account_id: str, event: CalendarEvent, at: datetime) -> Insert:
         "updated_at": at,
     }
     statement = insert(table).values(account_id=account_id, event_id=event.event_id, **values)
-    moved = table.c.starts_at != statement.excluded.starts_at
+    in_progress = exists().where(
+        meeting_sessions.c.meeting_id == table.c.meeting_id,
+        meeting_sessions.c.phase.not_in(sorted(TERMINAL_PHASES)),
+    )
+    moved = and_(table.c.starts_at != statement.excluded.starts_at, ~in_progress)
 
     def reset(column: str) -> ColumnElement[Any]:
         return case((moved, None), else_=table.c[column])

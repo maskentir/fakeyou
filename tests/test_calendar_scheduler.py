@@ -53,9 +53,10 @@ class FakeCalendar:
 class World:
     def __init__(self, settings: Settings, source: FakeCalendar, *, leading: bool = True) -> None:
         self.accounts: MemoryAccounts = seeded_accounts()
-        self.meetings = MemoryCalendarMeetings(leading=leading)
         self.sessions = MemorySessionStatus()
+        self.meetings = MemoryCalendarMeetings(leading=leading, sessions=self.sessions)
         self.source = source
+        self.now = NOW
         self.scheduler = CalendarScheduler(
             settings,
             SchedulerPorts(
@@ -66,7 +67,12 @@ class World:
                 source=source,
                 cipher=MultiFernet([Fernet(KEY)]),
             ),
+            clock=lambda: self.now,
         )
+
+    async def tick(self, at: datetime) -> None:
+        self.now = at
+        await self.scheduler.tick()
 
     async def connect(self, *, profile: bool = True) -> None:
         sealed = Fernet(KEY).encrypt(b"1//refresh")
@@ -84,8 +90,8 @@ async def test_a_meeting_about_to_start_is_joined_once_as_the_calendar_twin(
     world = World(settings, FakeCalendar([_event("soon", 0.5), _event("later", 180)]))
     await world.connect()
 
-    await world.scheduler.tick(NOW)
-    await world.scheduler.tick(NOW + timedelta(seconds=30))
+    await world.tick(NOW)
+    await world.tick(NOW + timedelta(seconds=30))
 
     soon, later = world.row("soon"), world.row("later")
     status = await world.sessions.get(calendar_meeting_id(soon))
@@ -106,10 +112,10 @@ async def test_a_missing_join_profile_is_reported_and_retried_until_it_exists(
     world = World(settings, FakeCalendar([_event("soon", 0.5)]))
     await world.connect(profile=False)
 
-    await world.scheduler.tick(NOW)
+    await world.tick(NOW)
     reported = world.row("soon").outcome
     await world.accounts.set_join_profile("demo_owner", "demo_twin", PROFILE)
-    await world.scheduler.tick(NOW + timedelta(seconds=30))
+    await world.tick(NOW + timedelta(seconds=30))
 
     assert reported == NO_JOIN_PROFILE
     assert world.row("soon").outcome == JOINED
@@ -118,10 +124,10 @@ async def test_a_missing_join_profile_is_reported_and_retried_until_it_exists(
 async def test_a_skipped_meeting_is_left_alone(settings: Settings) -> None:
     world = World(settings, FakeCalendar([_event("soon", 0.5)]))
     await world.connect()
-    await world.scheduler.tick(NOW - timedelta(minutes=10))
+    await world.tick(NOW - timedelta(minutes=10))
     await world.meetings.set_skipped("demo_owner", "soon", skipped=True, at=NOW)
 
-    await world.scheduler.tick(NOW)
+    await world.tick(NOW)
 
     assert world.row("soon").outcome is None
     assert world.sessions.rows == {}
@@ -135,12 +141,12 @@ async def test_a_full_live_cap_is_retried_once_a_meeting_ends(settings: Settings
     await world.sessions.desire("manual", "joined", NOW)
     await world.sessions.record_phase("manual", PhaseUpdate("active", NOW))
 
-    await world.scheduler.tick(NOW)
+    await world.tick(NOW)
     refused = world.row("next")
     await world.sessions.record_phase(
         "manual", PhaseUpdate("ended", NOW, terminal_reason="stopped_by_owner")
     )
-    await world.scheduler.tick(NOW + timedelta(seconds=30))
+    await world.tick(NOW + timedelta(seconds=30))
 
     assert (refused.outcome, refused.settled_at) == (str(ErrorCode.ACCOUNT_LIMIT_REACHED), None)
     assert world.row("next").outcome == JOINED
@@ -152,12 +158,12 @@ async def test_a_session_created_before_a_crash_is_joined_without_a_second_start
 ) -> None:
     world = World(settings, FakeCalendar([_event("soon", 0.5)]))
     await world.connect()
-    await world.scheduler.tick(NOW - timedelta(minutes=10))
+    await world.tick(NOW - timedelta(minutes=10))
     meeting_id = calendar_meeting_id(world.row("soon"))
     await world.meetings.claim(world.row("soon"), meeting_id, NOW)
     await world.sessions.create(meeting_id, "demo_owner", NOW, payload={})
 
-    await world.scheduler.tick(NOW)
+    await world.tick(NOW)
 
     status = await world.sessions.get(meeting_id)
     assert status is not None
@@ -169,12 +175,12 @@ async def test_a_session_created_before_a_crash_is_joined_without_a_second_start
 async def test_a_session_the_owner_stopped_settles_without_rejoining(settings: Settings) -> None:
     world = World(settings, FakeCalendar([_event("soon", 0.5)]))
     await world.connect()
-    await world.scheduler.tick(NOW - timedelta(minutes=10))
+    await world.tick(NOW - timedelta(minutes=10))
     meeting_id = calendar_meeting_id(world.row("soon"))
     await world.sessions.create(meeting_id, "demo_owner", NOW, payload={})
     await world.sessions.desire(meeting_id, "stopped", NOW)
 
-    await world.scheduler.tick(NOW)
+    await world.tick(NOW)
 
     status = await world.sessions.get(meeting_id)
     assert status is not None
@@ -186,14 +192,17 @@ async def test_a_moved_meeting_is_joined_again_at_its_new_time(settings: Setting
     source = FakeCalendar([_event("weekly", 0.5)])
     world = World(settings, source)
     await world.connect()
-    await world.scheduler.tick(NOW)
+    await world.tick(NOW)
     first = world.row("weekly").meeting_id
+    assert first is not None
+    await world.sessions.record_phase(
+        first, PhaseUpdate("ended", NOW, terminal_reason="stopped_by_owner")
+    )
 
     source.events_to_return = [_event("weekly", 60 * 24)]
-    await world.scheduler.tick(NOW + timedelta(days=1) - timedelta(seconds=30))
+    await world.tick(NOW + timedelta(days=1) - timedelta(seconds=30))
 
     moved = world.row("weekly")
-    assert first is not None
     assert (moved.outcome, moved.meeting_id) == (JOINED, calendar_meeting_id(moved))
     assert moved.meeting_id != first
     assert len(world.sessions.rows) == 2
@@ -203,7 +212,7 @@ async def test_a_meeting_long_under_way_is_not_joined_late(settings: Settings) -
     world = World(settings, FakeCalendar([_event("office-hours", -120)]))
     await world.connect()
 
-    await world.scheduler.tick(NOW)
+    await world.tick(NOW)
 
     assert world.row("office-hours").outcome is None
     assert world.sessions.rows == {}
@@ -215,7 +224,7 @@ async def test_a_failing_calendar_records_the_error_and_backs_off(settings: Sett
     await world.connect()
 
     for seconds in (0, 30, 299, 300):
-        await world.scheduler.tick(NOW + timedelta(seconds=seconds))
+        await world.tick(NOW + timedelta(seconds=seconds))
 
     connection = await world.accounts.calendar("demo_owner")
     assert connection is not None
@@ -230,7 +239,7 @@ async def test_an_unexpected_sync_error_is_recorded_without_stopping_the_tick(
     world = World(settings, FakeCalendar([], error=RuntimeError("boom")))
     await world.connect()
 
-    await world.scheduler.tick(NOW)
+    await world.tick(NOW)
 
     connection = await world.accounts.calendar("demo_owner")
     assert connection is not None
@@ -242,7 +251,7 @@ async def test_a_token_sealed_with_an_unknown_key_is_reported(settings: Settings
     foreign = Fernet(Fernet.generate_key()).encrypt(b"1//refresh")
     await world.accounts.connect_calendar("demo_owner", foreign, SCOPES, NOW)
 
-    await world.scheduler.tick(NOW)
+    await world.tick(NOW)
 
     connection = await world.accounts.calendar("demo_owner")
     assert connection is not None
@@ -254,10 +263,42 @@ async def test_a_replica_that_is_not_leading_does_nothing(settings: Settings) ->
     world = World(settings, FakeCalendar([_event("soon", 0.5)]), leading=False)
     await world.connect()
 
-    await world.scheduler.tick(NOW)
+    await world.tick(NOW)
 
     assert world.source.calls == []
     assert world.meetings.rows == {}
+
+
+async def test_a_meeting_moved_while_the_twin_is_in_it_gets_no_second_twin(
+    settings: Settings,
+) -> None:
+    source = FakeCalendar([_event("standup", 0.5)])
+    world = World(settings, source)
+    await world.connect()
+    await world.tick(NOW)
+    first = world.row("standup").meeting_id
+    assert first is not None
+    await world.sessions.record_phase(first, PhaseUpdate("active", NOW))
+
+    source.events_to_return = [_event("standup", 10)]
+    await world.tick(NOW + timedelta(minutes=6))
+
+    assert world.row("standup").meeting_id == first
+    assert world.row("standup").outcome == JOINED
+    assert len(world.sessions.rows) == 1
+
+
+async def test_a_refused_join_without_a_session_can_still_be_skipped(settings: Settings) -> None:
+    settings.limits.meetings_per_day = 1
+    world = World(settings, FakeCalendar([_event("first", 0.2), _event("second", 0.5)]))
+    await world.connect()
+
+    await world.tick(NOW)
+    refused = world.row("second")
+    skipped = await world.meetings.set_skipped("demo_owner", "second", skipped=True, at=NOW)
+
+    assert (refused.outcome, refused.meeting_id) == (str(ErrorCode.ACCOUNT_LIMIT_REACHED), None)
+    assert skipped.skipped is True
 
 
 def test_the_calendar_meeting_id_is_stable_across_zones_and_moves_with_the_start() -> None:

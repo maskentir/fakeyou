@@ -5,12 +5,22 @@ from datetime import datetime
 
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.db.calendar import CalendarEvent, CalendarMeeting, DueWindow, SyncWindow
+from tests._session_status_fakes import MemorySessionStatus
 
 
 class MemoryCalendarMeetings:
-    def __init__(self, *, leading: bool = True) -> None:
+    def __init__(
+        self, *, leading: bool = True, sessions: MemorySessionStatus | None = None
+    ) -> None:
         self.rows: dict[tuple[str, str], CalendarMeeting] = {}
         self.lead = leading
+        self.sessions = sessions
+
+    def _in_progress(self, meeting_id: str | None) -> bool:
+        if self.sessions is None or meeting_id is None:
+            return False
+        status = self.sessions.rows.get(meeting_id)
+        return status is not None and not status.terminal
 
     async def sync(
         self, account_id: str, events: Sequence[CalendarEvent], window: SyncWindow
@@ -35,11 +45,13 @@ class MemoryCalendarMeetings:
                 outcome=None,
                 updated_at=window.at,
             )
-            if current is not None and current.starts_at == event.starts_at:
+            unmoved = current is not None and current.starts_at == event.starts_at
+            if current is not None and (unmoved or self._in_progress(current.meeting_id)):
                 fresh = replace(
                     current,
                     title=event.title,
                     meet_link=event.meet_link,
+                    starts_at=event.starts_at,
                     ends_at=event.ends_at,
                     updated_at=window.at,
                 )
@@ -94,6 +106,12 @@ class MemoryCalendarMeetings:
         current = self.rows.get(key)
         if current is not None and current.meeting_id == meeting_id:
             self.rows[key] = replace(current, outcome=outcome, settled_at=at, updated_at=at)
+
+    async def release(self, meeting: CalendarMeeting, meeting_id: str, at: datetime) -> None:
+        key = (meeting.account_id, meeting.event_id)
+        current = self.rows.get(key)
+        if current is not None and current.meeting_id == meeting_id and current.settled_at is None:
+            self.rows[key] = replace(current, meeting_id=None, updated_at=at)
 
     async def set_skipped(
         self, account_id: str, event_id: str, *, skipped: bool, at: datetime

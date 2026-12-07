@@ -12,6 +12,7 @@ from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.settings import Settings
 from fakeyou.db.accounts import AccountStore, NewAccount
 from fakeyou.db.calendar import CalendarEvent, CalendarMeetingStore, DueWindow, SyncWindow
+from fakeyou.db.session_status import PhaseUpdate, SessionStatusStore
 from tests._calendar_fakes import MemoryCalendarMeetings
 from tests._error_support import message_pattern
 from tests.test_api_sessions import ApiHarness
@@ -188,6 +189,8 @@ async def test_calendar_meetings_claim_settle_move_and_skip_in_postgresql(
     [still_due] = await store.due(due_now)
     await store.settle(due, "cal_1", "joined", AT)
     settled_due = await store.due(due_now)
+    await store.sync("rani", [_event("standup", 1), _event("review", 120)], window)
+    unmoved = next(m for m in await store.upcoming("rani", AT) if m.event_id == "standup")
     await store.sync("rani", [_event("standup", 60 * 23), _event("review", 120)], window)
     moved = next(m for m in await store.upcoming("rani", AT) if m.event_id == "standup")
     skipped = await store.set_skipped("rani", "review", skipped=True, at=AT)
@@ -197,9 +200,56 @@ async def test_calendar_meetings_claim_settle_move_and_skip_in_postgresql(
     assert (claimed, stolen) == (True, False)
     assert (still_due.event_id, still_due.outcome) == ("standup", "account.limit_reached")
     assert settled_due == []
+    assert (unmoved.meeting_id, unmoved.outcome, unmoved.settled_at) == ("cal_1", "joined", AT)
     assert (moved.meeting_id, moved.outcome, moved.settled_at) == (None, None, None)
     assert skipped.skipped is True
     assert kept == ["review"]
+
+
+async def test_a_meeting_moved_while_its_session_runs_keeps_that_session(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    accounts = AccountStore(migrated_async_engine)
+    await accounts.create_account(NewAccount("rani", "rani@example.com", "Rani"), AT)
+    sessions = SessionStatusStore(migrated_async_engine)
+    store = CalendarMeetingStore(migrated_async_engine)
+    window = SyncWindow(AT, AT + timedelta(days=1), AT)
+    await store.sync("rani", [_event("standup", 1)], window)
+    [due] = await store.due(DueWindow(AT, timedelta(minutes=2), timedelta(minutes=5)))
+    await store.claim(due, "cal_live", AT)
+    await sessions.create("cal_live", "rani", AT)
+    await store.settle(due, "cal_live", "joined", AT)
+
+    await store.sync("rani", [_event("standup", 15)], window)
+    kept = (await store.upcoming("rani", AT))[0]
+    await sessions.record_phase(
+        "cal_live", PhaseUpdate("ended", AT, terminal_reason="stopped_by_owner")
+    )
+    await store.sync("rani", [_event("standup", 30)], window)
+    reset = (await store.upcoming("rani", AT))[0]
+
+    assert (kept.meeting_id, kept.settled_at, kept.starts_at) == (
+        "cal_live",
+        AT,
+        AT + timedelta(minutes=15),
+    )
+    assert (reset.meeting_id, reset.settled_at) == (None, None)
+
+
+async def test_a_released_claim_lets_the_owner_skip_again(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    accounts = AccountStore(migrated_async_engine)
+    await accounts.create_account(NewAccount("rani", "rani@example.com", "Rani"), AT)
+    store = CalendarMeetingStore(migrated_async_engine)
+    await store.sync("rani", [_event("standup", 1)], SyncWindow(AT, AT + timedelta(days=1), AT))
+    [due] = await store.due(DueWindow(AT, timedelta(minutes=2), timedelta(minutes=5)))
+    await store.claim(due, "cal_1", AT)
+
+    await store.release(due, "cal_1", AT)
+    skipped = await store.set_skipped("rani", "standup", skipped=True, at=AT)
+
+    assert (skipped.skipped, skipped.meeting_id) == (True, None)
 
 
 async def test_a_meeting_claimed_for_joining_can_no_longer_be_skipped(

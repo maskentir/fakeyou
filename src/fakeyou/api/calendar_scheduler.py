@@ -1,7 +1,8 @@
 import asyncio
 import hashlib
 import logging
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from functools import partial
 
@@ -69,22 +70,23 @@ class SchedulerPorts:
 class CalendarScheduler:
     settings: Settings
     ports: SchedulerPorts
+    clock: Callable[[], datetime] = field(default=partial(datetime.now, UTC))
 
     async def run_forever(self) -> None:
         while True:
-            _ticked, error = await capture_error(partial(self.tick, datetime.now(UTC)))
+            _ticked, error = await capture_error(self.tick)
             if error is not None:
                 logger.error("calendar tick failed: %s", type(error).__name__, exc_info=error)
             await asyncio.sleep(self.settings.calendar.tick_seconds)
 
-    async def tick(self, now: datetime) -> None:
+    async def tick(self) -> None:
         async with self.ports.meetings.leading() as leading:
             if not leading:
                 return
-            await self._start_due(now)
+            await self._start_due(self.clock())
             for connection in await self.ports.accounts.auto_join_calendars():
-                await self._isolated_sync(connection, now)
-            await self._start_due(now)
+                await self._isolated_sync(connection, self.clock())
+                await self._start_due(self.clock())
 
     async def _start_due(self, now: datetime) -> None:
         calendar = self.settings.calendar
@@ -149,6 +151,8 @@ class CalendarScheduler:
         try:
             outcome = await self._join(meeting, meeting_id, attendance, now)
         except FakeYouError as error:
+            if await self.ports.sessions.get(meeting_id) is None:
+                await self.ports.meetings.release(meeting, meeting_id, now)
             await self.ports.meetings.record_outcome(meeting, str(error.code), now)
             return
         await self.ports.meetings.settle(meeting, meeting_id, outcome, now)
