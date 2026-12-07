@@ -116,6 +116,29 @@ class SessionCreate(BaseModel):
         return self
 
 
+class JoinProfile(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
+
+    persona: PersonaProfile
+    twin_name: str | None = None
+    lobby_timeout: float | None = None
+    duration: float | None = None
+    audio: bool = True
+    initial_speech: str | None = None
+    conversation: bool = False
+    memory: bool = False
+    wake_phrase: str | None = None
+    barge_in: bool = False
+    participant_policy_enabled: bool = True
+    participant_evidence_enabled: bool = False
+
+    def request_for(
+        self, *, link: str, meeting_id: str | None, owner_id: str, twin_id: str
+    ) -> SessionCreate:
+        fields = {**self.model_dump(mode="json"), "link": link, "meeting_id": meeting_id}
+        return SessionCreate.model_validate({**fields, "owner_id": owner_id, "twin_id": twin_id})
+
+
 class SessionSnapshot(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 

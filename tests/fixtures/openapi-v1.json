@@ -121,6 +121,11 @@
     "/v1/twins/{twin_id}": [
       "delete"
     ],
+    "/v1/twins/{twin_id}/join-profile": [
+      "delete",
+      "get",
+      "put"
+    ],
     "/v1/twins/{twin_id}/owner-model": [
       "get",
       "post"
@@ -188,6 +193,8 @@
     "InvitationView",
     "IssuedTokenView",
     "JobView",
+    "JoinProfile-Input",
+    "JoinProfile-Output",
     "LineageAccountingView",
     "LineageComparisonView",
     "LineageImport",
@@ -204,7 +211,8 @@
     "OwnerModelItemBody",
     "OwnerModelRevisionView",
     "OwnerModelView",
-    "PersonaProfile",
+    "PersonaProfile-Input",
+    "PersonaProfile-Output",
     "ProposalEvidenceView",
     "ReviewTallyView",
     "RevisionEvidenceView",

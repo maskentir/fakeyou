@@ -92,15 +92,11 @@ def _now(request: Request) -> str:
     return now_iso()
 
 
-def _owner_id(principal: Principal) -> str:
-    return principal.owner_id
-
-
 async def _owned_snapshot(
     store: SessionStore, meeting_id: str, principal: Principal
 ) -> SessionSnapshot:
     snapshot = await store.load(meeting_id)
-    if snapshot is None or snapshot.owner_id != _owner_id(principal):
+    if snapshot is None or snapshot.owner_id != principal.owner_id:
         raise FakeYouError(ErrorCode.API_NOT_FOUND)
     return snapshot
 
@@ -128,7 +124,7 @@ def _meeting_access(
         else None
     )
     return OperatorAccess(
-        OperatorIdentity(persona_path, _owner_id(principal), snapshot.twin_id),
+        OperatorIdentity(persona_path, principal.owner_id, snapshot.twin_id),
         settings,
         partial(open_persona_memory, settings),
     )
@@ -234,7 +230,7 @@ async def read_job(
         )
     if queued.task != REEMBED_TASK:
         raise FakeYouError(ErrorCode.API_NOT_FOUND)
-    owner_id = _owner_id(principal)
+    owner_id = principal.owner_id
     if queued.args.get("owner_id") != owner_id:
         raise FakeYouError(ErrorCode.API_NOT_FOUND)
     await _twin_persona(store, str(queued.args.get("twin_id", "")), owner_id)

@@ -215,3 +215,24 @@ async def test_the_last_admin_cannot_lose_the_flag(migrated_async_engine: AsyncE
     plain = await store.set_admin("rani", is_admin=False)
 
     assert (demoted.is_admin, plain.is_admin) == (False, False)
+
+
+async def test_a_join_profile_round_trips_and_needs_an_active_owned_twin(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    store = AccountStore(migrated_async_engine)
+    await store.create_account(RANI, NOW)
+    await store.create_account(ADI, NOW)
+    await store.create_twin("rani", "rani_twin", "Rani Twin", NOW)
+
+    saved = await store.set_join_profile("rani", "rani_twin", {"audio": True})
+    with pytest.raises(FakeYouError, match=message_pattern(ErrorCode.TWIN_UNKNOWN)):
+        await store.set_join_profile("adi", "rani_twin", {"audio": False})
+    await store.retire_twin("rani", "rani_twin", LATER)
+    with pytest.raises(FakeYouError, match=message_pattern(ErrorCode.TWIN_UNKNOWN)):
+        await store.set_join_profile("rani", "rani_twin", None)
+
+    assert saved.join_profile == {"audio": True}
+    retired = await store.twin("rani_twin")
+    assert retired is not None
+    assert retired.join_profile == {"audio": True}

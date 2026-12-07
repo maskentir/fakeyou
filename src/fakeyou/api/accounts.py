@@ -16,6 +16,8 @@ from fakeyou.api.auth import (
 )
 from fakeyou.api.calendar import release_calendar
 from fakeyou.api.limits import Spender
+from fakeyou.api.schemas import JoinProfile
+from fakeyou.api.session_start import verify_identity
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.identifiers import IDENTIFIER_BODY
 from fakeyou.db.accounts import Account, AccountRepository, NewAccount
@@ -166,6 +168,43 @@ async def retire_twin(
 ) -> TwinView:
     retired = await owner.accounts.retire_twin(owner.principal.owner_id, twin_id, _now())
     return TwinView.model_validate(retired)
+
+
+PROFILE_CHECK_LINK = "https://meet.google.com/aaa-bbbb-ccc"
+
+
+@router.get("/v1/twins/{twin_id}/join-profile", response_model=JoinProfile)
+async def read_join_profile(
+    twin_id: _TwinId, owner: Annotated[OwnerContext, Depends(owner_context)]
+) -> JoinProfile:
+    await owner.require_twin(twin_id, allow_retired=True)
+    twin = await owner.accounts.twin(twin_id)
+    if twin is None or twin.join_profile is None:
+        raise FakeYouError(ErrorCode.TWIN_JOIN_PROFILE_MISSING, twin_id=twin_id)
+    return JoinProfile.model_validate(twin.join_profile)
+
+
+@router.put("/v1/twins/{twin_id}/join-profile", response_model=JoinProfile)
+async def save_join_profile(
+    twin_id: _TwinId, body: JoinProfile, owner: Annotated[OwnerContext, Depends(owner_context)]
+) -> JoinProfile:
+    owner_id = owner.principal.owner_id
+    await owner.require_twin(twin_id)
+    request = body.request_for(
+        link=PROFILE_CHECK_LINK, meeting_id=None, owner_id=owner_id, twin_id=twin_id
+    )
+    verify_identity(request, owner_id)
+    await owner.accounts.set_join_profile(owner_id, twin_id, body.model_dump(mode="json"))
+    return body
+
+
+@router.delete("/v1/twins/{twin_id}/join-profile", status_code=204)
+async def drop_join_profile(
+    twin_id: _TwinId, owner: Annotated[OwnerContext, Depends(owner_context)]
+) -> Response:
+    await owner.require_twin(twin_id)
+    await owner.accounts.set_join_profile(owner.principal.owner_id, twin_id, None)
+    return Response(status_code=204)
 
 
 @router.get("/v1/tokens", response_model=list[TokenView])

@@ -168,6 +168,7 @@ The running api serves interactive documentation at `http://127.0.0.1:8000/docs`
 | `GET` | `/v1/me` | The signed-in account and its twins |
 | `GET` `POST` | `/v1/twins` | List or create twins |
 | `DELETE` | `/v1/twins/{id}` | Retire a twin |
+| `GET` `PUT` `DELETE` | `/v1/twins/{id}/join-profile` | How the twin joins meetings it is sent to on its own |
 | `GET` `POST` | `/v1/tokens` | List or issue personal tokens; the secret is shown once |
 | `DELETE` | `/v1/tokens/{id}` | Revoke a token |
 | `DELETE` | `/v1/me/credentials` | Revoke every token and browser session of the account |

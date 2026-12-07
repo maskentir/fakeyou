@@ -363,10 +363,6 @@ _Owner = Annotated[Principal, Depends(require_owner)]
 _Snapshots = Annotated[SessionStore, Depends(snapshot_store)]
 
 
-def _owner_id(principal: Principal) -> str:
-    return principal.owner_id
-
-
 async def _scopes(store: SessionStore, owner_id: str) -> list[MeetingScope]:
     return [
         MeetingScope(
@@ -399,7 +395,7 @@ async def list_decisions(
     store: _Snapshots,
     filters: Annotated[DecisionFilter, Query()],
 ) -> DecisionRegisterView:
-    owner_id = _owner_id(principal)
+    owner_id = principal.owner_id
     register = await asyncio.to_thread(
         build_register, await _scopes(store, owner_id), _record_paths(request), filters.query()
     )
@@ -424,7 +420,7 @@ async def read_decision_lineage(
     record_id: str,
     filters: Annotated[LineageFilter, Query()],
 ) -> DecisionLineageView:
-    owner_id = _owner_id(principal)
+    owner_id = principal.owner_id
     view = await asyncio.to_thread(
         load_record_view, await _scopes(store, owner_id), _record_paths(request), record_id
     )
@@ -458,7 +454,7 @@ async def import_decision_lineage(
     meeting_id: str,
     document: LineageImport,
 ) -> LineageImported:
-    owner_id = _owner_id(principal)
+    owner_id = principal.owner_id
     if document.meeting_id != meeting_id:
         raise FakeYouError(ErrorCode.INPUT_INVALID, reason="lineage_scope_mismatch")
     publication = await asyncio.to_thread(
@@ -490,7 +486,7 @@ class OwnerRecords:
 
 async def owner_records(request: Request, principal: _Owner, store: _Snapshots) -> OwnerRecords:
     return OwnerRecords(
-        await _scopes(store, _owner_id(principal)), _record_paths(request), _now(request)
+        await _scopes(store, principal.owner_id), _record_paths(request), _now(request)
     )
 
 

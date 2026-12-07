@@ -35,6 +35,7 @@ _API_STATUS: dict[str, int] = {
     str(ErrorCode.ACCOUNT_UNKNOWN): 404,
     str(ErrorCode.TWIN_UNKNOWN): 404,
     str(ErrorCode.CALENDAR_NOT_CONNECTED): 404,
+    str(ErrorCode.TWIN_JOIN_PROFILE_MISSING): 404,
     str(ErrorCode.API_TOKEN_UNKNOWN): 404,
     str(ErrorCode.OWNER_MODEL_ITEM_UNKNOWN): 404,
     str(ErrorCode.API_RATE_LIMITED): 429,

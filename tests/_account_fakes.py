@@ -1,6 +1,7 @@
 import uuid
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
+from typing import Any
 
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.db.accounts import (
@@ -278,6 +279,16 @@ class MemoryAccounts:
 
     async def forget_calendar(self, account_id: str) -> None:
         self.calendars.pop(account_id, None)
+
+    async def set_join_profile(
+        self, account_id: str, twin_id: str, profile: dict[str, Any] | None
+    ) -> Twin:
+        twin = self._twins.get(twin_id)
+        if twin is None or twin.account_id != account_id or twin.retired_at is not None:
+            raise FakeYouError(ErrorCode.TWIN_UNKNOWN, twin_id=twin_id)
+        updated = replace(twin, join_profile=profile)
+        self._twins[twin_id] = updated
+        return updated
 
 
 SEEDED_AT = datetime(2026, 10, 1, tzinfo=UTC)

@@ -1,0 +1,84 @@
+from dataclasses import dataclass
+from datetime import datetime
+from uuid import uuid4
+
+from fakeyou.api.limits import Allowance
+from fakeyou.api.schemas import SessionCreate, SessionSnapshot, build_snapshot
+from fakeyou.catalog.errors import ErrorCode, FakeYouError
+from fakeyou.config.identifiers import parse_session_id
+from fakeyou.db.owner_model import OwnerModelRepository, TwinScope
+from fakeyou.db.session_status import SessionStatus, SessionStatusRepository
+from fakeyou.persistence.owner_model import FrozenOwnerModel
+
+
+def refuse_existing(status: SessionStatus | None, meeting_id: str) -> FakeYouError:
+    if status is not None and status.terminal:
+        return FakeYouError(ErrorCode.MEETING_ALREADY_ENDED, meeting_id=meeting_id)
+    return FakeYouError(ErrorCode.MEETING_UNFINISHED_SESSION, meeting_id=meeting_id)
+
+
+def verify_identity(create: SessionCreate, owner_id: str) -> None:
+    if create.owner_id != owner_id:
+        raise FakeYouError(ErrorCode.PERSONA_IDENTITY_MISMATCH)
+    if create.persona is not None and (
+        create.persona.owner_id != create.owner_id or create.persona.twin_id != create.twin_id
+    ):
+        raise FakeYouError(ErrorCode.PERSONA_IDENTITY_MISMATCH)
+    if create.brief is not None and (
+        create.brief.owner_id != create.owner_id or create.brief.twin_id != create.twin_id
+    ):
+        raise FakeYouError(ErrorCode.MEETING_BRIEF_SCOPE_MISMATCH)
+
+
+@dataclass(frozen=True, slots=True)
+class StartStamp:
+    at: str
+    created: datetime
+    trace_id: str
+    keys_supplied: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class SessionStarter:
+    allowance: Allowance
+    repository: SessionStatusRepository
+    owner_models: OwnerModelRepository
+    longest_seconds: float
+
+    async def start(
+        self, payload: SessionCreate, stamp: StartStamp
+    ) -> tuple[SessionSnapshot, SessionStatus]:
+        owner = self.allowance.owner
+        owner_id = owner.principal.owner_id
+        verify_identity(payload, owner_id)
+        await owner.require_twin(payload.twin_id)
+        if payload.duration is not None:
+            self.allowance.require_within(
+                payload.duration, self.longest_seconds, "seconds per meeting"
+            )
+        meeting_id = (
+            uuid4().hex
+            if payload.meeting_id is None
+            else parse_session_id(payload.meeting_id, field="meeting_id")
+        )
+        frozen = await self.owner_models.snapshot(TwinScope(owner_id, payload.twin_id))
+        snapshot = build_snapshot(
+            payload,
+            meeting_id=meeting_id,
+            at=stamp.at,
+            keys_supplied=stamp.keys_supplied,
+            owner_model=FrozenOwnerModel.of(frozen),
+        ).with_trace_id(stamp.trace_id)
+        status = await self.repository.create(
+            meeting_id, owner_id, stamp.created, payload=snapshot.model_dump(mode="json")
+        )
+        if status is None:
+            existing = await self.repository.get(meeting_id)
+            visible = existing if existing is not None and existing.owner_id == owner_id else None
+            raise refuse_existing(visible, meeting_id)
+        try:
+            await self.allowance.spend("meeting")
+        except FakeYouError:
+            await self.repository.discard(meeting_id)
+            raise
+        return snapshot, status

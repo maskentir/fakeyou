@@ -70,15 +70,11 @@ def _overrides(request: Request) -> DebriefOverrides:
     return cast(DebriefOverrides, shared_stream_transport(request))
 
 
-def _owner_id(principal: Principal) -> str:
-    return principal.owner_id
-
-
 async def _owned_snapshot(
     store: SessionStore, meeting_id: str, principal: Principal
 ) -> SessionSnapshot:
     snapshot = await store.load(meeting_id)
-    if snapshot is None or snapshot.owner_id != _owner_id(principal):
+    if snapshot is None or snapshot.owner_id != principal.owner_id:
         raise FakeYouError(ErrorCode.API_NOT_FOUND)
     return snapshot
 
