@@ -64,7 +64,11 @@ exported and forgotten. Retiring a twin stops every session it has not finished,
 re-embedding jobs already queued for it are skipped.
 `POST /v1/twins` mints the twin id. `POST /v1/tokens` returns the token secret once; lists
 show only names and dates. `DELETE /v1/me/credentials` revokes every token and browser
-session of the account, for when a token leaks. `GET /v1/me/usage` reports what the
+session of the account, for when a token leaks; issuing a token or session, connecting a
+calendar and revoking everything take the same per-account lock, and issuing a token
+re-checks under that lock that the credential which asked for it is still live — a token
+issued before the revoke is revoked by it, and a revoked credential cannot mint a
+replacement while queuing behind it. `GET /v1/me/usage` reports what the
 account spent today (UTC) against each daily limit; admin accounts are not metered, and
 the view says so.
 
