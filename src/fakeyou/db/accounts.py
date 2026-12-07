@@ -7,10 +7,11 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime, timedelta
-from typing import Protocol
+from datetime import date, datetime, timedelta
+from typing import Literal, Protocol
 
 from sqlalchemy import exists, or_, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import DisconnectionError, IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -20,11 +21,13 @@ from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.settings import Settings
 from fakeyou.db.engine import configured_url, create_async_engine_for_url, require_url
 from fakeyou.db.schema import require_current_on
-from fakeyou.db.tables import accounts, api_tokens, twins, web_sessions
+from fakeyou.db.tables import account_usage, accounts, api_tokens, twins, web_sessions
 
 TOKEN_PREFIX = "fyt_"
 SESSION_PREFIX = "fys_"
 INVITE_PREFIX = "fyi_"
+
+UsageKind = Literal["meeting", "debrief", "answer", "lineage", "ingestion", "reembed"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,6 +152,10 @@ class AccountRepository(Protocol):
     async def invited_account(self, secret: str, at: datetime) -> Account | None: ...
 
     async def revoke_credentials(self, account_id: str, at: datetime) -> None: ...
+
+    async def spend_allowance(
+        self, account_id: str, kind: UsageKind, day: date, limit: int
+    ) -> bool: ...
 
 
 def _account(row: RowMapping) -> Account:
@@ -558,6 +565,24 @@ class AccountStore:
             async with self._engine.begin() as connection:
                 await connection.execute(tokens)
                 await connection.execute(sessions)
+
+    async def spend_allowance(
+        self, account_id: str, kind: UsageKind, day: date, limit: int
+    ) -> bool:
+        statement = (
+            insert(account_usage)
+            .values(account_id=account_id, day=day, kind=kind, count=1)
+            .on_conflict_do_update(
+                index_elements=["account_id", "day", "kind"],
+                set_={"count": account_usage.c.count + 1},
+                where=account_usage.c.count < limit,
+            )
+            .returning(account_usage.c.count)
+        )
+        with _reachable():
+            async with self._engine.begin() as connection:
+                spent = (await connection.execute(statement)).scalar_one_or_none()
+        return spent is not None and spent <= limit
 
 
 def create_account_store(settings: Settings) -> AccountStore:

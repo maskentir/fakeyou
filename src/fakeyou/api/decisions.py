@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 
 from fakeyou.api.auth import Principal, require_owner
+from fakeyou.api.limits import Spender
 from fakeyou.api.sessions import SessionStore, now_iso, snapshot_store
 from fakeyou.api.status import queued_jobs, require_jobs
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
@@ -523,12 +524,14 @@ async def suggest_decision_lineage(
     owner: Annotated[OwnerRecords, Depends(owner_records)],
     meeting_id: str,
     queue: Annotated[JobQueue | None, Depends(queued_jobs)],
+    spender: Spender,
 ) -> LineageQueued:
     if not any(scope.meeting_id == meeting_id for scope in owner.scopes):
         raise FakeYouError(ErrorCode.API_NOT_FOUND)
     settings: Settings = request.app.state.settings
     if not settings.lineage.enabled:
         raise FakeYouError(ErrorCode.DECISION_LINEAGE_DISABLED)
+    await spender.spend("lineage")
     job_id = await require_jobs(queue).defer_lineage(meeting_id=meeting_id)
     return LineageQueued(meeting_id=meeting_id, status="queued", job_id=job_id)
 
@@ -539,12 +542,14 @@ async def backfill_decision_approval_flags(
     owner: Annotated[OwnerRecords, Depends(owner_records)],
     meeting_id: str,
     queue: Annotated[JobQueue | None, Depends(queued_jobs)],
+    spender: Spender,
 ) -> LineageQueued:
     if not any(scope.meeting_id == meeting_id for scope in owner.scopes):
         raise FakeYouError(ErrorCode.API_NOT_FOUND)
     settings: Settings = request.app.state.settings
     if not settings.lineage.enabled:
         raise FakeYouError(ErrorCode.DECISION_LINEAGE_DISABLED)
+    await spender.spend("lineage")
     job_id = await require_jobs(queue).defer_approval_backfill(meeting_id=meeting_id)
     return LineageQueued(meeting_id=meeting_id, status="queued", job_id=job_id)
 
@@ -642,7 +647,9 @@ async def ask_decisions(
     owner: Annotated[OwnerRecords, Depends(owner_records)],
     body: DecisionQuestion,
     ports: Annotated[AnswerPorts, Depends(decision_answer_ports)],
+    spender: Spender,
 ) -> DecisionAnswerView:
+    await spender.spend("answer")
     answer, error = await capture_error(
         partial(answer_question, owner.scopes, owner.record_path_for, body.question, ports)
     )

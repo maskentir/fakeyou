@@ -549,6 +549,18 @@ class SignInSettings(Section):
     open_sign_up: bool = False
 
 
+class LimitSettings(Section):
+    twins_per_account: int = Field(default=10, gt=0)
+    live_meetings_per_account: int = Field(default=2, gt=0)
+    meetings_per_day: int = Field(default=20, gt=0)
+    debriefs_per_day: int = Field(default=40, gt=0)
+    answers_per_day: int = Field(default=200, gt=0)
+    lineage_runs_per_day: int = Field(default=40, gt=0)
+    ingestions_per_day: int = Field(default=40, gt=0)
+    reembeds_per_day: int = Field(default=5, gt=0)
+    failed_sign_ins_per_minute: int = Field(default=30, gt=0)
+
+
 class RedisSettings(Section):
     url: SecretStr | None = None
     stream_max_len: int = Field(default=10000, gt=0)
@@ -589,6 +601,7 @@ class Configuration(Section):
     perception: PerceptionSettings = Field(default_factory=PerceptionSettings)
     api: ApiSettings = Field(default_factory=ApiSettings)
     sign_in: SignInSettings = Field(default_factory=SignInSettings)
+    limits: LimitSettings = Field(default_factory=LimitSettings)
     transport: TransportSettings = Field(default_factory=TransportSettings)
 
     @model_validator(mode="after")

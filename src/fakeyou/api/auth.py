@@ -12,7 +12,7 @@ from fakeyou.config.settings import Settings
 from fakeyou.db.accounts import Account, AccountRepository, AccountStore
 
 if TYPE_CHECKING:
-    from fakeyou.api.ratelimit import RateLimiter
+    from fakeyou.api.ratelimit import FailedSignIns, RateLimiter
 
 SESSION_COOKIE = "__Host-fakeyou_session"
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -39,10 +39,10 @@ async def account_store(request: Request) -> AccountRepository:
 _Accounts = Annotated[AccountRepository, Depends(account_store)]
 
 
-def _presented_token(authorization: str) -> str:
+def _presented_token(authorization: str) -> str | None:
     scheme, separator, token = authorization.partition(" ")
     if not separator or scheme != "Bearer" or not token:
-        raise FakeYouError(ErrorCode.API_UNAUTHORIZED)
+        return None
     return token
 
 
@@ -54,17 +54,31 @@ def require_web_origin(request: Request) -> None:
         raise FakeYouError(ErrorCode.API_ORIGIN_REFUSED)
 
 
-async def _signed_in(request: Request, accounts: AccountRepository) -> Principal:
-    now = datetime.now(UTC)
+async def _presented_account(
+    request: Request, accounts: AccountRepository, failures: FailedSignIns
+) -> Account | None:
     authorization = request.headers.get("authorization")
     session = request.cookies.get(SESSION_COOKIE)
-    if authorization is not None:
-        account = await accounts.token_account(_presented_token(authorization), now)
-    elif session:
-        require_web_origin(request)
-        account = await accounts.session_account(session, now)
-    else:
+    if authorization is None and not session:
         raise FakeYouError(ErrorCode.API_UNAUTHORIZED)
+    address = request.client.host if request.client is not None else "unknown"
+    failures.check(address, at=time.monotonic())
+    now = datetime.now(UTC)
+    account: Account | None = None
+    if authorization is not None:
+        token = _presented_token(authorization)
+        if token is not None:
+            account = await accounts.token_account(token, now)
+    else:
+        require_web_origin(request)
+        account = await accounts.session_account(session or "", now)
+    if account is None:
+        failures.record(address, at=time.monotonic())
+    return account
+
+
+async def _signed_in(request: Request, accounts: AccountRepository) -> Principal:
+    account = await _presented_account(request, accounts, request.app.state.failed_sign_ins)
     if account is None:
         raise FakeYouError(ErrorCode.API_UNAUTHORIZED)
     principal = Principal.of(account)
@@ -104,9 +118,13 @@ class OwnerContext:
             raise FakeYouError(ErrorCode.TWIN_UNKNOWN, twin_id=twin_id)
 
 
-async def owner_context(request: Request, accounts: _Accounts) -> OwnerContext:
-    return OwnerContext(await _signed_in(request, accounts), accounts)
+async def owner_context(
+    principal: Annotated[Principal, Depends(require_owner)], accounts: _Accounts
+) -> OwnerContext:
+    return OwnerContext(principal, accounts)
 
 
-async def admin_context(request: Request, accounts: _Accounts) -> OwnerContext:
-    return OwnerContext(await require_admin(request, accounts), accounts)
+async def admin_context(
+    principal: Annotated[Principal, Depends(require_admin)], accounts: _Accounts
+) -> OwnerContext:
+    return OwnerContext(principal, accounts)

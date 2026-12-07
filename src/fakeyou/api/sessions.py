@@ -7,7 +7,8 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Request, Response
 
-from fakeyou.api.auth import OwnerContext, Principal, owner_context, require_owner
+from fakeyou.api.auth import Principal, require_owner
+from fakeyou.api.limits import Spender
 from fakeyou.api.overrides import overrides_from_headers, stage_overrides
 from fakeyou.api.owner_model import owner_model
 from fakeyou.api.schemas import (
@@ -151,14 +152,16 @@ _Snapshots = Annotated[SessionStore, Depends(snapshot_store)]
 @router.post("", status_code=201, response_model=SessionView)
 async def start_session(
     payload: SessionCreate,
-    owner: Annotated[OwnerContext, Depends(owner_context)],
+    spender: Spender,
     request: Request,
     repository: _Repository,
     owner_models: _OwnerModel,
 ) -> SessionView:
+    owner = spender.owner
     owner_id = _owner_id(owner.principal)
     _verify_identity(payload, owner_id)
     await owner.require_twin(payload.twin_id)
+    await spender.spend("meeting")
     meeting_id = (
         uuid4().hex
         if payload.meeting_id is None
@@ -188,14 +191,23 @@ async def start_session(
 @router.post("/{meeting_id}/join", status_code=202, response_model=SessionView)
 async def join_session(
     meeting_id: str,
-    owner: Annotated[OwnerContext, Depends(owner_context)],
+    spender: Spender,
     repository: _Repository,
     store: _Snapshots,
 ) -> SessionView:
+    owner = spender.owner
     snapshot, status = await _owned_session(repository, store, meeting_id, owner.principal)
     if status.terminal or status.desired_state == "joined":
         raise _refuse_existing(status, meeting_id)
     await owner.require_twin(snapshot.twin_id)
+    live = [
+        other
+        for other in await repository.list_for(owner.principal.owner_id)
+        if other.desired_state == "joined" and not other.terminal
+    ]
+    spender.require_below(
+        len(live), spender.limits.live_meetings_per_account, "live meetings at once"
+    )
     wanted = await _desire(repository, meeting_id, "joined")
     return _view(snapshot, wanted)
 

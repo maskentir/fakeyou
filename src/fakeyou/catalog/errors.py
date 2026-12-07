@@ -20,6 +20,7 @@ class ErrorCode(StrEnum):
     TWIN_UNKNOWN = "twin.unknown"
     API_TOKEN_UNKNOWN = "api_token.unknown"
     API_ORIGIN_REFUSED = "api.origin_refused"
+    ACCOUNT_LIMIT_REACHED = "account.limit_reached"
     AUTH_GOOGLE_DISABLED = "auth.google_disabled"
     AUTH_GOOGLE_FAILED = "auth.google_failed"
     AUTH_EMAIL_UNVERIFIED = "auth.email_unverified"
@@ -251,6 +252,9 @@ CATALOG: dict[ErrorCode, ErrorSpec] = {
     ErrorCode.TWIN_EXISTS: ErrorSpec("twin {twin_id} already exists", ExitCode.INPUT_REJECTED),
     ErrorCode.TWIN_UNKNOWN: ErrorSpec("no such twin: {twin_id}", ExitCode.INPUT_REJECTED),
     ErrorCode.API_TOKEN_UNKNOWN: ErrorSpec("no such token: {token_id}", ExitCode.INPUT_REJECTED),
+    ErrorCode.ACCOUNT_LIMIT_REACHED: ErrorSpec(
+        "account limit reached: {limit}", ExitCode.INPUT_REJECTED
+    ),
     ErrorCode.API_ORIGIN_REFUSED: ErrorSpec(
         "cookie requests that change state must come from the web origin",
         ExitCode.INPUT_REJECTED,

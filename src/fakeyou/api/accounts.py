@@ -14,6 +14,7 @@ from fakeyou.api.auth import (
     require_admin,
     require_owner,
 )
+from fakeyou.api.limits import Spender
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.identifiers import IDENTIFIER_BODY
 from fakeyou.db.accounts import Account, AccountRepository, NewAccount
@@ -146,7 +147,11 @@ async def list_twins(principal: _Owner, accounts: _Accounts) -> list[TwinView]:
 
 
 @router.post("/v1/twins", status_code=201, response_model=TwinView)
-async def add_twin(body: TwinCreate, principal: _Owner, accounts: _Accounts) -> TwinView:
+async def add_twin(
+    body: TwinCreate, principal: _Owner, accounts: _Accounts, spender: Spender
+) -> TwinView:
+    twins = await accounts.twins(principal.owner_id)
+    spender.require_below(len(twins), spender.limits.twins_per_account, "twins per account")
     twin = await accounts.create_twin(
         principal.owner_id, f"twin_{uuid4().hex[:16]}", body.display_name, _now()
     )

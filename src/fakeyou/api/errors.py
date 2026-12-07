@@ -37,6 +37,7 @@ _API_STATUS: dict[str, int] = {
     str(ErrorCode.API_TOKEN_UNKNOWN): 404,
     str(ErrorCode.OWNER_MODEL_ITEM_UNKNOWN): 404,
     str(ErrorCode.API_RATE_LIMITED): 429,
+    str(ErrorCode.ACCOUNT_LIMIT_REACHED): 429,
 }
 
 

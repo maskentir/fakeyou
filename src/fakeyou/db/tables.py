@@ -6,12 +6,14 @@ from typing import Literal
 from sqlalchemy import (
     Boolean,
     Column,
+    Date,
     DateTime,
     ForeignKey,
     Index,
     Integer,
     LargeBinary,
     MetaData,
+    PrimaryKeyConstraint,
     SmallInteger,
     Table,
     Text,
@@ -97,6 +99,17 @@ accounts = Table(
     Column("invite_sha256", Text, nullable=True),
     Column("invite_expires_at", DateTime(timezone=True), nullable=True),
     UniqueConstraint("invite_sha256", name="uq_accounts_invite_sha256"),
+)
+
+
+account_usage = Table(
+    "account_usage",
+    metadata,
+    Column("account_id", Text, ForeignKey("accounts.account_id"), nullable=False),
+    Column("day", Date, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("count", Integer, nullable=False),
+    PrimaryKeyConstraint("account_id", "day", "kind"),
 )
 
 

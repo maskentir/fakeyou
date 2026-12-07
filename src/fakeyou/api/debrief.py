@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict
 
 from fakeyou.api.auth import Principal, require_owner
+from fakeyou.api.limits import Spender
 from fakeyou.api.overrides import stage_overrides
 from fakeyou.api.schemas import SessionSnapshot
 from fakeyou.api.sessions import SessionStore, snapshot_store
@@ -108,8 +109,10 @@ async def submit_debrief(
     payload: DebriefSubmit,
     request: Request,
     _snapshot: _Owned,
+    spender: Spender,
     queue: Annotated[JobQueue | None, Depends(queued_jobs)],
 ) -> DebriefQueued:
+    await spender.spend("debrief")
     await stage_overrides(_overrides(request), meeting_id, request.headers)
     await require_jobs(queue).defer_debrief(meeting_id=meeting_id, force=payload.force)
     return DebriefQueued(meeting_id=meeting_id, status="queued")

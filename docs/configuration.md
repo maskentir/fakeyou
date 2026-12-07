@@ -101,10 +101,19 @@ keep working either way. A first sign-in binds an existing account through its o
 invite link, or by email when Google manages that email (a `gmail.com` address, or a
 Workspace domain that matches the email); admin accounts always need the latter. Otherwise
 it creates an account and one twin, but only while
-`FAKEYOU_SIGN_IN__OPEN_SIGN_UP` is on. Keep open sign-up off on a reachable
-deployment until per-account limits exist. The sign-in cookies are `Secure`: Chrome
+`FAKEYOU_SIGN_IN__OPEN_SIGN_UP` is on (the code default is off). The sign-in cookies are `Secure`: Chrome
 and Firefox accept them on `http://127.0.0.1`, Safari only over https. A sign-in session
 lasts `FAKEYOU_SIGN_IN__SESSION_DAYS` and ends the browser at `FAKEYOU_SIGN_IN__WEB_ORIGIN`.
 A request that signs in with the session cookie and changes state (POST, PUT, PATCH,
 DELETE) must send an `Origin` header equal to `FAKEYOU_SIGN_IN__WEB_ORIGIN`; requests
 with a personal token are not checked.
+
+Every account except an admin works within `FAKEYOU_LIMITS__*`: at most
+`TWINS_PER_ACCOUNT` active twins and `LIVE_MEETINGS_PER_ACCOUNT` meetings joined at once,
+and per UTC day at most `MEETINGS_PER_DAY` new sessions, `DEBRIEFS_PER_DAY` debriefs,
+`ANSWERS_PER_DAY` decision answers, `LINEAGE_RUNS_PER_DAY` lineage and approval-flag runs,
+`INGESTIONS_PER_DAY` memory ingestions and `REEMBEDS_PER_DAY` re-embeddings. The daily
+counts live in PostgreSQL, so every api replica shares them; a request past a limit
+answers `account.limit_reached` (429). A client address that presents more than
+`FAILED_SIGN_INS_PER_MINUTE` wrong tokens or cookies in a minute is refused with
+`api.rate_limited` before any database lookup; this count is per api replica.
