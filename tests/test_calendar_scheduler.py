@@ -104,6 +104,7 @@ async def test_a_meeting_about_to_start_is_joined_once_as_the_calendar_twin(
     assert (status.owner_id, status.desired_state) == ("demo_owner", "joined")
     assert (later.outcome, later.meeting_id) == (None, None)
     assert len(world.sessions.rows) == 1
+    assert world.sessions.scheduled == {calendar_meeting_id(soon): soon.starts_at}
 
 
 async def test_a_missing_join_profile_is_reported_and_retried_until_it_exists(

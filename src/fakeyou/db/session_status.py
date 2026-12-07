@@ -16,7 +16,7 @@ from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.settings import Settings
 from fakeyou.db.engine import configured_url, create_async_engine_for_url, require_url
 from fakeyou.db.schema import require_current_on
-from fakeyou.db.tables import calendar_meetings, meeting_sessions
+from fakeyou.db.tables import meeting_sessions
 from fakeyou.foundation.taxonomy import TERMINAL_PHASES, PublicPhase, TerminalReason
 
 DesiredState = Literal["created", "joined", "stopped"]
@@ -94,6 +94,8 @@ class SessionStatusRepository(Protocol):
     async def discard(self, meeting_id: str) -> None: ...
 
     async def join_records(self, owner_id: str, since: datetime) -> list[JoinRecord]: ...
+
+    async def schedule(self, meeting_id: str, scheduled_at: datetime) -> None: ...
 
     async def claim(
         self,
@@ -295,19 +297,7 @@ class SessionStatusStore:
     async def join_records(self, owner_id: str, since: datetime) -> list[JoinRecord]:
         sessions = meeting_sessions
         statement = (
-            select(
-                sessions.c.meeting_id,
-                sessions.c.join_requested_at,
-                sessions.c.admitted_at,
-                sessions.c.phase,
-                sessions.c.terminal_reason,
-                calendar_meetings.c.starts_at,
-            )
-            .select_from(
-                sessions.outerjoin(
-                    calendar_meetings, calendar_meetings.c.meeting_id == sessions.c.meeting_id
-                )
-            )
+            select(sessions)
             .where(sessions.c.owner_id == owner_id, sessions.c.join_requested_at >= since)
             .order_by(sessions.c.join_requested_at)
         )
@@ -321,10 +311,20 @@ class SessionStatusStore:
                 admitted_at=row["admitted_at"],
                 phase=cast(PublicPhase, row["phase"]),
                 terminal_reason=cast(TerminalReason | None, row["terminal_reason"]),
-                scheduled_at=row["starts_at"],
+                scheduled_at=row["scheduled_at"],
             )
             for row in rows
         ]
+
+    async def schedule(self, meeting_id: str, scheduled_at: datetime) -> None:
+        statement = (
+            update(meeting_sessions)
+            .where(meeting_sessions.c.meeting_id == meeting_id)
+            .values(scheduled_at=func.coalesce(meeting_sessions.c.scheduled_at, scheduled_at))
+        )
+        with _reachable():
+            async with self._engine.begin() as connection:
+                await connection.execute(statement)
 
     async def record_phase(
         self, meeting_id: str, change: PhaseUpdate, *, attempt_id: str | None = None

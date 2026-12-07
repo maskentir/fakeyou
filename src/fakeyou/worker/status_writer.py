@@ -6,7 +6,7 @@ from functools import partial
 from tenacity import AsyncRetrying, RetryCallState, stop_after_attempt
 from tenacity.wait import wait_chain, wait_fixed
 
-from fakeyou.db.session_status import PhaseUpdate, SessionStatusRepository
+from fakeyou.db.session_status import ADMITTED_PHASES, PhaseUpdate, SessionStatusRepository
 from fakeyou.foundation.taxonomy import TERMINAL_PHASES, PublicPhase, TerminalReason
 
 logger = logging.getLogger(__name__)
@@ -72,7 +72,8 @@ class StatusWriter:
                 self._queue.task_done()
 
     async def _persist(self, write: PhaseUpdate) -> None:
-        attempts = len(self._retry_seconds) + 1 if write.phase in TERMINAL_PHASES else 1
+        retried = write.phase in TERMINAL_PHASES or write.phase in ADMITTED_PHASES
+        attempts = len(self._retry_seconds) + 1 if retried else 1
         retrying = AsyncRetrying(
             stop=stop_after_attempt(attempts),
             wait=wait_chain(*map(wait_fixed, self._retry_seconds or (0.0,))),

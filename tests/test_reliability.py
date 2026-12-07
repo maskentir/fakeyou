@@ -10,14 +10,11 @@ from fakeyou.api.reliability import join_report
 from fakeyou.cli.client import ClientSettings
 from fakeyou.cli.reliability import show_join_reliability
 from fakeyou.config.settings import Settings
-from fakeyou.db.accounts import AccountStore, NewAccount
-from fakeyou.db.calendar import CalendarEvent, CalendarMeetingStore, DueWindow, SyncWindow
 from fakeyou.db.session_status import JoinRecord, PhaseUpdate, SessionStatusStore
 from fakeyou.foundation.taxonomy import TerminalReason
 from tests.test_api_sessions import SESSION_PAYLOAD, ApiHarness
 
 NOW = datetime.now(UTC).replace(microsecond=0)
-LINK = "https://meet.google.com/abc-defg-hij"
 
 
 def _record(
@@ -98,30 +95,30 @@ async def test_join_timings_are_kept_from_the_first_request_and_admission_in_pos
     migrated_async_engine: AsyncEngine,
 ) -> None:
     sessions = SessionStatusStore(migrated_async_engine)
-    accounts = AccountStore(migrated_async_engine)
-    meetings = CalendarMeetingStore(migrated_async_engine)
-    await accounts.create_account(NewAccount("rani", "rani@example.com", "Rani"), NOW)
     starts = NOW + timedelta(seconds=30)
-    event = CalendarEvent("standup", "Standup", LINK, starts, starts + timedelta(hours=1))
-    await meetings.sync("rani", [event], SyncWindow(NOW, NOW + timedelta(days=1), NOW))
-    [due] = await meetings.due(DueWindow(NOW, timedelta(minutes=1), timedelta(minutes=5)))
-    await meetings.claim(due, "cal_standup", NOW)
     await sessions.create("cal_standup", "rani", NOW)
     await sessions.create("manual", "rani", NOW)
+    await sessions.create("other", "adi", NOW)
 
     await sessions.join_within("cal_standup", "rani", 2, NOW)
+    await sessions.schedule("cal_standup", starts)
+    await sessions.schedule("cal_standup", starts + timedelta(minutes=30))
     await sessions.desire("cal_standup", "stopped", NOW + timedelta(seconds=5))
     await sessions.desire("cal_standup", "joined", NOW + timedelta(seconds=10))
-    await sessions.record_phase(
-        "cal_standup", PhaseUpdate("admitted", starts + timedelta(seconds=4))
-    )
+    admitted = PhaseUpdate("admitted", starts + timedelta(seconds=4))
+    await sessions.record_phase("cal_standup", admitted)
     await sessions.record_phase("cal_standup", PhaseUpdate("active", starts + timedelta(seconds=9)))
+    await sessions.desire("manual", "joined", NOW + timedelta(seconds=1))
+    await sessions.desire("other", "joined", NOW)
     records = await sessions.join_records("rani", NOW - timedelta(minutes=1))
 
-    [record] = records
-    assert record.join_requested_at == NOW
-    assert record.admitted_at == starts + timedelta(seconds=4)
-    assert record.scheduled_at == starts
+    calendar, manual = records
+    assert (calendar.join_requested_at, calendar.admitted_at, calendar.scheduled_at) == (
+        NOW,
+        starts + timedelta(seconds=4),
+        starts,
+    )
+    assert (manual.meeting_id, manual.admitted_at, manual.scheduled_at) == ("manual", None, None)
 
 
 async def test_the_cli_prints_the_report_from_the_api(

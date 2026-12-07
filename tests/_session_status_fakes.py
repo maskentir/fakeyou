@@ -155,6 +155,9 @@ class MemorySessionStatus:
         self.rows.pop(meeting_id, None)
         self.payloads.pop(meeting_id, None)
 
+    async def schedule(self, meeting_id: str, scheduled_at: datetime) -> None:
+        self.scheduled.setdefault(meeting_id, scheduled_at)
+
     async def join_records(self, owner_id: str, since: datetime) -> list[JoinRecord]:
         return sorted(
             (
