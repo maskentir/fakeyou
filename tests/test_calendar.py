@@ -150,17 +150,19 @@ async def test_a_calendar_connection_round_trips_in_postgresql(
     assert await store.calendar("rani") is None
 
 
-def _event(event_id: str, minutes: float) -> CalendarEvent:
-    starts = AT + timedelta(minutes=minutes)
+def _event(event_id: str, minutes: float, around: datetime = AT) -> CalendarEvent:
+    starts = around + timedelta(minutes=minutes)
     return CalendarEvent(event_id, event_id.title(), LINK, starts, starts + timedelta(hours=1))
 
 
 async def test_an_owner_lists_and_skips_upcoming_calendar_meetings(api: CalendarHarness) -> None:
     meetings = MemoryCalendarMeetings()
     api.app.dependency_overrides[calendar_meetings] = lambda: meetings
-    window = SyncWindow(AT, AT + timedelta(days=1), AT)
-    await meetings.sync("demo_owner", [_event("standup", 60), _event("review", 120)], window)
-    await meetings.sync("rival_owner", [_event("rival", 60)], window)
+    now = datetime.now(UTC)
+    window = SyncWindow(now, now + timedelta(days=1), now)
+    upcoming = [_event("standup", 60, now), _event("review", 120, now)]
+    await meetings.sync("demo_owner", upcoming, window)
+    await meetings.sync("rival_owner", [_event("rival", 60, now)], window)
 
     listed = await api.get("/v1/calendar/meetings")
     skipped = await api.post("/v1/calendar/meetings/standup/skip")
