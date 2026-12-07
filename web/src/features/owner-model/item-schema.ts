@@ -16,7 +16,9 @@ export const itemSchema = z.object({
   reason: z.string().trim().max(2000, "Keep the reason under 2000 characters."),
   confidence: z.enum(["firm", "leaning"]),
   ownerOnly: z.boolean(),
-  validAt: z.string(),
+  validAt: z.string().refine((value) => value === "" || new Date(value).getTime() <= Date.now(), {
+    message: "A fact cannot be true from a moment still to come.",
+  }),
 });
 
 export type ItemFields = z.input<typeof itemSchema>;
@@ -43,7 +45,9 @@ export function fieldsFrom(item: OwnerModelRevisionView | undefined): ItemFields
   };
 }
 
-export function bodyFrom(values: ItemValues): OwnerModelItemBody {
+export function bodyFrom(values: ItemValues, keptValidAt?: string | null): OwnerModelItemBody {
+  const typed = values.validAt ? new Date(values.validAt).toISOString() : null;
+  const validAt = keptValidAt === undefined ? typed : keptValidAt;
   return {
     kind: values.kind,
     topic: values.topic,
@@ -51,7 +55,6 @@ export function bodyFrom(values: ItemValues): OwnerModelItemBody {
     reason: values.reason || null,
     confidence: values.confidence,
     disclosure: values.ownerOnly ? "owner_only" : "room_speakable",
-    valid_at:
-      values.kind === "fact" && values.validAt ? new Date(values.validAt).toISOString() : null,
+    valid_at: values.kind === "fact" ? validAt : null,
   };
 }

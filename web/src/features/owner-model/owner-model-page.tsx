@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   addOwnerModelItemMutation,
   meOptions,
@@ -22,7 +22,7 @@ import { useCalendar } from "@/features/calendar/calendar-queries";
 import { asApiError } from "@/lib/api-error";
 import { ItemCard } from "./item-card";
 import { ItemForm } from "./item-form";
-import { KIND_ORDER, KINDS } from "./owner-model-labels";
+import { type ItemKind, KIND_ORDER, KINDS } from "./owner-model-labels";
 import { ProposalsPanel } from "./proposals-panel";
 
 export function OwnerModelPage({ twin }: { twin?: string }) {
@@ -34,8 +34,12 @@ export function OwnerModelPage({ twin }: { twin?: string }) {
   if (me.isError) {
     return <ErrorPanel error={me.error} />;
   }
+  const explicit = me.data.twins.find((candidate) => candidate.twin_id === twin)?.twin_id;
+  if (explicit === undefined && me.data.twins.length > 1 && calendar.isPending) {
+    return <LoadingPanel label="Reading your views" />;
+  }
   const chosen =
-    me.data.twins.find((candidate) => candidate.twin_id === twin)?.twin_id ??
+    explicit ??
     me.data.twins.find((candidate) => candidate.twin_id === calendar.data?.twin_id)?.twin_id ??
     me.data.twins[0]?.twin_id;
   return (
@@ -95,10 +99,25 @@ export function groupByKind(items: OwnerModelRevisionView[]) {
 
 function OwnerModel({ twinId }: { twinId: string }) {
   const model = useQuery(readOwnerModelOptions({ path: { twin_id: twinId } }));
+  const headings = useRef<Partial<Record<ItemKind, HTMLHeadingElement | null>>>({});
+  const addButton = useRef<HTMLButtonElement | null>(null);
+  const [removed, setRemoved] = useState<{ id: string; kind: ItemKind } | null>(null);
+  useEffect(() => {
+    if (
+      removed === null ||
+      model.data === undefined ||
+      model.isFetching ||
+      model.data.items.some((entry) => entry.item_id === removed.id)
+    ) {
+      return;
+    }
+    (headings.current[removed.kind] ?? addButton.current)?.focus();
+    setRemoved(null);
+  }, [removed, model.data, model.isFetching]);
   return (
     <>
       <ProposalsPanel twinId={twinId} />
-      <AddItem twinId={twinId} />
+      <AddItem twinId={twinId} buttonRef={addButton} />
       {model.isPending ? <LoadingPanel label="Reading your views" /> : null}
       {model.isError ? <ErrorPanel error={model.error} /> : null}
       {model.data ? (
@@ -119,7 +138,14 @@ function OwnerModel({ twinId }: { twinId: string }) {
                 aria-labelledby={`kind-${group.kind}`}
               >
                 <div>
-                  <h2 id={`kind-${group.kind}`} className="text-lg">
+                  <h2
+                    id={`kind-${group.kind}`}
+                    ref={(heading) => {
+                      headings.current[group.kind] = heading;
+                    }}
+                    tabIndex={-1}
+                    className="text-lg"
+                  >
                     {KINDS[group.kind].many}
                   </h2>
                   <p className="text-sm text-muted-foreground">{KINDS[group.kind].hint}</p>
@@ -127,7 +153,11 @@ function OwnerModel({ twinId }: { twinId: string }) {
                 <ul className="space-y-3">
                   {group.items.map((item) => (
                     <li key={item.item_id}>
-                      <ItemCard item={item} twinId={twinId} />
+                      <ItemCard
+                        item={item}
+                        twinId={twinId}
+                        onRemoved={() => setRemoved({ id: item.item_id, kind: item.kind })}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -140,43 +170,61 @@ function OwnerModel({ twinId }: { twinId: string }) {
   );
 }
 
-function AddItem({ twinId }: { twinId: string }) {
+function AddItem({
+  twinId,
+  buttonRef,
+}: {
+  twinId: string;
+  buttonRef: React.RefObject<HTMLButtonElement | null>;
+}) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [round, setRound] = useState(0);
+  const close = () => {
+    setOpen(false);
+    requestAnimationFrame(() => buttonRef.current?.focus());
+  };
   const add = useMutation({
     ...addOwnerModelItemMutation(),
     onSuccess: () => {
       setRound((current) => current + 1);
-      setOpen(false);
+      close();
       void queryClient.invalidateQueries({
         queryKey: readOwnerModelQueryKey({ path: { twin_id: twinId } }),
       });
     },
   });
-  if (!open) {
-    return (
-      <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={() => setOpen(true)}>Add to the owner model</Button>
-        {add.isSuccess ? (
-          <span role="status" className="label-tag">
-            Added
-          </span>
-        ) : null}
-      </div>
-    );
-  }
   return (
-    <Panel tag="New" title="Add to the owner model">
-      <ItemForm
-        key={round}
-        idPrefix="new-item"
-        submitLabel="Add it"
-        pending={add.isPending}
-        error={add.error ? asApiError(add.error).message : undefined}
-        onSubmit={(body) => add.mutate({ path: { twin_id: twinId }, body })}
-        onCancel={() => setOpen(false)}
-      />
-    </Panel>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        {!open ? (
+          <Button
+            ref={buttonRef}
+            onClick={() => {
+              add.reset();
+              setOpen(true);
+            }}
+          >
+            Add to the owner model
+          </Button>
+        ) : null}
+        <span role="status" className="label-tag empty:hidden">
+          {add.isSuccess && !open ? "Added" : ""}
+        </span>
+      </div>
+      {open ? (
+        <Panel tag="New" title="Add to the owner model">
+          <ItemForm
+            key={round}
+            idPrefix="new-item"
+            submitLabel="Add it"
+            pending={add.isPending}
+            error={add.error ? asApiError(add.error).message : undefined}
+            onSubmit={(body) => add.mutate({ path: { twin_id: twinId }, body })}
+            onCancel={close}
+          />
+        </Panel>
+      ) : null}
+    </div>
   );
 }

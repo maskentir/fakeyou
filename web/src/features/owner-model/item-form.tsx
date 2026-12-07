@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
 import type { OwnerModelItemBody, OwnerModelRevisionView } from "@/api/types.gen";
 import { Field } from "@/components/form-field";
@@ -38,6 +39,10 @@ export function ItemForm({
     resolver: zodResolver(itemSchema),
     defaultValues: fieldsFrom(item),
   });
+  const { setFocus } = form;
+  useEffect(() => {
+    setFocus("topic");
+  }, [setFocus]);
   const kind = form.watch("kind");
   const errors = form.formState.errors;
   const id = (name: string) => `${idPrefix}-${name}`;
@@ -45,7 +50,14 @@ export function ItemForm({
     <form
       noValidate
       className="grid gap-4 md:grid-cols-2"
-      onSubmit={form.handleSubmit((values) => onSubmit(bodyFrom(values)))}
+      onSubmit={form.handleSubmit((values) =>
+        onSubmit(
+          bodyFrom(
+            values,
+            item !== undefined && !form.formState.dirtyFields.validAt ? item.valid_at : undefined,
+          ),
+        ),
+      )}
     >
       <Field label="Kind" id={id("kind")} hint={KINDS[kind].hint}>
         {(aria) => (
@@ -53,11 +65,7 @@ export function ItemForm({
             control={form.control}
             name="kind"
             render={({ field }) => (
-              <Select
-                value={field.value}
-                onValueChange={field.onChange}
-                disabled={item !== undefined}
-              >
+              <Select value={field.value} onValueChange={field.onChange}>
                 <SelectTrigger {...aria} className="w-full">
                   <SelectValue />
                 </SelectTrigger>
@@ -112,7 +120,7 @@ export function ItemForm({
         )}
       </Field>
       {kind === "fact" ? (
-        <Field label="True since (optional)" id={id("valid-at")}>
+        <Field label="True since (optional)" id={id("valid-at")} error={errors.validAt?.message}>
           {(aria) => <Input {...aria} type="datetime-local" {...form.register("validAt")} />}
         </Field>
       ) : null}
@@ -139,7 +147,7 @@ export function ItemForm({
         )}
       />
       <div className="flex flex-wrap items-center gap-3 md:col-span-2">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || (item !== undefined && !form.formState.isDirty)}>
           {submitLabel}
         </Button>
         {onCancel ? (

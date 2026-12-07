@@ -12,7 +12,7 @@ import { EvidenceQuote } from "@/components/evidence";
 import { Panel } from "@/components/panels";
 import { Button } from "@/components/ui/button";
 import { asApiError } from "@/lib/api-error";
-import { CONFIDENCE, KINDS } from "./owner-model-labels";
+import { CONFIDENCE, DISCLOSURE, KINDS } from "./owner-model-labels";
 
 export function ProposalsPanel({ twinId }: { twinId: string }) {
   const proposals = useQuery(listOwnerModelProposalsOptions({ path: { twin_id: twinId } }));
@@ -55,12 +55,16 @@ export function ProposalsPanel({ twinId }: { twinId: string }) {
             key={proposal.revision_id}
             proposal={proposal}
             busy={busy}
-            onApprove={() =>
-              approve.mutate({ path: { twin_id: twinId, revision_id: proposal.revision_id } })
-            }
-            onReject={() =>
-              reject.mutate({ path: { twin_id: twinId, revision_id: proposal.revision_id } })
-            }
+            onApprove={() => {
+              approve.reset();
+              reject.reset();
+              approve.mutate({ path: { twin_id: twinId, revision_id: proposal.revision_id } });
+            }}
+            onReject={() => {
+              approve.reset();
+              reject.reset();
+              reject.mutate({ path: { twin_id: twinId, revision_id: proposal.revision_id } });
+            }}
           />
         ))}
       </ul>
@@ -86,6 +90,11 @@ function Proposal({
         <span>{proposal.topic}</span>
         <span className="rounded-sm border-2 border-ink bg-paper px-1.5">
           {CONFIDENCE[proposal.confidence]}
+        </span>
+        <span
+          className={`rounded-sm border-2 border-ink px-1.5 ${proposal.disclosure === "owner_only" ? "bg-ink text-lime" : "bg-lime"}`}
+        >
+          {DISCLOSURE[proposal.disclosure]}
         </span>
         {proposal.meeting_id ? (
           <Link

@@ -43,4 +43,27 @@ describe("item schema", () => {
     expect(parsed.success).toBe(false);
     expect(parsed.error?.issues.map((issue) => issue.path[0])).toEqual(["topic", "statement"]);
   });
+
+  it("rejects a fact that only becomes true in the future", () => {
+    const fact = item("f", { kind: "fact" });
+    const parsed = itemSchema.safeParse({ ...fieldsFrom(fact), validAt: "2999-01-01T00:00" });
+
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues.map((issue) => issue.path[0])).toEqual(["validAt"]);
+  });
+
+  it("keeps an untouched valid_at exactly as the server sent it", () => {
+    const fact = item("f", { kind: "fact", valid_at: "2026-01-01T00:00:30.000Z" });
+    const values = itemSchema.parse(fieldsFrom(fact));
+
+    expect(bodyFrom(values, fact.valid_at).valid_at).toBe("2026-01-01T00:00:30.000Z");
+    expect(bodyFrom(values).valid_at).not.toBe("2026-01-01T00:00:30.000Z");
+  });
+
+  it("drops a kept valid_at once the item stops being a fact", () => {
+    const fact = item("f", { kind: "fact", valid_at: "2026-01-01T00:00:30.000Z" });
+    const values = itemSchema.parse({ ...fieldsFrom(fact), kind: "position" });
+
+    expect(bodyFrom(values, fact.valid_at).valid_at).toBeNull();
+  });
 });

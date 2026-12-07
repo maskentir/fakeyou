@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   forgetOwnerModelItemMutation,
   ownerModelItemHistoryOptions,
+  ownerModelItemHistoryQueryKey,
   readOwnerModelQueryKey,
   retireOwnerModelItemMutation,
   reviseOwnerModelItemMutation,
@@ -16,21 +17,60 @@ import { CONFIDENCE, DISCLOSURE, SOURCES, STATUS } from "./owner-model-labels";
 
 type Mode = "view" | "edit" | "retire" | "forget";
 
-export function ItemCard({ item, twinId }: { item: OwnerModelRevisionView; twinId: string }) {
+const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+export function ItemCard({
+  item,
+  twinId,
+  onRemoved,
+}: {
+  item: OwnerModelRevisionView;
+  twinId: string;
+  onRemoved: () => void;
+}) {
   const queryClient = useQueryClient();
   const [mode, setMode] = useState<Mode>("view");
   const [history, setHistory] = useState(false);
+  const opener = useRef<Record<Mode, HTMLButtonElement | null>>({
+    view: null,
+    edit: null,
+    retire: null,
+    forget: null,
+  });
   const path = { twin_id: twinId, item_id: item.item_id };
-  const refresh = () => {
-    setMode("view");
+  const refreshAll = () => {
     void queryClient.invalidateQueries({
       queryKey: readOwnerModelQueryKey({ path: { twin_id: twinId } }),
     });
+    void queryClient.invalidateQueries({ queryKey: ownerModelItemHistoryQueryKey({ path }) });
   };
-  const revise = useMutation({ ...reviseOwnerModelItemMutation(), onSuccess: refresh });
-  const retire = useMutation({ ...retireOwnerModelItemMutation(), onSuccess: refresh });
-  const forget = useMutation({ ...forgetOwnerModelItemMutation(), onSuccess: refresh });
-  const failed = revise.error ?? retire.error ?? forget.error;
+  const revise = useMutation({
+    ...reviseOwnerModelItemMutation(),
+    onSuccess: () => setMode("view"),
+    onSettled: refreshAll,
+  });
+  const retire = useMutation({
+    ...retireOwnerModelItemMutation(),
+    onSuccess: onRemoved,
+    onSettled: refreshAll,
+  });
+  const forget = useMutation({
+    ...forgetOwnerModelItemMutation(),
+    onSuccess: onRemoved,
+    onSettled: refreshAll,
+  });
+  const failed = retire.error ?? forget.error;
+  const open = (next: Mode) => {
+    revise.reset();
+    retire.reset();
+    forget.reset();
+    setMode(next);
+  };
+  const back = () => {
+    const from = mode;
+    open("view");
+    requestAnimationFrame(() => opener.current[from]?.focus());
+  };
   return (
     <article className="comic-panel space-y-3 p-4">
       <div className="flex flex-wrap items-center gap-2 font-mono text-xs font-bold uppercase">
@@ -52,23 +92,41 @@ export function ItemCard({ item, twinId }: { item: OwnerModelRevisionView; twinI
           pending={revise.isPending}
           error={revise.error ? asApiError(revise.error).message : undefined}
           onSubmit={(body) => revise.mutate({ path, body })}
-          onCancel={() => setMode("view")}
+          onCancel={back}
         />
       ) : (
         <>
           <p className="text-lg font-bold">{item.statement}</p>
-          {item.reason ? <p className="text-sm">Because {item.reason}</p> : null}
+          {item.reason && item.source !== "debrief" ? (
+            <p className="text-sm">Because {item.reason}</p>
+          ) : null}
           <p className="font-mono text-xs text-muted-foreground">
             {SOURCES[item.source]} · revision {item.revision}
-            {item.valid_at ? ` · true since ${saidAt(item.valid_at)}` : ""}
+            {item.valid_at ? ` · true since ${DAY.format(new Date(item.valid_at))}` : ""}
           </p>
         </>
       )}
       {mode === "view" ? (
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" onClick={() => setMode("edit")}>
-            Change
-          </Button>
+          {(
+            [
+              ["edit", "Change"],
+              ["retire", "Retire"],
+              ["forget", "Forget"],
+            ] as const
+          ).map(([next, label]) => (
+            <Button
+              key={next}
+              ref={(button) => {
+                opener.current[next] = button;
+              }}
+              size="sm"
+              variant="outline"
+              onClick={() => open(next)}
+            >
+              {label}
+            </Button>
+          ))}
           <Button
             size="sm"
             variant="outline"
@@ -77,35 +135,29 @@ export function ItemCard({ item, twinId }: { item: OwnerModelRevisionView; twinI
           >
             {history ? "Hide history" : "History"}
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setMode("retire")}>
-            Retire
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => setMode("forget")}>
-            Forget
-          </Button>
         </div>
       ) : null}
       {mode === "retire" ? (
         <Confirm
           legend="Confirm retire"
-          message="The twin stops using it. Its history stays readable."
+          message="The twin stops using it. Its past revisions stay on record."
           action="Retire it"
           pending={retire.isPending}
           onConfirm={() => retire.mutate({ path })}
-          onCancel={() => setMode("view")}
+          onCancel={back}
         />
       ) : null}
       {mode === "forget" ? (
         <Confirm
           legend="Confirm forget"
-          message="Erases what every revision said. Only a marker that something was here remains. This cannot be undone."
+          message="Erases what every revision said; only a marker that something was here remains. Meetings that already used it keep their record until you forget the meeting. This cannot be undone."
           action="Forget for good"
           pending={forget.isPending}
           onConfirm={() => forget.mutate({ path })}
-          onCancel={() => setMode("view")}
+          onCancel={back}
         />
       ) : null}
-      {failed && mode !== "edit" ? (
+      {failed ? (
         <p role="alert" className="font-bold text-red-text">
           {asApiError(failed).message}
         </p>
