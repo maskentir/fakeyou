@@ -85,7 +85,7 @@ def session_body(options: SessionOptions) -> dict[str, Any]:
     owner_id = options.owner_id or (persona or {}).get("owner_id")
     twin_id = options.twin_id or (persona or {}).get("twin_id")
     if owner_id is None or twin_id is None:
-        raise api_failure(ErrorCode.PERSONA_IDENTITY_MISMATCH)
+        raise api_failure(ErrorCode.MEETING_IDENTITY_REQUIRED)
     return {
         "link": options.link,
         "meeting_id": options.meeting_id,

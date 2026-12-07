@@ -203,7 +203,7 @@ The `fakeyou` command is a client of the same api. It reads your personal token 
 ```sh
 fakeyou check
 fakeyou memory-init
-fakeyou join https://meet.google.com/abc-defg-hij --meeting-id standup-1 --audio --converse
+fakeyou join https://meet.google.com/abc-defg-hij --meeting-id standup-1 --owner-id local_owner --twin-id local_twin --audio --converse
 fakeyou report --meeting-id standup-1
 fakeyou debrief --meeting-id standup-1
 fakeyou brief standup-1 --persona .runtime/audio/persona.json

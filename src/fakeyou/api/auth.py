@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Annotated, cast
 from fastapi import Depends, Request
 
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
-from fakeyou.db.accounts import Account, AccountRepository
+from fakeyou.db.accounts import Account, AccountRepository, AccountStore
 
 if TYPE_CHECKING:
     from fakeyou.api.ratelimit import RateLimiter
@@ -26,10 +26,11 @@ class Principal:
         return cls(owner_id=account.account_id, is_admin=account.is_admin)
 
 
-def account_store(request: Request) -> AccountRepository:
-    store = cast("AccountRepository | None", request.app.state.accounts)
+async def account_store(request: Request) -> AccountRepository:
+    store = cast("AccountStore | None", request.app.state.accounts)
     if store is None:
         raise FakeYouError(ErrorCode.DATABASE_UNREACHABLE)
+    await store.require_current()
     return store
 
 

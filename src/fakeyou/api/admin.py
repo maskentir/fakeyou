@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict
 
 from fakeyou.api.auth import OwnerContext, Principal, admin_context, require_admin
-from fakeyou.api.chat import chat
+from fakeyou.api.chat import ChatThread, chat
 from fakeyou.config.sanitize import sanitized_settings_dump
 from fakeyou.config.settings import Settings
 from fakeyou.memory.maintenance import initialize_indexes
@@ -52,7 +52,7 @@ async def _initialize_memory(settings: Settings) -> None:
 
 async def _run_chat_turn(
     *,
-    thread_id: str,
+    thread: ChatThread,
     message: str,
     use_browser: bool,
     memory_scope: tuple[str, str] | None,
@@ -60,7 +60,7 @@ async def _run_chat_turn(
 ) -> str:
     return await chat(
         message,
-        thread_id,
+        thread,
         use_browser=use_browser,
         memory_scope=memory_scope,
         settings=settings,
@@ -105,7 +105,7 @@ async def chat_turn(
         _run_chat_turn, settings=settings
     )
     reply = await run(
-        thread_id=payload.thread_id,
+        thread=ChatThread(admin.principal.owner_id, payload.thread_id),
         message=payload.message,
         use_browser=False,
         memory_scope=memory_scope,

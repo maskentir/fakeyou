@@ -355,6 +355,44 @@ async def test_join_twice_and_join_after_terminal_are_named_conflicts(api: ApiHa
     assert ended.json()["error"]["code"] == "meeting.already_ended"
 
 
+@pytest.mark.parametrize(
+    "twin_id", ["rival_twin", "retired_twin", "missing_twin"], ids=["foreign", "retired", "missing"]
+)
+async def test_a_session_starts_only_on_an_owned_active_twin(api: ApiHarness, twin_id: str) -> None:
+    api.accounts.seed_twin("demo_owner", "retired_twin", ACCOUNTS_AT)
+    await api.accounts.retire_twin("demo_owner", "retired_twin", ACCOUNTS_AT)
+    persona, _brief = _example_documents()
+    payload = {
+        **SESSION_PAYLOAD,
+        "twin_id": twin_id,
+        "persona": {**persona, "twin_id": twin_id},
+        "brief": None,
+    }
+
+    response = await api.post("/v1/sessions", json=payload)
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "twin.unknown"
+    assert await api.status.get(SESSION_PAYLOAD["meeting_id"]) is None
+
+
+async def test_a_meeting_id_taken_by_another_account_does_not_reveal_its_state(
+    api: ApiHarness,
+) -> None:
+    await _seed_foreign_session(api, "taken-1")
+    await api.status.record_phase(
+        "taken-1", PhaseUpdate("ended", STATUS_AT, terminal_reason="stopped_by_owner")
+    )
+    own_ended = await api.create_terminal_session(meeting_id="mine-1")
+
+    foreign = await api.post("/v1/sessions", json={**SESSION_PAYLOAD, "meeting_id": "taken-1"})
+    own = await api.post("/v1/sessions", json={**SESSION_PAYLOAD, "meeting_id": own_ended})
+
+    assert foreign.status_code == 409
+    assert foreign.json()["error"]["code"] == "meeting.unfinished_session"
+    assert own.json()["error"]["code"] == "meeting.already_ended"
+
+
 async def test_cross_owner_snapshot_is_a_404(api: ApiHarness) -> None:
     await _seed_foreign_session(api, "other-owner-1")
     response = await api.get("/v1/sessions/other-owner-1")

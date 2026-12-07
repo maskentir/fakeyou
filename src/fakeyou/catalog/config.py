@@ -61,6 +61,12 @@ COMPOSE_ONLY_KEYS = frozenset(
     }
 )
 
+
+class ClientKey(StrEnum):
+    API_URL = "FAKEYOU_API_URL"
+    API_TOKEN = "FAKEYOU_API_TOKEN"
+
+
 PROVIDER_ROLES: tuple[str, ...] = (
     "reply",
     "reply_fallback",

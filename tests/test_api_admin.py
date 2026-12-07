@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 from pydantic import SecretStr
 
+from fakeyou.api.chat import ChatThread
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.settings import Settings
 from tests._sanitize_support import SYNTHETIC_MARKERS, assert_no_synthetic_markers
@@ -62,7 +63,12 @@ async def test_chat_turn_runs_the_cli_handler_behind_the_admin_token(api: AdminH
     assert response.status_code == 200
     assert response.json() == {"reply": "hello: done"}
     assert api.chat_calls == [
-        {"thread_id": "debug-1", "message": "hello", "use_browser": False, "memory_scope": None}
+        {
+            "thread": ChatThread("demo_admin", "debug-1"),
+            "message": "hello",
+            "use_browser": False,
+            "memory_scope": None,
+        }
     ]
 
 
@@ -80,8 +86,16 @@ async def test_chat_turn_scopes_memory_to_an_owned_twin(api: AdminHarness) -> No
         json={"thread_id": "debug-1", "message": "hello", "memory_twin": "demo_twin"},
     )
 
+    api.accounts.seed_twin("demo_admin", "retired_twin", ACCOUNTS_AT)
+    await api.accounts.retire_twin("demo_admin", "retired_twin", ACCOUNTS_AT)
+    retired = await api.post(
+        "/v1/admin/chat/turns",
+        principal="admin",
+        json={"thread_id": "debug-1", "message": "hello", "memory_twin": "retired_twin"},
+    )
+
     assert owned.status_code == 200
-    assert foreign.status_code == 404
+    assert foreign.status_code == retired.status_code == 404
     assert [call["memory_scope"] for call in api.chat_calls] == [("demo_admin", "admin_twin")]
 
 

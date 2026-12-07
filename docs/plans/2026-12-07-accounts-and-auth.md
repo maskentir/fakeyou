@@ -50,6 +50,12 @@ sign-in (with one twin named after the account), records `last_login_at`, and
 sets the session cookie (HttpOnly, Secure, SameSite=Lax). `POST /v1/auth/logout`
 revokes the session.
 
+A request authenticated by the cookie on an unsafe method (POST, PUT, PATCH,
+DELETE) must carry an `Origin` header matching the configured web origin, or it is
+refused. SameSite=Lax alone does not stop a same-site attacker, and several
+body-less POST routes (join, stop, resume, proposal approve/reject, item retire)
+could otherwise be fired from a plain form. Bearer tokens are exempt.
+
 ## Accounts API
 
 - `GET /v1/me`: the account and its twins.
@@ -71,7 +77,9 @@ identity binds on first sign-in with the same verified email.
 
 Per account: the existing request rate limit, at most a configured number of
 concurrent meetings, and model spend capped per day (debrief, lineage and
-answers). The limits land with the sign-in PR; numbers are settings.
+answers). Failed authentications are limited per client address before the
+database lookup, so open sign-up cannot flood PostgreSQL with bad tokens.
+Numbers are settings.
 
 ## Order
 

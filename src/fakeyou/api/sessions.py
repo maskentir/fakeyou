@@ -177,7 +177,9 @@ async def start_session(
         meeting_id, owner_id, status_now(), payload=snapshot.model_dump(mode="json")
     )
     if status is None:
-        raise _refuse_existing(await repository.get(meeting_id), meeting_id)
+        existing = await repository.get(meeting_id)
+        visible = existing if existing is not None and existing.owner_id == owner_id else None
+        raise _refuse_existing(visible, meeting_id)
     if overrides:
         await stage_overrides(_command_transport(request), meeting_id, request.headers)
     return _view(snapshot, status)

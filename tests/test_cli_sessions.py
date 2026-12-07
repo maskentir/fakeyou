@@ -49,7 +49,7 @@ def test_session_body_without_an_identity_is_rejected_before_any_request() -> No
     with pytest.raises(ApiFailure) as caught:
         session_body(SessionOptions(link=LINK))
 
-    assert caught.value.code == ErrorCode.PERSONA_IDENTITY_MISMATCH
+    assert caught.value.code == ErrorCode.MEETING_IDENTITY_REQUIRED
 
 
 def test_session_body_rejects_a_bad_link_before_any_request() -> None:

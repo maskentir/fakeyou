@@ -214,8 +214,6 @@ async def owner_model(request: Request) -> OwnerModelRepository:
 
 
 def _scope(principal: Principal, twin_id: str) -> TwinScope:
-    if principal.owner_id is None:
-        raise FakeYouError(ErrorCode.API_NOT_FOUND)
     return TwinScope(principal.owner_id, twin_id)
 
 

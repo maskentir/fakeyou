@@ -1,4 +1,5 @@
 from contextlib import AsyncExitStack
+from dataclasses import dataclass
 from functools import partial
 from typing import cast
 
@@ -21,15 +22,25 @@ from fakeyou.orchestration.assembly import default_persona
 from fakeyou.orchestration.providers import create_chat_model, memory_config
 
 
+@dataclass(frozen=True, slots=True)
+class ChatThread:
+    owner_id: str
+    thread_id: str
+
+    @property
+    def checkpoint_key(self) -> str:
+        return f"{self.owner_id}:{self.thread_id}"
+
+
 async def chat(
     message: str,
-    thread: str,
+    thread: ChatThread,
     *,
     use_browser: bool,
     memory_scope: tuple[str, str] | None,
     settings: Settings,
 ) -> str:
-    verify_chat_thread_id(thread)
+    verify_chat_thread_id(thread.thread_id)
     reply, error = await capture_error(
         partial(
             _chat_turn,
@@ -49,7 +60,7 @@ async def chat(
 
 async def _chat_turn(
     message: str,
-    thread: str,
+    thread: ChatThread,
     *,
     use_browser: bool,
     memory_scope: tuple[str, str] | None,
@@ -104,7 +115,7 @@ async def _chat_turn(
         )
         response = await agent.ainvoke(
             {"messages": [{"role": "user", "content": message}]},
-            config={"configurable": {"thread_id": thread}, "recursion_limit": 30},
+            config={"configurable": {"thread_id": thread.checkpoint_key}, "recursion_limit": 30},
         )
         plan = response.get("structured_response")
         if isinstance(plan, SpeechPlan):

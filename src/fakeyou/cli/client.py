@@ -6,11 +6,12 @@ from typing import Any
 
 import httpx2
 
+from fakeyou.catalog.config import ClientKey
 from fakeyou.catalog.errors import CATALOG, ErrorCode, render_error
 from fakeyou.catalog.exit_codes import ExitCode
 
-API_URL_VARIABLE = "FAKEYOU_API_URL"
-TOKEN_VARIABLE = "FAKEYOU_API_TOKEN"
+API_URL_VARIABLE = ClientKey.API_URL
+TOKEN_VARIABLE = ClientKey.API_TOKEN
 DEFAULT_API_URL = "http://127.0.0.1:8000"
 REQUEST_TIMEOUT_SECONDS = 30.0
 _KNOWN_CODES = {code.value: code for code in ErrorCode}

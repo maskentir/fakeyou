@@ -22,6 +22,7 @@ from fakeyou.catalog.config import (
     API_KEY_OF_ROLE,
     COMPOSE_ONLY_KEYS,
     ROLE_ATTRIBUTE_PATH,
+    ClientKey,
     ConfigKey,
 )
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
@@ -610,7 +611,7 @@ def _known_env_path(annotation: Any, parts: list[str]) -> bool:
     return any(_known_env_path(option, parts) for option in get_args(annotation))
 
 
-_COMPOSE_ONLY_NAMES = frozenset(key.value for key in COMPOSE_ONLY_KEYS)
+_NAMES_OUTSIDE_SETTINGS = frozenset(key.value for key in (*COMPOSE_ONLY_KEYS, *ClientKey))
 
 
 class Settings(Configuration, BaseSettings):
@@ -647,7 +648,7 @@ class Settings(Configuration, BaseSettings):
             if isinstance(source, EnvSettingsSource):
                 for key in list(source.env_vars):
                     upper = key.upper()
-                    if upper in _COMPOSE_ONLY_NAMES:
+                    if upper in _NAMES_OUTSIDE_SETTINGS:
                         source.env_vars = {
                             name: value for name, value in source.env_vars.items() if name != key
                         }
