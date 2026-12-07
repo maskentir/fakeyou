@@ -12,10 +12,11 @@ import type {
   EvidenceRef,
   EvidenceSource,
 } from "@/api/types.gen";
+import { EvidenceQuote, StatusPill, saidAt, speaker } from "@/components/evidence";
 import { ErrorPanel, LoadingPanel, Panel } from "@/components/panels";
 import { Button } from "@/components/ui/button";
 import { asApiError } from "@/lib/api-error";
-import { groupItems, statusLabel } from "./debrief-groups";
+import { groupItems } from "./debrief-groups";
 
 export const DEBRIEF_POLL_MS = 5000;
 export const DEBRIEF_PATIENCE_MS = 10 * 60 * 1000;
@@ -145,15 +146,6 @@ function itemKey(item: DebriefItem): string {
   return [item.kind, item.text, ...item.evidence.map((evidence) => evidence.entry_id)].join(":");
 }
 
-const SPEAKERS: Record<EvidenceSource["kind"], string | undefined> = {
-  participant: undefined,
-  twin: "Your twin",
-  screen: "Shared screen",
-  chat: "Meeting chat",
-};
-
-const SAID_AT = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
-
 export function attribution(
   evidence: EvidenceRef,
   sources: Map<string, EvidenceSource>,
@@ -162,8 +154,7 @@ export function attribution(
   if (source === undefined) {
     return undefined;
   }
-  const who = SPEAKERS[source.kind] ?? source.participant_id;
-  return `${who} · ${SAID_AT.format(new Date(source.at))}`;
+  return `${speaker(source.kind, source.participant_id)} · ${saidAt(source.at)}`;
 }
 
 function Item({ item, sources }: { item: DebriefItem; sources: Map<string, EvidenceSource> }) {
@@ -172,11 +163,7 @@ function Item({ item, sources }: { item: DebriefItem; sources: Map<string, Evide
     <li className="rounded-md border-2 border-ink bg-cream p-3">
       <div className="flex flex-wrap items-start gap-2">
         <p className="flex-1 font-bold">{item.text}</p>
-        <span
-          className={`rounded-sm border-2 border-ink px-1.5 font-mono text-xs font-bold uppercase ${item.status === "needs_owner" ? "bg-red" : "bg-paper"}`}
-        >
-          {statusLabel(item.status)}
-        </span>
+        <StatusPill status={item.status} />
       </div>
       {owner ? <p className="mt-1 font-mono text-xs">{owner}</p> : null}
       <ul className="mt-2 space-y-2">
@@ -184,14 +171,7 @@ function Item({ item, sources }: { item: DebriefItem; sources: Map<string, Evide
           const said = attribution(evidence, sources);
           return (
             <li key={`${evidence.entry_id}:${evidence.quote}`}>
-              <figure className="relative ml-3 rounded-md border-2 border-ink bg-paper px-3 py-2 text-sm shadow-comic-sm before:absolute before:top-3 before:-left-2 before:size-3 before:rotate-45 before:border-b-2 before:border-l-2 before:border-ink before:bg-paper">
-                <blockquote>“{evidence.quote}”</blockquote>
-                {said ? (
-                  <figcaption className="mt-1 font-mono text-xs text-muted-foreground">
-                    {said}
-                  </figcaption>
-                ) : null}
-              </figure>
+              <EvidenceQuote quote={evidence.quote} said={said} />
             </li>
           );
         })}

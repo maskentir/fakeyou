@@ -1,7 +1,8 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { listDecisionsInfiniteOptions } from "@/api/@tanstack/react-query.gen";
 import type { DecisionRegisterView, MeetingCoverageView } from "@/api/types.gen";
+import { STATUSES } from "@/components/evidence";
 import { ErrorPanel, LoadingPanel, Panel } from "@/components/panels";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -15,9 +16,10 @@ import {
 import { asApiError } from "@/lib/api-error";
 import { AskBox } from "./ask-box";
 import { DecisionCard } from "./decision-card";
-import { KINDS, type Kind, STATUSES, type Status } from "./decision-labels";
+import { KINDS, type Kind, type Status } from "./decision-labels";
 import { DigestStrip } from "./digest-strip";
 import { useMeetingTitles } from "./meeting-titles";
+import { isStaleCursor } from "./register-errors";
 
 export type DecisionFilters = { kind?: Kind; status?: Status };
 
@@ -47,11 +49,14 @@ function Register({
   filters: DecisionFilters;
   meetingTitle: (meetingId: string) => string;
 }) {
+  const queryClient = useQueryClient();
+  const options = listDecisionsInfiniteOptions({ query: { ...filters, limit: PAGE_SIZE } });
   const decisions = useInfiniteQuery({
-    ...listDecisionsInfiniteOptions({ query: { ...filters, limit: PAGE_SIZE } }),
+    ...options,
     initialPageParam: FIRST_PAGE,
     getNextPageParam: (page) => page.next_cursor ?? undefined,
   });
+  const stale = decisions.error !== null && isStaleCursor(decisions.error);
   return (
     <section className="space-y-4" aria-labelledby="register">
       <div className="flex flex-wrap items-end gap-4">
@@ -61,7 +66,7 @@ function Register({
         <Filters filters={filters} />
       </div>
       {decisions.isPending ? <LoadingPanel label="Opening the register" /> : null}
-      {decisions.isError ? <ErrorPanel error={decisions.error} /> : null}
+      {decisions.isError && !decisions.data ? <ErrorPanel error={decisions.error} /> : null}
       {decisions.data ? (
         <>
           <Coverage
@@ -78,7 +83,19 @@ function Register({
               Show more
             </Button>
           ) : null}
-          {decisions.error && decisions.data ? (
+          {decisions.error && stale ? (
+            <div role="alert" className="flex flex-wrap items-center gap-3">
+              <p className="font-bold">The register changed while you were reading it.</p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => queryClient.resetQueries({ queryKey: options.queryKey })}
+              >
+                Start from the top
+              </Button>
+            </div>
+          ) : null}
+          {decisions.error && !stale ? (
             <p role="alert" className="font-bold text-red-text">
               {asApiError(decisions.error).message}
             </p>

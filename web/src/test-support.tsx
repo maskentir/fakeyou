@@ -11,7 +11,12 @@ import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { vi } from "vitest";
 
-export type Exchange = { method: string; path: string; body: unknown };
+export type Exchange = {
+  method: string;
+  path: string;
+  body: unknown;
+  query: Record<string, string>;
+};
 
 export function stubApi(answer: (exchange: Exchange) => Response) {
   const exchanges: Exchange[] = [];
@@ -19,10 +24,12 @@ export function stubApi(answer: (exchange: Exchange) => Response) {
     "fetch",
     vi.fn(async (request: Request) => {
       const text = await request.text();
+      const url = new URL(request.url);
       const exchange = {
         method: request.method,
-        path: new URL(request.url).pathname,
+        path: url.pathname,
         body: text ? JSON.parse(text) : undefined,
+        query: Object.fromEntries(url.searchParams),
       };
       exchanges.push(exchange);
       return answer(exchange);
@@ -48,9 +55,12 @@ export function renderWithQueries(ui: ReactNode, queryClient = testQueryClient()
 
 export const MEETINGS_MARKER = "meetings list";
 
-export async function renderInRouter(ui: ReactNode, queryClient = testQueryClient()) {
+export async function renderInRouter(
+  ui: ReactNode,
+  { queryClient = testQueryClient(), at = "/" }: { queryClient?: QueryClient; at?: string } = {},
+) {
   const root = createRootRoute({ component: Outlet });
-  const page = createRoute({ getParentRoute: () => root, path: "/", component: () => ui });
+  const page = createRoute({ getParentRoute: () => root, path: at, component: () => ui });
   const meetings = createRoute({
     getParentRoute: () => root,
     path: "/meetings",
@@ -58,12 +68,13 @@ export async function renderInRouter(ui: ReactNode, queryClient = testQueryClien
   });
   const router = createRouter({
     routeTree: root.addChildren([page, meetings]),
-    history: createMemoryHistory(),
+    history: createMemoryHistory({ initialEntries: [at] }),
   });
   await router.load();
-  return render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return { ...view, router };
 }
