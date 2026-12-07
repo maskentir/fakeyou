@@ -91,6 +91,7 @@ class ApiHarness:
         self.accounts = seeded_accounts()
         self.transport = RecordingTransport()
         self.status = MemorySessionStatus()
+        self.accounts.sessions = self.status
         self.store = SessionStore(self.status)
         self.app = create_app(
             settings,

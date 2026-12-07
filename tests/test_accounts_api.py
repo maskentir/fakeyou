@@ -116,6 +116,18 @@ async def test_a_session_of_a_retired_twin_cannot_join(api: ApiHarness) -> None:
     assert response.json()["error"]["code"] == "twin.unknown"
 
 
+async def test_retiring_a_twin_stops_the_meeting_it_is_in(api: ApiHarness) -> None:
+    created = await api.post("/v1/sessions", json=SESSION_PAYLOAD)
+    meeting_id = created.json()["meeting_id"]
+    await api.post(f"/v1/sessions/{meeting_id}/join")
+
+    retired = await api.delete("/v1/twins/demo_twin")
+    status = await api.get(f"/v1/sessions/{meeting_id}")
+
+    assert retired.status_code == 200
+    assert status.json()["desired_state"] == "stopped"
+
+
 async def test_a_personal_token_is_shown_once_and_can_be_revoked(api: ApiHarness) -> None:
     issued = await api.post("/v1/tokens", json={"name": "laptop"})
     secret = issued.json()["secret"]

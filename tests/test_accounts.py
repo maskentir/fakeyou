@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -5,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.db.accounts import TOKEN_PREFIX, AccountStore, NewAccount
+from fakeyou.db.session_status import PhaseUpdate, SessionStatusStore
 from tests._error_support import message_pattern
 
 NOW = datetime(2026, 12, 7, 9, 0, tzinfo=UTC)
@@ -236,3 +238,68 @@ async def test_a_join_profile_round_trips_and_needs_an_active_owned_twin(
     retired = await store.twin("rani_twin")
     assert retired is not None
     assert retired.join_profile == {"audio": True}
+
+
+async def test_retiring_a_twin_stops_only_its_running_sessions_in_postgresql(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    store = AccountStore(migrated_async_engine)
+    sessions = SessionStatusStore(migrated_async_engine)
+    await store.create_account(RANI, NOW)
+    await store.create_twin("rani", "rani-eng", "Rani engineering", NOW)
+    await store.create_twin("rani", "rani-ops", "Rani ops", NOW)
+    for meeting_id, twin_id in (("eng-live", "rani-eng"), ("eng-done", "rani-eng")):
+        await sessions.create(meeting_id, "rani", NOW, payload={"twin_id": twin_id})
+        await sessions.join_within(meeting_id, "rani", None, NOW)
+    await sessions.create("ops-live", "rani", NOW, payload={"twin_id": "rani-ops"})
+    await sessions.join_within("ops-live", "rani", None, NOW)
+    await sessions.create("eng-later", "rani", NOW, payload={"twin_id": "rani-eng"})
+    await sessions.record_phase(
+        "eng-done", PhaseUpdate("ended", NOW, terminal_reason="ended_by_host")
+    )
+
+    await store.retire_twin("rani", "rani-eng", LATER)
+    with pytest.raises(FakeYouError, match=message_pattern(ErrorCode.TWIN_UNKNOWN)) as refused:
+        await sessions.join_within("eng-later", "rani", None, LATER)
+
+    desired = {
+        meeting_id: status.desired_state if status is not None else None
+        for meeting_id in ("eng-live", "eng-done", "ops-live", "eng-later")
+        for status in [await sessions.get(meeting_id)]
+    }
+    assert desired == {
+        "eng-live": "stopped",
+        "eng-done": "joined",
+        "ops-live": "joined",
+        "eng-later": "stopped",
+    }
+    assert refused.value.code is ErrorCode.TWIN_UNKNOWN
+
+
+async def test_a_join_racing_a_retire_never_leaves_the_twin_in_a_meeting_in_postgresql(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    store = AccountStore(migrated_async_engine)
+    sessions = SessionStatusStore(migrated_async_engine)
+    await store.create_account(RANI, NOW)
+    twin_ids = [f"race-{index}" for index in range(8)]
+    for twin_id in twin_ids:
+        await store.create_twin("rani", twin_id, twin_id, NOW)
+        await sessions.create(f"m-{twin_id}", "rani", NOW, payload={"twin_id": twin_id})
+
+    async def join(twin_id: str) -> str:
+        try:
+            await sessions.join_within(f"m-{twin_id}", "rani", None, LATER)
+        except FakeYouError as refused:
+            return str(refused.code)
+        return "joined"
+
+    async with asyncio.TaskGroup() as group:
+        joins = [group.create_task(join(twin_id)) for twin_id in twin_ids]
+        for twin_id in twin_ids:
+            group.create_task(store.retire_twin("rani", twin_id, LATER))
+    outcomes = [task.result() for task in joins]
+
+    assert set(outcomes) <= {"joined", "twin.unknown"}
+    states = [await sessions.get(f"m-{twin_id}") for twin_id in twin_ids]
+    assert all(state is not None and state.desired_state == "stopped" for state in states)

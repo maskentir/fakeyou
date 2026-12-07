@@ -58,15 +58,14 @@ async def join_within_limits(
     allowance: Allowance, repository: SessionStatusRepository, meeting_id: str, window: LiveWindow
 ) -> SessionStatus:
     principal = allowance.principal
-    if principal.is_admin:
-        joined = await repository.desire(meeting_id, "joined", window.now)
-    else:
+    limits = None
+    if not principal.is_admin:
         limits = JoinLimits(
             live_meetings=allowance.limits.live_meetings_per_account,
             live_seconds=allowance.limits.live_minutes_per_day * SECONDS_PER_MINUTE,
             window=window,
         )
-        joined = await repository.join_within(meeting_id, principal.owner_id, limits, window.now)
+    joined = await repository.join_within(meeting_id, principal.owner_id, limits, window.now)
     if joined is None:
         raise refuse_existing(await repository.get(meeting_id), meeting_id)
     return joined
