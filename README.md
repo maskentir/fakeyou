@@ -173,6 +173,8 @@ The running api serves interactive documentation at `http://127.0.0.1:8000/docs`
 | `DELETE` | `/v1/tokens/{id}` | Revoke a token |
 | `DELETE` | `/v1/me/credentials` | Revoke every token and browser session of the account |
 | `GET` `PUT` `DELETE` | `/v1/calendar` | The Google Calendar connection: auto-join and its twin, or forget it |
+| `GET` | `/v1/calendar/meetings` | Upcoming calendar meetings and what auto-join did with each |
+| `POST` | `/v1/calendar/meetings/{event}/skip` | Leave one meeting out, or `/unskip` |
 | `POST` | `/v1/sessions` | Register a meeting and its persona |
 | `POST` | `/v1/sessions/{id}/join` | Send the twin in |
 | `POST` | `/v1/sessions/{id}/stop` | Stop the twin |

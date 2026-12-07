@@ -140,6 +140,23 @@ calendar_connections = Table(
 )
 
 
+calendar_meetings = Table(
+    "calendar_meetings",
+    metadata,
+    Column("account_id", Text, ForeignKey("accounts.account_id"), nullable=False),
+    Column("event_id", Text, nullable=False),
+    Column("title", Text, nullable=False),
+    Column("meet_link", Text, nullable=False),
+    Column("starts_at", DateTime(timezone=True), nullable=False, index=True),
+    Column("ends_at", DateTime(timezone=True), nullable=False),
+    Column("skipped", Boolean, nullable=False, server_default=false()),
+    Column("meeting_id", Text, nullable=True),
+    Column("outcome", Text, nullable=True),
+    Column("updated_at", DateTime(timezone=True), nullable=False),
+    PrimaryKeyConstraint("account_id", "event_id"),
+)
+
+
 api_tokens = Table(
     "api_tokens",
     metadata,

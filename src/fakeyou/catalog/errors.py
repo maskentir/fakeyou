@@ -22,6 +22,8 @@ class ErrorCode(StrEnum):
     API_ORIGIN_REFUSED = "api.origin_refused"
     ACCOUNT_LIMIT_REACHED = "account.limit_reached"
     CALENDAR_NOT_CONNECTED = "calendar.not_connected"
+    CALENDAR_MEETING_UNKNOWN = "calendar.meeting_unknown"
+    CALENDAR_SYNC_FAILED = "calendar.sync_failed"
     TWIN_JOIN_PROFILE_MISSING = "twin.join_profile_missing"
     TWIN_JOIN_PROFILE_STALE = "twin.join_profile_stale"
     AUTH_GOOGLE_DISABLED = "auth.google_disabled"
@@ -261,6 +263,12 @@ CATALOG: dict[ErrorCode, ErrorSpec] = {
     ),
     ErrorCode.TWIN_JOIN_PROFILE_MISSING: ErrorSpec(
         "twin {twin_id} has no join profile", ExitCode.INPUT_REJECTED
+    ),
+    ErrorCode.CALENDAR_SYNC_FAILED: ErrorSpec(
+        "calendar sync failed: {reason}", ExitCode.INFRA_FAILURE
+    ),
+    ErrorCode.CALENDAR_MEETING_UNKNOWN: ErrorSpec(
+        "no upcoming calendar meeting {event_id} that has not started", ExitCode.INPUT_REJECTED
     ),
     ErrorCode.CALENDAR_NOT_CONNECTED: ErrorSpec(
         "no calendar is connected; sign in through /v1/auth/google/start?consent=1 "

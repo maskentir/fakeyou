@@ -1,14 +1,19 @@
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Protocol
 from uuid import uuid4
 
 from fakeyou.api.limits import Allowance
 from fakeyou.api.schemas import SessionCreate, SessionSnapshot, build_snapshot
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.identifiers import parse_session_id
-from fakeyou.db.owner_model import OwnerModelRepository, TwinScope
+from fakeyou.db.owner_model import OwnerModelSnapshot, TwinScope
 from fakeyou.db.session_status import SessionStatus, SessionStatusRepository
 from fakeyou.persistence.owner_model import FrozenOwnerModel
+
+
+class OwnerModelSnapshots(Protocol):
+    async def snapshot(self, scope: TwinScope) -> OwnerModelSnapshot: ...
 
 
 def refuse_existing(status: SessionStatus | None, meeting_id: str) -> FakeYouError:
@@ -38,6 +43,21 @@ async def check_request(allowance: Allowance, payload: SessionCreate, longest: f
         allowance.require_within(payload.duration, longest, "seconds per meeting")
 
 
+async def join_within_limits(
+    allowance: Allowance, repository: SessionStatusRepository, meeting_id: str, at: datetime
+) -> SessionStatus:
+    principal = allowance.principal
+    if principal.is_admin:
+        joined = await repository.desire(meeting_id, "joined", at)
+    else:
+        joined = await repository.join_within(
+            meeting_id, principal.owner_id, allowance.limits.live_meetings_per_account, at
+        )
+    if joined is None:
+        raise refuse_existing(await repository.get(meeting_id), meeting_id)
+    return joined
+
+
 @dataclass(frozen=True, slots=True)
 class StartStamp:
     at: str
@@ -50,7 +70,7 @@ class StartStamp:
 class SessionStarter:
     allowance: Allowance
     repository: SessionStatusRepository
-    owner_models: OwnerModelRepository
+    owner_models: OwnerModelSnapshots
     longest_seconds: float
 
     async def start(

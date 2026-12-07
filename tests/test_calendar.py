@@ -1,4 +1,5 @@
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -6,13 +7,19 @@ from cryptography.fernet import Fernet, MultiFernet
 from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from fakeyou.api.calendar import calendar_meetings
 from fakeyou.api.sign_in import token_cipher
+from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.settings import Settings
 from fakeyou.db.accounts import AccountStore, NewAccount
+from fakeyou.db.calendar import CalendarEvent, CalendarMeetingStore, SyncWindow
+from tests._calendar_fakes import MemoryCalendarMeetings
+from tests._error_support import message_pattern
 from tests.test_api_sessions import ApiHarness
 
 AT = datetime(2026, 12, 7, 9, tzinfo=UTC)
 SCOPES = "openid email https://www.googleapis.com/auth/calendar.readonly"
+LINK = "https://meet.google.com/abc-defg-hij"
 
 
 KEY = Fernet.generate_key()
@@ -141,3 +148,67 @@ async def test_a_calendar_connection_round_trips_in_postgresql(
     assert unset is not None
     assert unset.twin_id is None
     assert await store.calendar("rani") is None
+
+
+def _event(event_id: str, minutes: float) -> CalendarEvent:
+    starts = AT + timedelta(minutes=minutes)
+    return CalendarEvent(event_id, event_id.title(), LINK, starts, starts + timedelta(hours=1))
+
+
+async def test_an_owner_lists_and_skips_upcoming_calendar_meetings(api: CalendarHarness) -> None:
+    meetings = MemoryCalendarMeetings()
+    api.app.dependency_overrides[calendar_meetings] = lambda: meetings
+    window = SyncWindow(AT, AT + timedelta(days=1), AT)
+    await meetings.sync("demo_owner", [_event("standup", 60), _event("review", 120)], window)
+    await meetings.sync("rival_owner", [_event("rival", 60)], window)
+
+    listed = await api.get("/v1/calendar/meetings")
+    skipped = await api.post("/v1/calendar/meetings/standup/skip")
+    unskipped = await api.post("/v1/calendar/meetings/standup/unskip")
+    foreign = await api.post("/v1/calendar/meetings/rival/skip")
+
+    assert [meeting["event_id"] for meeting in listed.json()] == ["standup", "review"]
+    assert (skipped.json()["skipped"], unskipped.json()["skipped"]) == (True, False)
+    assert foreign.json()["error"]["code"] == "calendar.meeting_unknown"
+
+
+async def test_calendar_meetings_sync_schedule_and_skip_in_postgresql(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    accounts = AccountStore(migrated_async_engine)
+    await accounts.create_account(NewAccount("rani", "rani@example.com", "Rani"), AT)
+    store = CalendarMeetingStore(migrated_async_engine)
+    window = SyncWindow(AT, AT + timedelta(days=1), AT)
+
+    await store.sync("rani", [_event("standup", 1), _event("review", 120)], window)
+    [due] = await store.due(AT, timedelta(minutes=2))
+    await store.record(due, meeting_id="cal_1", outcome="joined", at=AT)
+    moved = replace(_event("review", 180), title="Review moved")
+    await store.sync("rani", [moved], window)
+    upcoming = await store.upcoming("rani", AT)
+    skipped = await store.set_skipped("rani", "review", skipped=True, at=AT)
+    with pytest.raises(FakeYouError, match=message_pattern(ErrorCode.CALENDAR_MEETING_UNKNOWN)):
+        await store.set_skipped("rani", "standup", skipped=True, at=AT)
+
+    assert due.event_id == "standup"
+    assert [(meeting.event_id, meeting.outcome) for meeting in upcoming] == [
+        ("standup", "joined"),
+        ("review", None),
+    ]
+    assert upcoming[1].title == "Review moved"
+    assert skipped.skipped is True
+    assert await store.due(AT + timedelta(hours=3), timedelta(minutes=2)) == []
+
+
+async def test_only_one_replica_leads_the_calendar_scheduler(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    store = CalendarMeetingStore(migrated_async_engine)
+
+    async with store.leading() as first, store.leading() as second:
+        both = (first, second)
+    async with store.leading() as after:
+        released = after
+
+    assert both == (True, False)
+    assert released is True

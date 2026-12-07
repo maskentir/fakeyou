@@ -40,17 +40,20 @@ Date: 2026-12-07. Builds on the accounts series (#338-#342).
 
 ## Polling and scheduling (PR C)
 
-- A worker periodic job lists, for every connection with auto-join on, the events of the
+- The scheduler runs in the api process (a background task in its lifespan) because it
+  shares the api's session service; a PostgreSQL advisory lock lets one replica lead each
+  tick. It lists, for every connection with auto-join on, the events of the
   next 24 hours (`events.list`, `singleEvents=true`, ordered by start) and upserts them
   into `calendar_meetings`: account, event id, start, end, title, Meet link, organizer or
   response status, and the session it became.
-- A second periodic job (every minute) starts a session for each kept event whose start
+- On every tick (`FAKEYOU_CALENDAR__TICK_SECONDS`) it starts a session for each kept event whose start
   is within `FAKEYOU_CALENDAR__JOIN_LEAD_SECONDS`, joins it, and records the meeting id.
   The event id makes the meeting id deterministic, so a retry never joins twice. Account
   limits apply as for any other session.
 - `POST /v1/calendar/events/{id}/skip` and `/unskip` let the owner leave one event out.
-- Settings: `FAKEYOU_CALENDAR__POLL_SECONDS`, `FAKEYOU_CALENDAR__JOIN_LEAD_SECONDS`,
-  `FAKEYOU_CALENDAR__LOOKAHEAD_HOURS`.
+- Settings: `FAKEYOU_CALENDAR__POLL_SECONDS`, `FAKEYOU_CALENDAR__TICK_SECONDS`,
+  `FAKEYOU_CALENDAR__JOIN_LEAD_SECONDS`, `FAKEYOU_CALENDAR__LOOKAHEAD_HOURS`,
+  `FAKEYOU_CALENDAR__REQUEST_TIMEOUT_SECONDS`.
 
 ## Join reliability (PR D)
 

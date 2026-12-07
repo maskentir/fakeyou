@@ -15,7 +15,12 @@ from fakeyou.api.schemas import (
     SessionSnapshot,
     SessionView,
 )
-from fakeyou.api.session_start import SessionStarter, StartStamp, refuse_existing
+from fakeyou.api.session_start import (
+    SessionStarter,
+    StartStamp,
+    join_within_limits,
+    refuse_existing,
+)
 from fakeyou.api.status import session_status, status_now
 from fakeyou.api.transport import shared_stream_transport
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
@@ -160,19 +165,7 @@ async def join_session(
     if status.terminal or status.desired_state == "joined":
         raise refuse_existing(status, meeting_id)
     await owner.require_twin(snapshot.twin_id)
-    if owner.principal.is_admin:
-        wanted = await _desire(repository, meeting_id, "joined")
-    else:
-        joined = await repository.join_within(
-            meeting_id,
-            owner.principal.owner_id,
-            spender.limits.live_meetings_per_account,
-            status_now(),
-        )
-        if joined is None:
-            raise refuse_existing(await repository.get(meeting_id), meeting_id)
-        wanted = joined
-    return _view(snapshot, wanted)
+    return _view(snapshot, await join_within_limits(spender, repository, meeting_id, status_now()))
 
 
 @router.post("/{meeting_id}/stop", status_code=202, response_model=SessionView)

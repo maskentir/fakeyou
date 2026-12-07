@@ -15,6 +15,18 @@ picks the twin that attends (one of the account's own). `DELETE /v1/calendar` fo
 the token; so does `DELETE /v1/me/credentials`. When Google did not return a refresh
 token (an earlier consent), sign in through `/v1/auth/google/start?consent=1`.
 
+With auto-join on, the api reads the next `FAKEYOU_CALENDAR__LOOKAHEAD_HOURS` of the
+primary calendar every `FAKEYOU_CALENDAR__POLL_SECONDS` and keeps each event that has a
+Google Meet link and that the owner organizes or accepted. `FAKEYOU_CALENDAR__JOIN_LEAD_SECONDS`
+before an event starts, it starts and joins a session for the calendar twin from its join
+profile, under the same ownership checks and account limits as `POST /v1/sessions`; the
+session id is derived from the event and its start, so a meeting is never joined twice.
+`GET /v1/calendar/meetings` lists what is coming and the outcome of each: `joined`,
+`no_join_profile`, `no_twin`, `auto_join_off`, or the error code that refused it (for
+example `account.limit_reached`). `POST /v1/calendar/meetings/{event}/skip` leaves one out
+until it starts. A failed sync is shown as `last_error` on `GET /v1/calendar`. One api
+replica at a time runs the scheduler (a PostgreSQL advisory lock decides which).
+
 ## Join profiles
 
 `PUT /v1/twins/{id}/join-profile` stores how a twin joins a meeting nobody starts by hand:

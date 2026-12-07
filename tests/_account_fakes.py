@@ -290,6 +290,20 @@ class MemoryAccounts:
         self._twins[twin_id] = updated
         return updated
 
+    async def auto_join_calendars(self) -> list[CalendarConnection]:
+        return [
+            connection
+            for _account_id, connection in sorted(self.calendars.items())
+            if connection.auto_join
+        ]
+
+    async def record_calendar_sync(self, account_id: str, at: datetime, error: str | None) -> None:
+        current = self.calendars.get(account_id)
+        if current is None:
+            return
+        synced = at if error is None else current.last_synced_at
+        self.calendars[account_id] = replace(current, last_synced_at=synced, last_error=error)
+
 
 SEEDED_AT = datetime(2026, 10, 1, tzinfo=UTC)
 
