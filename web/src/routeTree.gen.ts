@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppOwnerModelRouteImport } from './routes/_app/owner-model'
 import { Route as AppSetupRouteImport } from './routes/_app/setup'
 import { Route as AppDecisionsIndexRouteImport } from './routes/_app/decisions/index'
 import { Route as AppDecisionsRecordIdRouteImport } from './routes/_app/decisions/$recordId'
@@ -24,6 +25,11 @@ const AppRoute = AppRouteImport.update({
 const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppOwnerModelRoute = AppOwnerModelRouteImport.update({
+  id: '/owner-model',
+  path: '/owner-model',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSetupRoute = AppSetupRouteImport.update({
@@ -54,6 +60,7 @@ const AppMeetingsMeetingIdRoute = AppMeetingsMeetingIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
+  '/owner-model': typeof AppOwnerModelRoute
   '/setup': typeof AppSetupRoute
   '/decisions/$recordId': typeof AppDecisionsRecordIdRoute
   '/meetings/$meetingId': typeof AppMeetingsMeetingIdRoute
@@ -61,6 +68,7 @@ export interface FileRoutesByFullPath {
   '/meetings/': typeof AppMeetingsIndexRoute
 }
 export interface FileRoutesByTo {
+  '/owner-model': typeof AppOwnerModelRoute
   '/setup': typeof AppSetupRoute
   '/': typeof AppIndexRoute
   '/decisions/$recordId': typeof AppDecisionsRecordIdRoute
@@ -71,6 +79,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
+  '/_app/owner-model': typeof AppOwnerModelRoute
   '/_app/setup': typeof AppSetupRoute
   '/_app/': typeof AppIndexRoute
   '/_app/decisions/$recordId': typeof AppDecisionsRecordIdRoute
@@ -82,6 +91,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/owner-model'
     | '/setup'
     | '/decisions/$recordId'
     | '/meetings/$meetingId'
@@ -89,6 +99,7 @@ export interface FileRouteTypes {
     | '/meetings/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/owner-model'
     | '/setup'
     | '/'
     | '/decisions/$recordId'
@@ -98,6 +109,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_app'
+    | '/_app/owner-model'
     | '/_app/setup'
     | '/_app/'
     | '/_app/decisions/$recordId'
@@ -124,6 +136,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/owner-model': {
+      id: '/_app/owner-model'
+      path: '/owner-model'
+      fullPath: '/owner-model'
+      preLoaderRoute: typeof AppOwnerModelRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/setup': {
@@ -165,6 +184,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppOwnerModelRoute: typeof AppOwnerModelRoute
   AppSetupRoute: typeof AppSetupRoute
   AppIndexRoute: typeof AppIndexRoute
   AppDecisionsRecordIdRoute: typeof AppDecisionsRecordIdRoute
@@ -174,6 +194,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppOwnerModelRoute: AppOwnerModelRoute,
   AppSetupRoute: AppSetupRoute,
   AppIndexRoute: AppIndexRoute,
   AppDecisionsRecordIdRoute: AppDecisionsRecordIdRoute,

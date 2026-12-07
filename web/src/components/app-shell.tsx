@@ -11,6 +11,7 @@ const NAVIGATION = [
   { to: "/", label: "Upcoming" },
   { to: "/meetings", label: "Meetings" },
   { to: "/decisions", label: "Decisions" },
+  { to: "/owner-model", label: "Owner model" },
   { to: "/setup", label: "Setup" },
 ] as const;
 
