@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { json, renderWithQueries, stubApi } from "@/test-support";
-import { MeetingList, MeetingRow } from "./upcoming-page";
+import { json, renderInRouter, renderWithQueries, stubApi } from "@/test-support";
+import { CalendarStrip, MeetingList, MeetingRow } from "./upcoming-page";
 
 const MEETING = {
   event_id: "evt_1",
@@ -67,6 +67,24 @@ describe("MeetingRow", () => {
     expect((await screen.findByRole("alert")).textContent).toBe("no such meeting: evt_1");
   });
 
+  it("keeps the technical code behind a disclosure", async () => {
+    stubApi(() => json({}));
+
+    renderWithQueries(
+      <ul>
+        <MeetingRow meeting={{ ...MEETING, outcome: "browser.failed" }} ready index={0} />
+      </ul>,
+    );
+
+    expect(await screen.findByText("Could not join")).toBeTruthy();
+    expect(screen.getByText("The twin could not be sent to this meeting.")).toBeTruthy();
+    const detail = screen.getByText("Code: browser.failed");
+    const disclosure = detail.closest("details");
+    expect(disclosure).toBeTruthy();
+    expect((disclosure as HTMLDetailsElement).open).toBe(false);
+    expect(within(disclosure as HTMLElement).getByText("Technical detail")).toBeTruthy();
+  });
+
   it("drops a setup outcome the current setup already fixed", async () => {
     stubApi(() => json({}));
 
@@ -77,5 +95,34 @@ describe("MeetingRow", () => {
     );
 
     await waitFor(() => expect(screen.getByText("Will join")).toBeTruthy());
+  });
+});
+
+describe("CalendarStrip", () => {
+  it("explains a failed sync and keeps the raw error behind a disclosure", async () => {
+    stubApi(() => json({}));
+
+    await renderInRouter(
+      <CalendarStrip
+        calendar={{
+          auto_join: true,
+          connected_at: "2026-12-01T00:00:00Z",
+          last_error: "boom: the calendar exploded",
+          last_synced_at: null,
+          scopes: "",
+          twin_id: "twin_1",
+        }}
+        twinName="Rani's notetaker"
+        ready
+      />,
+      { at: "/" },
+    );
+
+    const banner = await screen.findByRole("alert");
+    expect(banner.textContent).toContain("keeps retrying");
+    const detail = within(banner).getByText("boom: the calendar exploded");
+    const disclosure = detail.closest("details");
+    expect(disclosure).toBeTruthy();
+    expect((disclosure as HTMLDetailsElement).open).toBe(false);
   });
 });

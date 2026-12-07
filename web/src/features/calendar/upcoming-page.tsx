@@ -24,6 +24,25 @@ const TONES: Record<Tone, string> = {
   warn: "bg-red text-ink",
 };
 
+function TechnicalDetail({
+  detail,
+  className = "text-muted-foreground",
+}: {
+  detail: string;
+  className?: string;
+}) {
+  return (
+    <details>
+      <summary
+        className={`cursor-pointer text-xs font-bold underline underline-offset-4 ${className}`}
+      >
+        Technical detail
+      </summary>
+      <p className={`mt-1 font-mono text-xs break-all ${className}`}>{detail}</p>
+    </details>
+  );
+}
+
 export function UpcomingPage() {
   const { calendar, notConnected } = useCalendar();
   if (calendar.isPending) {
@@ -68,7 +87,7 @@ function ConnectCalendar() {
   );
 }
 
-function CalendarStrip({
+export function CalendarStrip({
   calendar,
   twinName,
   ready,
@@ -92,9 +111,13 @@ function CalendarStrip({
         <Link to="/setup">{ready ? "Change setup" : "Finish setup"}</Link>
       </Button>
       {calendar.last_error ? (
-        <p role="alert" className="w-full rounded-sm bg-red px-3 py-2 font-bold text-ink">
-          The last calendar sync failed: {calendar.last_error}
-        </p>
+        <div role="alert" className="w-full rounded-sm bg-red px-3 py-2 font-bold text-ink">
+          <p>
+            The last calendar sync failed. FakeYou keeps retrying; if this stays, reconnect the
+            calendar in Setup.
+          </p>
+          <TechnicalDetail detail={calendar.last_error} className="text-ink" />
+        </div>
       ) : null}
     </section>
   );
@@ -170,9 +193,7 @@ export function MeetingRow({
           <p className="font-bold">{meeting.title}</p>
         )}
         {status.detail ? <p className="text-sm text-muted-foreground">{status.detail}</p> : null}
-        {status.code ? (
-          <p className="font-mono text-xs text-muted-foreground">Code: {status.code}</p>
-        ) : null}
+        {status.code ? <TechnicalDetail detail={`Code: ${status.code}`} /> : null}
         {failed ? (
           <p role="alert" className="text-sm font-bold text-red-text">
             {asApiError(failed).message}
