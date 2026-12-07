@@ -6,5 +6,12 @@
 !src/**
 !docker/
 !docker/**
+!package.json
+!package-lock.json
+!web/
+!web/**
+web/node_modules/
+web/dist/
+web/*.tsbuildinfo
 **/__pycache__/
 **/*.pyc

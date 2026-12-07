@@ -209,6 +209,36 @@ The running api serves interactive documentation at `http://127.0.0.1:8000/docs`
 </details>
 
 <details>
+<summary><strong>Web UI</strong></summary>
+
+The web app lives in `web/` (Vite, React, TanStack Router and Query, Tailwind, shadcn).
+The api image builds it and serves it from the same origin, so the Google sign-in cookie
+works without CORS: open `http://127.0.0.1:8000/` once the api runs.
+
+To work on it, keep the api running on port 8000 and start the dev server, which proxies
+`/v1` to the api:
+
+```sh
+npm run dev --workspace web
+```
+
+Open `http://127.0.0.1:5173/`. Google sign-in returns to `FAKEYOU_SIGN_IN__WEB_ORIGIN`
+(the api); the session cookie belongs to `127.0.0.1`, so the dev server sees it too.
+
+When an api route changes, regenerate the OpenAPI document and the typed client; a Python
+test and the Node CI job fail while either is stale:
+
+```sh
+uv run python -m fakeyou.api.openapi_export
+npm run api --workspace web
+```
+
+`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` take `--workspace web`
+the same way.
+
+</details>
+
+<details>
 <summary><strong>CLI reference</strong></summary>
 
 The `fakeyou` command is a client of the same api. It reads your personal token from

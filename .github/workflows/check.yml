@@ -74,6 +74,18 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
+      - name: Lint and format the web app
+        run: npm run lint --workspace web
+      - name: Regenerate the API client and require no drift
+        run: |
+          npm run api --workspace web
+          test -z "$(git status --porcelain -- web/src/api)"
+      - name: Build the web app
+        run: npm run build --workspace web
+      - name: Require the generated route tree to be committed
+        run: git diff --exit-code -- web/src/routeTree.gen.ts
+      - name: Test the web app
+        run: npm test --workspace web
 
   secrets:
     runs-on: ubuntu-latest
