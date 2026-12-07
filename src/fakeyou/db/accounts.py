@@ -26,9 +26,12 @@ from fakeyou.db.tables import (
     accounts,
     api_tokens,
     calendar_connections,
+    meeting_sessions,
+    owner_lock,
     twins,
     web_sessions,
 )
+from fakeyou.foundation.taxonomy import TERMINAL_PHASES
 
 TOKEN_PREFIX = "fyt_"
 SESSION_PREFIX = "fys_"
@@ -456,9 +459,7 @@ class AccountStore:
         try:
             with _reachable():
                 async with self._engine.begin() as connection:
-                    await connection.execute(
-                        select(func.pg_advisory_xact_lock(func.hashtext(account_id)))
-                    )
+                    await connection.execute(owner_lock(account_id))
                     if (await connection.execute(active)).scalar_one() >= limit:
                         raise FakeYouError(
                             ErrorCode.ACCOUNT_LIMIT_REACHED, limit=f"{limit} twins per account"
@@ -504,11 +505,23 @@ class AccountStore:
             .where(calendar_connections.c.twin_id == twin_id)
             .values(twin_id=None)
         )
+        stopped = (
+            update(meeting_sessions)
+            .where(
+                meeting_sessions.c.owner_id == account_id,
+                meeting_sessions.c.payload["twin_id"].astext == twin_id,
+                meeting_sessions.c.phase.not_in(sorted(TERMINAL_PHASES)),
+                meeting_sessions.c.desired_state != "stopped",
+            )
+            .values(desired_state="stopped", updated_at=at)
+        )
         with _reachable():
             async with self._engine.begin() as connection:
+                await connection.execute(owner_lock(account_id))
                 row = (await connection.execute(statement)).mappings().first()
                 if row is not None:
                     await connection.execute(unchosen)
+                    await connection.execute(stopped)
         if row is None:
             raise FakeYouError(ErrorCode.TWIN_UNKNOWN, twin_id=twin_id)
         return _twin(row)

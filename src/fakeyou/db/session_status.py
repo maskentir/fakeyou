@@ -22,13 +22,13 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import DisconnectionError, OperationalError
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.settings import Settings
 from fakeyou.db.engine import configured_url, create_async_engine_for_url, require_url
 from fakeyou.db.schema import require_current_on
-from fakeyou.db.tables import meeting_sessions
+from fakeyou.db.tables import meeting_sessions, owner_lock, twins
 from fakeyou.foundation.taxonomy import TERMINAL_PHASES, PublicPhase, TerminalReason
 
 DesiredState = Literal["created", "joined", "stopped"]
@@ -111,7 +111,7 @@ class SessionStatusRepository(Protocol):
     ) -> SessionStatus | None: ...
 
     async def join_within(
-        self, meeting_id: str, owner_id: str, limits: JoinLimits, at: datetime
+        self, meeting_id: str, owner_id: str, limits: JoinLimits | None, at: datetime
     ) -> SessionStatus | None: ...
 
     async def record_phase(
@@ -319,22 +319,8 @@ class SessionStatusStore:
         )
 
     async def join_within(
-        self, meeting_id: str, owner_id: str, limits: JoinLimits, at: datetime
+        self, meeting_id: str, owner_id: str, limits: JoinLimits | None, at: datetime
     ) -> SessionStatus | None:
-        other = meeting_sessions.alias("other")
-        live = (
-            select(func.count())
-            .select_from(other)
-            .where(
-                other.c.owner_id == owner_id,
-                other.c.meeting_id != meeting_id,
-                other.c.phase.not_in(sorted(TERMINAL_PHASES)),
-                or_(
-                    other.c.desired_state == "joined",
-                    and_(other.c.desired_state == "stopped", other.c.phase != "created"),
-                ),
-            )
-        )
         joinable = and_(
             meeting_sessions.c.meeting_id == meeting_id,
             meeting_sessions.c.desired_state != "joined",
@@ -342,9 +328,7 @@ class SessionStatusStore:
         )
         with _reachable():
             async with self._engine.begin() as connection:
-                await connection.execute(
-                    select(func.pg_advisory_xact_lock(func.hashtext(owner_id)))
-                )
+                await connection.execute(owner_lock(owner_id))
                 current = (
                     (await connection.execute(select(meeting_sessions).where(joinable)))
                     .mappings()
@@ -352,29 +336,17 @@ class SessionStatusStore:
                 )
                 if current is None:
                     return None
-                if (await connection.execute(live)).scalar_one() >= limits.live_meetings:
-                    raise FakeYouError(
-                        ErrorCode.ACCOUNT_LIMIT_REACHED,
-                        limit=f"{limits.live_meetings} live meetings at once",
-                    )
-                committed = (
-                    await connection.execute(_committed(owner_id, limits.window, meeting_id))
-                ).scalar_one()
-                remaining = limits.live_seconds - float(committed)
-                if remaining < SECONDS_PER_MINUTE:
-                    raise FakeYouError(
-                        ErrorCode.ACCOUNT_LIMIT_REACHED,
-                        limit=f"{limits.live_seconds / SECONDS_PER_MINUTE:g} live minutes per day",
-                    )
-                wanted = (current["payload"] or {}).get("duration")
-                cap = min(float(wanted or limits.window.default_duration), remaining)
+                await _refuse_retired_twin(connection, (current["payload"] or {}).get("twin_id"))
+                reserved = {}
+                if limits is not None:
+                    reserved["live_seconds_cap"] = await _reserve(connection, current, limits)
                 statement = (
                     update(meeting_sessions)
                     .where(joinable)
                     .values(
                         desired_state="joined",
                         updated_at=at,
-                        live_seconds_cap=cap,
+                        **reserved,
                         **_join_request("joined", at),
                     )
                     .returning(meeting_sessions)
@@ -540,6 +512,48 @@ class SessionStatusStore:
             async with self._engine.begin() as connection:
                 row = (await connection.execute(statement)).mappings().first()
         return None if row is None else _status(row)
+
+
+async def _refuse_retired_twin(connection: AsyncConnection, twin_id: object) -> None:
+    retired = select(twins.c.twin_id).where(
+        twins.c.twin_id == twin_id, twins.c.retired_at.is_not(None)
+    )
+    if (await connection.execute(retired)).first() is not None:
+        raise FakeYouError(ErrorCode.TWIN_UNKNOWN, twin_id=twin_id)
+
+
+async def _reserve(connection: AsyncConnection, current: RowMapping, limits: JoinLimits) -> float:
+    owner_id, meeting_id = current["owner_id"], current["meeting_id"]
+    other = meeting_sessions.alias("other")
+    live = (
+        select(func.count())
+        .select_from(other)
+        .where(
+            other.c.owner_id == owner_id,
+            other.c.meeting_id != meeting_id,
+            other.c.phase.not_in(sorted(TERMINAL_PHASES)),
+            or_(
+                other.c.desired_state == "joined",
+                and_(other.c.desired_state == "stopped", other.c.phase != "created"),
+            ),
+        )
+    )
+    if (await connection.execute(live)).scalar_one() >= limits.live_meetings:
+        raise FakeYouError(
+            ErrorCode.ACCOUNT_LIMIT_REACHED,
+            limit=f"{limits.live_meetings} live meetings at once",
+        )
+    committed = (
+        await connection.execute(_committed(owner_id, limits.window, meeting_id))
+    ).scalar_one()
+    remaining = limits.live_seconds - float(committed)
+    if remaining < SECONDS_PER_MINUTE:
+        raise FakeYouError(
+            ErrorCode.ACCOUNT_LIMIT_REACHED,
+            limit=f"{limits.live_seconds / SECONDS_PER_MINUTE:g} live minutes per day",
+        )
+    wanted = (current["payload"] or {}).get("duration")
+    return min(float(wanted or limits.window.default_duration), remaining)
 
 
 def create_session_status(settings: Settings) -> SessionStatusStore:

@@ -15,11 +15,14 @@ from sqlalchemy import (
     LargeBinary,
     MetaData,
     PrimaryKeyConstraint,
+    Select,
     SmallInteger,
     Table,
     Text,
     UniqueConstraint,
     false,
+    func,
+    select,
     true,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -206,3 +209,7 @@ def include_name(
     if type_ == "table":
         return name is not None and name in metadata.tables
     return True
+
+
+def owner_lock(owner_id: str) -> Select[tuple[None]]:
+    return select(func.pg_advisory_xact_lock(func.hashtext(owner_id)))

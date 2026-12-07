@@ -17,6 +17,9 @@ from fakeyou.db.accounts import (
     fresh_secret,
     secret_digest,
 )
+from tests._session_status_fakes import (
+    MemorySessionStatus,
+)
 
 
 class MemoryAccounts:
@@ -28,6 +31,7 @@ class MemoryAccounts:
         self._invites: dict[str, tuple[str, datetime]] = {}
         self.usage: dict[tuple[str, date, str], int] = {}
         self.calendars: dict[str, CalendarConnection] = {}
+        self.sessions: MemorySessionStatus | None = None
 
     def seed(self, account: NewAccount, at: datetime) -> Account:
         created = Account(
@@ -152,6 +156,8 @@ class MemoryAccounts:
         for owner, connection in list(self.calendars.items()):
             if connection.twin_id == twin_id:
                 self.calendars[owner] = replace(connection, twin_id=None)
+        if self.sessions is not None:
+            self.sessions.stop_retired_twin(account_id, twin_id, at)
         return retired
 
     async def issue_token(self, account_id: str, name: str, at: datetime) -> tuple[ApiToken, str]:

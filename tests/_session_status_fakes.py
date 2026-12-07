@@ -36,6 +36,15 @@ class MemorySessionStatus:
         self.expired: set[str] = set()
         self.scheduled: dict[str, datetime] = {}
         self.renewals = 0
+        self.retired_twins: set[str] = set()
+
+    def stop_retired_twin(self, owner_id: str, twin_id: str, at: datetime) -> None:
+        self.retired_twins.add(twin_id)
+        for meeting_id, status in list(self.rows.items()):
+            running = not status.terminal and status.desired_state != "stopped"
+            twin = (self.payloads.get(meeting_id) or {}).get("twin_id")
+            if status.owner_id == owner_id and twin == twin_id and running:
+                self.rows[meeting_id] = replace(status, desired_state="stopped", updated_at=at)
 
     async def create(
         self,
@@ -111,7 +120,7 @@ class MemorySessionStatus:
         return updated
 
     async def join_within(
-        self, meeting_id: str, owner_id: str, limits: JoinLimits, at: datetime
+        self, meeting_id: str, owner_id: str, limits: JoinLimits | None, at: datetime
     ) -> SessionStatus | None:
         live = [
             other
@@ -127,6 +136,11 @@ class MemorySessionStatus:
         current = self.rows.get(meeting_id)
         if current is None or current.desired_state == "joined" or current.terminal:
             return None
+        payload = self.payloads.get(meeting_id) or {}
+        if payload.get("twin_id") in self.retired_twins:
+            raise FakeYouError(ErrorCode.TWIN_UNKNOWN, twin_id=payload["twin_id"])
+        if limits is None:
+            return await self.desire(meeting_id, "joined", at)
         if len(live) >= limits.live_meetings:
             raise FakeYouError(
                 ErrorCode.ACCOUNT_LIMIT_REACHED,
@@ -139,7 +153,7 @@ class MemorySessionStatus:
                 ErrorCode.ACCOUNT_LIMIT_REACHED,
                 limit=f"{limits.live_seconds / SECONDS_PER_MINUTE:g} live minutes per day",
             )
-        wanted = (self.payloads.get(meeting_id) or {}).get("duration")
+        wanted = payload.get("duration")
         cap = min(float(wanted or limits.window.default_duration), remaining)
         self.rows[meeting_id] = replace(current, live_seconds_cap=cap)
         return await self.desire(meeting_id, "joined", at)

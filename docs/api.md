@@ -60,7 +60,8 @@ Every twin belongs to one account. A route that names a twin (`/v1/twins/{id}/..
 session's `twin_id`, joining a session, chat memory) answers `twin.unknown` (404) when the
 twin belongs to another account or does not exist. A retired twin refuses new work
 (sessions, joins, owner-model writes, re-embedding) but its owner model can still be read,
-exported and forgotten. Sessions already running when a twin is retired run to their end.
+exported and forgotten. Retiring a twin stops every session it has not finished, and
+re-embedding jobs already queued for it are skipped.
 `POST /v1/twins` mints the twin id. `POST /v1/tokens` returns the token secret once; lists
 show only names and dates. `DELETE /v1/me/credentials` revokes every token and browser
 session of the account, for when a token leaks.

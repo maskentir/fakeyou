@@ -8,6 +8,7 @@ from types import ModuleType
 from typing import Protocol, cast
 
 from fakeyou.config.settings import Settings
+from fakeyou.db.accounts import create_account_store
 from fakeyou.db.jobs import create_job_queue
 from fakeyou.db.session_status import SessionStatusStore, create_session_status
 from fakeyou.orchestration.assembly import stop_signal_handlers
@@ -202,12 +203,15 @@ def role_consumers(role: str, shared: _Shared) -> list[LongRunning]:
     if role == REEMBED_ROLE:
         queue = create_job_queue(shared.settings)
         shared.exits.push_async_callback(queue.close)
+        accounts = create_account_store(shared.settings)
+        shared.exits.push_async_callback(accounts.close)
         return [
             ReembedWorker(
                 ReembedDeps(
                     settings=shared.settings,
                     transport=shared.transport,
                     store=shared.store,
+                    twins=accounts,
                     shutdown=shared.shutdown,
                 ),
                 queue,

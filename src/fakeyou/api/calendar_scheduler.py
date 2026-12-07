@@ -45,8 +45,9 @@ SYNC_TIMED_OUT = "calendar sync timed out"
 SYNC_BUDGET_FACTOR = 6
 
 
-def calendar_meeting_id(meeting: CalendarMeeting) -> str:
-    seed = f"{meeting.account_id}:{meeting.event_id}:{int(meeting.starts_at.timestamp())}"
+def calendar_meeting_id(meeting: CalendarMeeting, twin_id: str) -> str:
+    starts = int(meeting.starts_at.timestamp())
+    seed = f"{meeting.account_id}:{meeting.event_id}:{starts}:{twin_id}"
     return "cal_" + hashlib.sha256(seed.encode()).hexdigest()[:32]
 
 
@@ -146,7 +147,7 @@ class CalendarScheduler:
         if isinstance(attendance, str):
             await self.ports.meetings.record_outcome(meeting, attendance, now)
             return
-        meeting_id = calendar_meeting_id(meeting)
+        meeting_id = await self._meeting_id(meeting, attendance.twin_id, now)
         if not await self.ports.meetings.claim(meeting, meeting_id, now):
             return
         try:
@@ -157,6 +158,21 @@ class CalendarScheduler:
             await self.ports.meetings.record_outcome(meeting, str(error.code), now)
             return
         await self.ports.meetings.settle(meeting, meeting_id, outcome, now)
+
+    async def _meeting_id(self, meeting: CalendarMeeting, twin_id: str, now: datetime) -> str:
+        previous = meeting.meeting_id
+        if previous is None:
+            return calendar_meeting_id(meeting, twin_id)
+        sessions = self.ports.sessions
+        status = await sessions.get(previous)
+        if status is not None and status.admitted_at is not None:
+            return previous
+        if ((await sessions.payload(previous)) or {}).get("twin_id") == twin_id:
+            return previous
+        if status is not None:
+            await sessions.desire(previous, "stopped", now)
+        await self.ports.meetings.release(meeting, previous, now)
+        return calendar_meeting_id(meeting, twin_id)
 
     async def _join(
         self, meeting: CalendarMeeting, meeting_id: str, attendance: Attendance, now: datetime

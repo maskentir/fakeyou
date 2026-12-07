@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import Mapping
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
 
@@ -9,6 +10,7 @@ from procrastinate.testing import InMemoryConnector
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.identifiers import SessionId
 from fakeyou.config.settings import Settings
+from fakeyou.db.accounts import NewAccount
 from fakeyou.db.jobs import JobQueue, build_job_queue
 from fakeyou.debrief.debrief_service import DebriefOutcome
 from fakeyou.memory.operator_access import OperatorAccess
@@ -26,6 +28,7 @@ from fakeyou.worker.reembed import (
     TwinDirectory,
     TwinSnapshot,
 )
+from tests._account_fakes import MemoryAccounts
 from tests._persistence_fakes import RecordingJournal
 
 
@@ -100,11 +103,22 @@ def _debrief_worker(
     return worker, queue
 
 
+TWINS_AT = datetime(2026, 12, 7, tzinfo=UTC)
+
+
+def _twins() -> MemoryAccounts:
+    accounts = MemoryAccounts()
+    accounts.seed(NewAccount("owner-a", "owner-a@example.com", "Owner A"), TWINS_AT)
+    accounts.seed_twin("owner-a", "twin-a", TWINS_AT)
+    return accounts
+
+
 def _reembed_worker(
     settings: Settings,
     stream: StreamDouble,
     handler: ReembedHandler,
     journal: RecordingJournal | None = None,
+    twins: MemoryAccounts | None = None,
 ) -> tuple[ReembedWorker, JobQueue]:
     queue = build_job_queue(InMemoryConnector())
     worker = ReembedWorker(
@@ -112,6 +126,7 @@ def _reembed_worker(
             settings=settings,
             transport=cast(StreamTransport, stream),
             store=cast(TwinDirectory, EmptyStore()),
+            twins=twins or _twins(),
             shutdown=asyncio.Event(),
             handler=handler,
             journal=journal,
@@ -188,6 +203,41 @@ async def test_reembed_worker_faults_and_keeps_a_failing_run_for_retry(
     assert fetched is not None
     assert fetched.status == "todo"
     assert [row["detail"] for row in journal.events("reembed_failed")] == ["reembed_job_failed"]
+
+
+@pytest.mark.parametrize(
+    ("owner_id", "twin_id", "retired"),
+    [
+        ("owner-a", "twin-a", True),
+        ("owner-b", "twin-a", False),
+        ("owner-a", "twin-missing", False),
+    ],
+    ids=["retired", "foreign", "unknown"],
+)
+async def test_reembed_jobs_for_a_twin_its_owner_cannot_use_are_skipped(
+    settings: Settings,
+    owner_id: str,
+    twin_id: str,
+    retired: object,
+) -> None:
+    runs: list[str] = []
+
+    async def handler(access: OperatorAccess, **_kwargs: object) -> str:
+        runs.append(access.identity.twin_id or "")
+        return access.identity.twin_id or ""
+
+    twins = _twins()
+    worker, queue = _reembed_worker(settings, StreamDouble(), handler, twins=twins)
+    job_id = await queue.defer_reembed(owner_id=owner_id, twin_id=twin_id)
+    if retired:
+        await twins.retire_twin("owner-a", "twin-a", TWINS_AT)
+
+    await worker.run_once()
+
+    fetched = await queue.fetch(job_id)
+    assert runs == []
+    assert fetched is not None
+    assert fetched.status == "succeeded"
 
 
 async def test_debrief_worker_pushes_its_journal_tail(settings: Settings) -> None:

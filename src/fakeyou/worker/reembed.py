@@ -11,6 +11,7 @@ from procrastinate.worker import Worker
 
 from fakeyou.config.identifiers import is_identifier
 from fakeyou.config.settings import Settings
+from fakeyou.db.accounts import Twin
 from fakeyou.db.jobs import REEMBED_QUEUE, REEMBED_TASK, JobQueue
 from fakeyou.memory.maintenance import run_reembed
 from fakeyou.memory.operator_access import OperatorAccess
@@ -52,6 +53,10 @@ class TwinDirectory(Protocol):
     async def list_for(self, owner_id: str) -> list[TwinSnapshot]: ...
 
 
+class TwinRegistry(Protocol):
+    async def twin(self, twin_id: str) -> Twin | None: ...
+
+
 class ReembedHandler(Protocol):
     async def __call__(self, access: OperatorAccess, *, job: ReembedJob) -> str: ...
 
@@ -61,6 +66,7 @@ class ReembedDeps:
     settings: Settings
     transport: StreamTransport
     store: TwinDirectory
+    twins: TwinRegistry
     shutdown: asyncio.Event
     handler: ReembedHandler | None = None
     journal: Journal | None = None
@@ -129,6 +135,10 @@ class ReembedWorker:
             return twin_id
         job = ReembedJob(owner_id=owner_id, twin_id=twin_id)
         try:
+            twin = await self._deps.twins.twin(twin_id)
+            if twin is None or twin.account_id != owner_id or twin.retired_at is not None:
+                logger.info("skipped reembed for %s: twin not active for its owner", twin_id)
+                return twin_id
             return await self._handler(await build_reembed_access(self._deps, job), job=job)
         except Exception as error:
             attempts = context.job.attempts
