@@ -1,13 +1,20 @@
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from functools import partial
 
 from tenacity import AsyncRetrying, RetryCallState, stop_after_attempt
 from tenacity.wait import wait_chain, wait_fixed
 
-from fakeyou.db.session_status import ADMITTED_PHASES, PhaseUpdate, SessionStatusRepository
+from fakeyou.db.session_status import (
+    ADMITTED_PHASES,
+    PhaseUpdate,
+    SessionStatus,
+    SessionStatusRepository,
+)
 from fakeyou.foundation.taxonomy import TERMINAL_PHASES, PublicPhase, TerminalReason
+from fakeyou.observability.faults import capture_error
 
 logger = logging.getLogger(__name__)
 
@@ -22,8 +29,10 @@ class StatusWriter:
         *,
         attempt_id: str | None = None,
         retry_seconds: tuple[float, ...] = TERMINAL_RETRY_SECONDS,
+        on_persisted: Callable[[SessionStatus], Awaitable[None]] | None = None,
     ) -> None:
         self._status = status
+        self._on_persisted = on_persisted
         self._meeting_id = meeting_id
         self._attempt_id = attempt_id
         self._retry_seconds = retry_seconds
@@ -80,6 +89,7 @@ class StatusWriter:
             after=partial(self._log_failure, write.phase),
             retry_error_callback=lambda _state: None,
         )
+        recorded: SessionStatus | None = None
         async for attempt in retrying:
             with attempt:
                 recorded = await self._status.record_phase(
@@ -87,6 +97,15 @@ class StatusWriter:
                 )
                 if recorded is not None:
                     self.persisted = recorded.phase
+        if recorded is not None and self._on_persisted is not None:
+            _announced, error = await capture_error(partial(self._on_persisted, recorded))
+            if error is not None:
+                logger.warning(
+                    "announcing %s for meeting %s failed: %s",
+                    recorded.phase,
+                    self._meeting_id,
+                    type(error).__name__,
+                )
 
     def _log_failure(self, phase: PublicPhase, state: RetryCallState) -> None:
         error = state.outcome.exception() if state.outcome is not None else None

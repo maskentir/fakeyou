@@ -796,6 +796,10 @@
             "title": "Cached",
             "type": "boolean"
           },
+          "record_available": {
+            "title": "Record Available",
+            "type": "boolean"
+          },
           "report": {
             "anyOf": [
               {
@@ -821,13 +825,19 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "writing": {
+            "title": "Writing",
+            "type": "boolean"
           }
         },
         "required": [
           "status",
           "review_status",
           "cached",
-          "report"
+          "report",
+          "record_available",
+          "writing"
         ],
         "title": "DebriefView",
         "type": "object"

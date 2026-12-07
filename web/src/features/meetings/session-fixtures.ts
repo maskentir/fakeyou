@@ -1,4 +1,4 @@
-import type { DebriefReport, SessionView } from "@/api/types.gen";
+import type { DebriefReport, DebriefView, ForgetView, SessionView } from "@/api/types.gen";
 
 export const SESSION: SessionView = {
   meeting_id: "cal_1",
@@ -55,6 +55,33 @@ export const REPORT: DebriefReport = {
     },
   ],
   findings: [],
-  evidence_sources: [],
+  evidence_sources: [
+    {
+      id: "e2",
+      text: "Rina, can you write the plan by Friday?",
+      kind: "participant",
+      participant_id: "rina",
+      at: "2026-12-08T09:20:00Z",
+    },
+  ],
   source_limitations: [],
+};
+
+export const DEBRIEF_MISSING: DebriefView = {
+  status: "missing",
+  review_status: "unreviewed",
+  cached: false,
+  report: null,
+  record_available: true,
+  writing: false,
+};
+
+export const FORGOTTEN: ForgetView = {
+  browser_profile_removed: true,
+  complete: true,
+  journal_files_removed: 1,
+  record_removed: true,
+  removed_episodes: 3,
+  stages: [],
+  status_removed: true,
 };

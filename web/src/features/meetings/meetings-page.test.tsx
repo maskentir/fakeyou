@@ -18,6 +18,17 @@ describe("MeetingsPage", () => {
     expect(within(past).getByText("The host ended the meeting.")).toBeTruthy();
   });
 
+  it("lists sessions that never started on their own and confirms a forget", async () => {
+    stubApi(() => json([{ ...LIVE, phase: "created", desired_state: "created" }]));
+
+    await renderInRouter(<MeetingsPage forgotten />);
+
+    const waiting = await screen.findByRole("region", { name: "Not started" });
+    expect(within(waiting).getByText("Waiting to start")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("The meeting was forgotten");
+    expect(screen.queryByRole("region", { name: "Live now" })).toBeNull();
+  });
+
   it("says when there is nothing yet", async () => {
     stubApi(() => json([]));
 

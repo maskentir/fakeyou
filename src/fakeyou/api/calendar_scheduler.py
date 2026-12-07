@@ -9,7 +9,7 @@ from functools import partial
 from cryptography.fernet import InvalidToken, MultiFernet
 
 from fakeyou.api.auth import OwnerContext, Principal
-from fakeyou.api.google_calendar import CalendarSource
+from fakeyou.api.google_calendar import UNTITLED, CalendarSource
 from fakeyou.api.limits import Allowance
 from fakeyou.api.schemas import MEETING_TITLE_LENGTH, JoinProfile
 from fakeyou.api.session_start import (
@@ -43,6 +43,11 @@ NO_JOIN_PROFILE = "no_join_profile"
 TOKEN_UNREADABLE = "calendar token unreadable"
 SYNC_TIMED_OUT = "calendar sync timed out"
 SYNC_BUDGET_FACTOR = 6
+
+
+def _session_title(title: str) -> str | None:
+    trimmed = title.strip()[:MEETING_TITLE_LENGTH]
+    return trimmed if trimmed and trimmed != UNTITLED else None
 
 
 def calendar_meeting_id(meeting: CalendarMeeting, twin_id: str) -> str:
@@ -192,7 +197,7 @@ class CalendarScheduler:
                 meeting_id=meeting_id,
                 owner_id=attendance.principal.owner_id,
                 twin_id=attendance.twin_id,
-                title=meeting.title.strip()[:MEETING_TITLE_LENGTH] or None,
+                title=_session_title(meeting.title),
             )
             starter = SessionStarter(
                 allowance,

@@ -5,8 +5,11 @@ import { describe, expect, it, vi } from "vitest";
 import { sessionEventsPath, useSessionEvents } from "./live-events";
 
 class FakeEventSource {
+  static readonly CLOSED = 2;
   static opened: FakeEventSource[] = [];
   readonly listeners = new Map<string, (() => void)[]>();
+  onerror: (() => void) | null = null;
+  readyState = 1;
   closed = false;
 
   constructor(readonly url: string) {
@@ -28,36 +31,57 @@ class FakeEventSource {
   }
 }
 
+function watch(meetingId: string, enabled: boolean) {
+  vi.stubGlobal("EventSource", FakeEventSource);
+  const queryClient = new QueryClient();
+  const invalidate = vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  );
+  const hook = renderHook(({ on }) => useSessionEvents(meetingId, on), {
+    wrapper,
+    initialProps: { on: enabled },
+  });
+  return { hook, invalidate, source: () => FakeEventSource.opened.at(-1) };
+}
+
 describe("useSessionEvents", () => {
-  it("refreshes the session on every phase change and closes when it ends", () => {
-    vi.stubGlobal("EventSource", FakeEventSource);
-    const queryClient = new QueryClient();
-    const invalidate = vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    );
+  it("refreshes on every phase, fault and end, and closes when the session ends", () => {
+    const { invalidate, source } = watch("cal 2", true);
 
-    const { unmount } = renderHook(() => useSessionEvents("cal 2", true), { wrapper });
-    const source = FakeEventSource.opened.at(-1);
-    source?.emit("phase_changed");
-    source?.emit("session_ended");
+    source()?.emit("phase_changed");
+    source()?.emit("fault");
+    source()?.emit("session_ended");
 
-    expect(source?.url).toBe(sessionEventsPath("cal 2"));
-    expect(source?.url).toBe("/v1/sessions/cal%202/events");
-    expect(invalidate).toHaveBeenCalledTimes(4);
-    expect(source?.closed).toBe(true);
-    unmount();
+    expect(source()?.url).toBe(sessionEventsPath("cal 2"));
+    expect(source()?.url).toBe("/v1/sessions/cal%202/events");
+    expect(invalidate).toHaveBeenCalledTimes(6);
+    expect(source()?.closed).toBe(true);
   });
 
-  it("opens nothing for a meeting that is over", () => {
-    vi.stubGlobal("EventSource", FakeEventSource);
+  it("refreshes once more when the browser gives up on the stream", () => {
+    const { invalidate, source } = watch("cal_2", true);
+    const stream = source();
+    if (stream === undefined) {
+      throw new Error("no stream opened");
+    }
+
+    stream.onerror?.();
+    stream.readyState = FakeEventSource.CLOSED;
+    stream.onerror?.();
+
+    expect(invalidate).toHaveBeenCalledTimes(2);
+  });
+
+  it("closes the stream when the meeting stops being live and opens none for a finished one", () => {
+    const { hook, source } = watch("cal_2", true);
+    const stream = source();
+
+    hook.rerender({ on: false });
     const before = FakeEventSource.opened.length;
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
-    );
+    watch("cal_1", false);
 
-    renderHook(() => useSessionEvents("cal_1", false), { wrapper });
-
+    expect(stream?.closed).toBe(true);
     expect(FakeEventSource.opened.length).toBe(before);
   });
 });

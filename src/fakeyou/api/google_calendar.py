@@ -17,6 +17,9 @@ PAGE_SIZE = 250
 MAX_PAGES = 4
 
 
+UNTITLED = "Untitled"
+
+
 class _GoogleModel(BaseModel):
     model_config = ConfigDict(
         extra="ignore", frozen=True, alias_generator=to_camel, populate_by_name=True
@@ -76,7 +79,7 @@ class _Event(_GoogleModel):
             return None
         if not self.attended():
             return None
-        return CalendarEvent(self.id, self.summary or "Untitled", link, starts, ends)
+        return CalendarEvent(self.id, self.summary or UNTITLED, link, starts, ends)
 
 
 class _Page(_GoogleModel):

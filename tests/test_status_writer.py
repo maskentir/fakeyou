@@ -131,3 +131,37 @@ async def test_an_admission_write_is_retried_so_the_join_counts() -> None:
     assert final is not None
     assert final.phase == "admitted"
     assert final.admitted_at is not None
+
+
+async def test_each_persisted_phase_is_announced_after_it_is_stored() -> None:
+    status = RecordingStatus()
+    await status.create("m1", "owner-1", AT)
+    announced: list[tuple[str, str]] = []
+
+    async def announce(stored: SessionStatus) -> None:
+        current = await status.get("m1")
+        assert current is not None
+        announced.append((stored.phase, current.phase))
+
+    writer = StatusWriter(status, "m1", on_persisted=announce)
+    for phase in LIVE:
+        writer.note(phase)
+    await writer.write("ended", terminal_reason="stopped_by_owner")
+    await writer.close()
+
+    assert announced == [(phase, phase) for phase in (*LIVE, "ended")]
+
+
+async def test_a_failed_announcement_does_not_stop_the_writes() -> None:
+    status = RecordingStatus()
+    await status.create("m1", "owner-1", AT)
+
+    async def broken(_stored: SessionStatus) -> None:
+        raise ConnectionError("redis down")
+
+    writer = StatusWriter(status, "m1", on_persisted=broken)
+    writer.note("joining")
+    await writer.write("ended", terminal_reason="ended_by_host")
+    await writer.close()
+
+    assert (status.written, writer.persisted) == (["joining", "ended"], "ended")

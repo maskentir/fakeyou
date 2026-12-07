@@ -14,6 +14,7 @@ from fakeyou.config.identifiers import SessionId
 from fakeyou.config.settings import Settings
 from fakeyou.db.session_status import DesiredState, PhaseUpdate, SessionStatus
 from fakeyou.observability.journal import journal_path
+from fakeyou.persistence.record import meeting_record_path
 from tests._session_status_fakes import MemorySessionStatus
 from tests.test_api_events import ApiEventsHarness, SeededTransport
 from tests.test_api_sessions import STATUS_AT
@@ -82,6 +83,9 @@ async def api(settings: Settings) -> AsyncIterator[ApiEventsHarness]:
         await harness.status.record_phase(
             meeting_id, PhaseUpdate("ended", STATUS_AT, terminal_reason="stopped_by_owner")
         )
+        record = meeting_record_path(harness.settings.paths.record_dir, SessionId(meeting_id))
+        record.parent.mkdir(parents=True, exist_ok=True)
+        record.write_text("", encoding="utf-8")
         path = journal_path(harness.settings.paths.journal_dir, SessionId(meeting_id))
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(

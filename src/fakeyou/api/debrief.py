@@ -53,6 +53,8 @@ class DebriefView(BaseModel):
     review_status: Literal["unreviewed"]
     cached: bool
     report: DebriefReport | None
+    record_available: bool
+    writing: bool
 
 
 def _settings(request: Request) -> Settings:
@@ -77,6 +79,12 @@ async def _owned_snapshot(
     if snapshot is None or snapshot.owner_id != principal.owner_id:
         raise FakeYouError(ErrorCode.API_NOT_FOUND)
     return snapshot
+
+
+def _record_path(request: Request, meeting_id: str) -> Path:
+    return meeting_record_path(
+        _settings(request).paths.record_dir, parse_session_id(meeting_id, field="meeting_id")
+    )
 
 
 def _served_report(record_path: Path) -> DebriefReport | None:
@@ -109,6 +117,10 @@ async def submit_debrief(
     queue: Annotated[JobQueue | None, Depends(queued_jobs)],
 ) -> DebriefQueued:
     jobs = require_jobs(queue)
+    if not _record_path(request, meeting_id).is_file():
+        raise FakeYouError(ErrorCode.DEBRIEF_RECORD_MISSING)
+    if await jobs.debrief_in_flight(meeting_id):
+        return DebriefQueued(meeting_id=meeting_id, status="queued")
     await spender.spend("debrief")
     await stage_overrides(_overrides(request), meeting_id, request.headers)
     await jobs.defer_debrief(meeting_id=meeting_id, force=payload.force)
@@ -120,17 +132,17 @@ async def read_debrief_artifact(
     meeting_id: str,
     request: Request,
     _snapshot: _Owned,
+    queue: Annotated[JobQueue | None, Depends(queued_jobs)],
 ) -> DebriefView:
-    record_path = meeting_record_path(
-        _settings(request).paths.record_dir,
-        parse_session_id(meeting_id, field="meeting_id"),
-    )
+    record_path = _record_path(request, meeting_id)
     report = _served_report(record_path)
     return DebriefView(
         status=debrief_report_status(record_path),
         review_status="unreviewed",
         cached=report is not None,
         report=report,
+        record_available=record_path.is_file(),
+        writing=queue is not None and await queue.debrief_in_flight(meeting_id),
     )
 
 

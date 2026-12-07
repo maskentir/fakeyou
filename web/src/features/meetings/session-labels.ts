@@ -46,10 +46,16 @@ export function isFinished(session: SessionView): boolean {
   return FINISHED.has(session.phase);
 }
 
+export function isNotStarted(session: SessionView): boolean {
+  return session.phase === "created" && session.desired_state === "created";
+}
+
 export function isLive(session: SessionView): boolean {
-  return (
-    !isFinished(session) && (session.desired_state === "joined" || session.phase !== "created")
-  );
+  return !isFinished(session) && !isNotStarted(session);
+}
+
+export function isStopping(session: SessionView): boolean {
+  return isLive(session) && session.desired_state === "stopped";
 }
 
 export function isInCall(session: SessionView): boolean {

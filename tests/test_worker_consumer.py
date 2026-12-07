@@ -482,6 +482,10 @@ def quick_lease_renewal(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("fakeyou.worker.consumer.LEASE_RENEW_SECONDS", 0.01)
 
 
+def _timeline(harness: Harness) -> list[tuple[str, str | None]]:
+    return [(event["type"], event.get("phase")) for event in harness.events]
+
+
 @pytest.fixture
 async def harness(settings: Settings) -> AsyncIterator[Harness]:
     harness = Harness(settings)
@@ -498,7 +502,11 @@ async def test_one_join_runs_one_session_and_acks_after_phase_persisted(harness:
     await harness.finish_session(phase="ended", terminal_reason="left_by_owner")
     assert harness.runs == [("m-1", False)]
     assert await harness.phase("m-1") == "ended"
-    assert [event["type"] for event in harness.events] == ["phase_changed", "session_ended"]
+    assert _timeline(harness) == [
+        ("phase_changed", "joining"),
+        ("phase_changed", "ended"),
+        ("session_ended", "ended"),
+    ]
 
 
 async def test_a_join_that_fails_before_the_session_starts_settles_as_failed(
@@ -696,7 +704,11 @@ async def test_a_crashed_session_is_claimed_again_and_resumed(harness: Harness) 
     assert harness.runs == [("m-1", False), ("m-1", True)]
     await harness.finish_session(phase="ended", terminal_reason="left_by_owner")
     assert await harness.phase("m-1") == "ended"
-    assert [event["type"] for event in harness.events] == ["phase_changed", "session_ended"]
+    assert _timeline(harness) == [
+        ("phase_changed", "joining"),
+        ("phase_changed", "ended"),
+        ("session_ended", "ended"),
+    ]
 
 
 async def test_a_session_runs_no_longer_than_its_daily_minutes_cap(harness: Harness) -> None:
@@ -944,9 +956,10 @@ async def test_join_takes_session_keys_once_and_builds_a_settings_copy(
     await harness.finish_session(phase="ended", terminal_reason="left_by_owner")
 
     assert await harness.transport.take_overrides("m-1") == {}
-    assert [event["type"] for event in harness.events] == [
-        "phase_changed",
-        "session_ended",
+    assert _timeline(harness) == [
+        ("phase_changed", "joining"),
+        ("phase_changed", "ended"),
+        ("session_ended", "ended"),
     ]
     copy_reply = seen[0].reply.api_key
     process_reply = harness.settings.reply.api_key
@@ -966,7 +979,11 @@ async def test_join_without_staged_keys_keeps_the_process_keys(
     assert await harness.consumer.run_once() == "m-1"
     await harness.finish_session(phase="ended", terminal_reason="left_by_owner")
 
-    assert [event["type"] for event in harness.events] == ["phase_changed", "session_ended"]
+    assert _timeline(harness) == [
+        ("phase_changed", "joining"),
+        ("phase_changed", "ended"),
+        ("session_ended", "ended"),
+    ]
     session_reply = seen[0].reply.api_key
     assert session_reply is not None
     assert session_reply.get_secret_value() == "test-key"
@@ -1537,7 +1554,13 @@ async def test_the_terminal_reason_survives_a_live_phase_that_already_ended(
         "left_by_participant",
         "harness",
     )
-    assert [event["type"] for event in harness.events] == ["phase_changed", "session_ended"]
+    assert _timeline(harness) == [
+        ("phase_changed", "joining"),
+        ("phase_changed", "active"),
+        ("phase_changed", "leaving"),
+        ("phase_changed", "ended"),
+        ("session_ended", "ended"),
+    ]
 
 
 async def test_a_stop_before_the_twin_joined_ends_the_session(harness: Harness) -> None:

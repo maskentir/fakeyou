@@ -315,7 +315,7 @@ class WorkerConsumer:
             if row is not None:
                 deadline = sent + SESSION_LEASE_SECONDS - LEASE_SAFETY_SECONDS
                 if row.desired_state == "stopped":
-                    await self._request_stop(claim.meeting_id)
+                    await self._request_stop()
                 continue
             if error is None or time.monotonic() >= deadline:
                 logger.warning("lost the lease on meeting %s", claim.meeting_id)
@@ -342,7 +342,12 @@ class WorkerConsumer:
         self, claim: _Claim, status: SessionStatus, snapshot: Snapshot, duration: float
     ) -> str | None:
         meeting_id = claim.meeting_id
-        writer = StatusWriter(self._status, meeting_id, attempt_id=claim.attempt_id)
+        writer = StatusWriter(
+            self._status,
+            meeting_id,
+            attempt_id=claim.attempt_id,
+            on_persisted=self._announce_phase,
+        )
         writer.phase = status.phase
         self._writer = writer
         await writer.write("joining")
@@ -510,7 +515,7 @@ class WorkerConsumer:
             error_type=error_type,
             detail=detail,
         )
-        await self._apply_phase(meeting_id, "failed", "infra_failure", detail)
+        await self._apply_phase("failed", "infra_failure", detail)
         await self._publish(
             meeting_id,
             "session_ended",
@@ -520,9 +525,7 @@ class WorkerConsumer:
 
     async def _settle(self, meeting_id: str, outcome: JoinOutcome) -> None:
         session = outcome.session
-        await self._apply_phase(
-            meeting_id, session.phase, session.terminal_reason, session.detail or None
-        )
+        await self._apply_phase(session.phase, session.terminal_reason, session.detail or None)
         if session.phase not in TERMINAL_PHASES:
             return
         await self._publish(
@@ -552,11 +555,11 @@ class WorkerConsumer:
             return
         await self._deps.jobs.defer_debrief(meeting_id=meeting_id, force=False)
 
-    async def _request_stop(self, meeting_id: str) -> None:
+    async def _request_stop(self) -> None:
         if self._stop_seen:
             return
         self._stop_seen = True
-        await self._apply_phase(meeting_id, "leaving", None)
+        await self._apply_phase("leaving", None)
         self._stop_local()
 
     def _stop_local(self) -> None:
@@ -573,7 +576,6 @@ class WorkerConsumer:
 
     async def _apply_phase(
         self,
-        meeting_id: str,
         phase: PublicPhase,
         terminal_reason: TerminalReason | None,
         detail: str | None = None,
@@ -581,12 +583,14 @@ class WorkerConsumer:
         writer = self._writer
         if writer is None:
             return False
-        if not await writer.write(phase, terminal_reason=terminal_reason, detail=detail):
-            return False
+        return await writer.write(phase, terminal_reason=terminal_reason, detail=detail)
+
+    async def _announce_phase(self, status: SessionStatus) -> None:
         await self._publish(
-            meeting_id, "phase_changed", {"phase": phase, "terminal_reason": terminal_reason}
+            status.meeting_id,
+            "phase_changed",
+            {"phase": status.phase, "terminal_reason": status.terminal_reason},
         )
-        return True
 
     async def _publish(
         self, meeting_id: str, event_type: str, fields: Mapping[str, str | None]

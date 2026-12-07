@@ -442,6 +442,10 @@ export type DebriefView = {
      * Cached
      */
     cached: boolean;
+    /**
+     * Record Available
+     */
+    record_available: boolean;
     report: DebriefReport | null;
     /**
      * Review Status
@@ -451,6 +455,10 @@ export type DebriefView = {
      * Status
      */
     status: 'available' | 'source_expired' | 'stale' | 'missing' | 'invalid';
+    /**
+     * Writing
+     */
+    writing: boolean;
 };
 
 /**
