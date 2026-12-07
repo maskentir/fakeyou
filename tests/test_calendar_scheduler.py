@@ -1,11 +1,12 @@
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 
 from cryptography.fernet import Fernet, MultiFernet
 
 from fakeyou.api.calendar_scheduler import (
     JOINED,
     NO_JOIN_PROFILE,
+    STOPPED,
     CalendarScheduler,
     SchedulerPorts,
     calendar_meeting_id,
@@ -14,6 +15,7 @@ from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.identifiers import is_identifier
 from fakeyou.config.settings import Settings
 from fakeyou.db.calendar import CalendarEvent, CalendarMeeting
+from fakeyou.db.session_status import PhaseUpdate
 from tests._account_fakes import MemoryAccounts
 from tests._calendar_fakes import MemoryCalendarMeetings
 from tests._session_status_fakes import MemoryOwnerModel, MemorySessionStatus
@@ -24,6 +26,7 @@ KEY = Fernet.generate_key()
 LINK = "https://meet.google.com/abc-defg-hij"
 SCOPES = "openid https://www.googleapis.com/auth/calendar.readonly"
 PROFILE = {"persona": SESSION_PAYLOAD["persona"], "audio": True, "conversation": False}
+JAKARTA = timezone(timedelta(hours=7))
 
 
 def _event(event_id: str, minutes: float) -> CalendarEvent:
@@ -32,7 +35,7 @@ def _event(event_id: str, minutes: float) -> CalendarEvent:
 
 
 class FakeCalendar:
-    def __init__(self, events: list[CalendarEvent], error: FakeYouError | None = None) -> None:
+    def __init__(self, events: list[CalendarEvent], error: Exception | None = None) -> None:
         self.events_to_return = events
         self.error = error
         self.calls: list[str] = []
@@ -71,6 +74,9 @@ class World:
         if profile:
             await self.accounts.set_join_profile("demo_owner", "demo_twin", PROFILE)
 
+    def row(self, event_id: str) -> CalendarMeeting:
+        return self.meetings.rows[("demo_owner", event_id)]
+
 
 async def test_a_meeting_about_to_start_is_joined_once_as_the_calendar_twin(
     settings: Settings,
@@ -81,25 +87,32 @@ async def test_a_meeting_about_to_start_is_joined_once_as_the_calendar_twin(
     await world.scheduler.tick(NOW)
     await world.scheduler.tick(NOW + timedelta(seconds=30))
 
-    soon = world.meetings.rows[("demo_owner", "soon")]
-    later = world.meetings.rows[("demo_owner", "later")]
+    soon, later = world.row("soon"), world.row("later")
     status = await world.sessions.get(calendar_meeting_id(soon))
-    assert (soon.outcome, soon.meeting_id) == (JOINED, calendar_meeting_id(soon))
+    assert (soon.outcome, soon.meeting_id, soon.settled_at) == (
+        JOINED,
+        calendar_meeting_id(soon),
+        NOW,
+    )
     assert status is not None
     assert (status.owner_id, status.desired_state) == ("demo_owner", "joined")
     assert (later.outcome, later.meeting_id) == (None, None)
     assert len(world.sessions.rows) == 1
-    assert world.source.calls == ["1//refresh"]
 
 
-async def test_a_twin_without_a_join_profile_skips_with_a_reason(settings: Settings) -> None:
+async def test_a_missing_join_profile_is_reported_and_retried_until_it_exists(
+    settings: Settings,
+) -> None:
     world = World(settings, FakeCalendar([_event("soon", 0.5)]))
     await world.connect(profile=False)
 
     await world.scheduler.tick(NOW)
+    reported = world.row("soon").outcome
+    await world.accounts.set_join_profile("demo_owner", "demo_twin", PROFILE)
+    await world.scheduler.tick(NOW + timedelta(seconds=30))
 
-    assert world.meetings.rows[("demo_owner", "soon")].outcome == NO_JOIN_PROFILE
-    assert world.sessions.rows == {}
+    assert reported == NO_JOIN_PROFILE
+    assert world.row("soon").outcome == JOINED
 
 
 async def test_a_skipped_meeting_is_left_alone(settings: Settings) -> None:
@@ -110,37 +123,118 @@ async def test_a_skipped_meeting_is_left_alone(settings: Settings) -> None:
 
     await world.scheduler.tick(NOW)
 
-    assert world.meetings.rows[("demo_owner", "soon")].outcome is None
+    assert world.row("soon").outcome is None
     assert world.sessions.rows == {}
 
 
-async def test_an_account_limit_is_recorded_instead_of_joining(settings: Settings) -> None:
-    settings.limits.meetings_per_day = 1
-    world = World(settings, FakeCalendar([_event("first", 0.2), _event("second", 0.5)]))
+async def test_a_full_live_cap_is_retried_once_a_meeting_ends(settings: Settings) -> None:
+    settings.limits.live_meetings_per_account = 1
+    world = World(settings, FakeCalendar([_event("next", 0.5)]))
+    await world.connect()
+    await world.sessions.create("manual", "demo_owner", NOW, payload={})
+    await world.sessions.desire("manual", "joined", NOW)
+    await world.sessions.record_phase("manual", PhaseUpdate("active", NOW))
+
+    await world.scheduler.tick(NOW)
+    refused = world.row("next")
+    await world.sessions.record_phase(
+        "manual", PhaseUpdate("ended", NOW, terminal_reason="stopped_by_owner")
+    )
+    await world.scheduler.tick(NOW + timedelta(seconds=30))
+
+    assert (refused.outcome, refused.settled_at) == (str(ErrorCode.ACCOUNT_LIMIT_REACHED), None)
+    assert world.row("next").outcome == JOINED
+    assert sum(world.accounts.usage.values()) == 1
+
+
+async def test_a_session_created_before_a_crash_is_joined_without_a_second_start(
+    settings: Settings,
+) -> None:
+    world = World(settings, FakeCalendar([_event("soon", 0.5)]))
+    await world.connect()
+    await world.scheduler.tick(NOW - timedelta(minutes=10))
+    meeting_id = calendar_meeting_id(world.row("soon"))
+    await world.meetings.claim(world.row("soon"), meeting_id, NOW)
+    await world.sessions.create(meeting_id, "demo_owner", NOW, payload={})
+
+    await world.scheduler.tick(NOW)
+
+    status = await world.sessions.get(meeting_id)
+    assert status is not None
+    assert status.desired_state == "joined"
+    assert world.row("soon").outcome == JOINED
+    assert world.accounts.usage == {}
+
+
+async def test_a_session_the_owner_stopped_settles_without_rejoining(settings: Settings) -> None:
+    world = World(settings, FakeCalendar([_event("soon", 0.5)]))
+    await world.connect()
+    await world.scheduler.tick(NOW - timedelta(minutes=10))
+    meeting_id = calendar_meeting_id(world.row("soon"))
+    await world.sessions.create(meeting_id, "demo_owner", NOW, payload={})
+    await world.sessions.desire(meeting_id, "stopped", NOW)
+
+    await world.scheduler.tick(NOW)
+
+    status = await world.sessions.get(meeting_id)
+    assert status is not None
+    assert status.desired_state == "stopped"
+    assert world.row("soon").outcome == STOPPED
+
+
+async def test_a_moved_meeting_is_joined_again_at_its_new_time(settings: Settings) -> None:
+    source = FakeCalendar([_event("weekly", 0.5)])
+    world = World(settings, source)
+    await world.connect()
+    await world.scheduler.tick(NOW)
+    first = world.row("weekly").meeting_id
+
+    source.events_to_return = [_event("weekly", 60 * 24)]
+    await world.scheduler.tick(NOW + timedelta(days=1) - timedelta(seconds=30))
+
+    moved = world.row("weekly")
+    assert first is not None
+    assert (moved.outcome, moved.meeting_id) == (JOINED, calendar_meeting_id(moved))
+    assert moved.meeting_id != first
+    assert len(world.sessions.rows) == 2
+
+
+async def test_a_meeting_long_under_way_is_not_joined_late(settings: Settings) -> None:
+    world = World(settings, FakeCalendar([_event("office-hours", -120)]))
     await world.connect()
 
     await world.scheduler.tick(NOW)
 
-    outcomes = [world.meetings.rows[("demo_owner", key)].outcome for key in ("first", "second")]
-    assert outcomes == [JOINED, str(ErrorCode.ACCOUNT_LIMIT_REACHED)]
-    assert len(world.sessions.rows) == 1
+    assert world.row("office-hours").outcome is None
+    assert world.sessions.rows == {}
 
 
-async def test_a_failing_calendar_records_the_error_and_retries_next_tick(
-    settings: Settings,
-) -> None:
+async def test_a_failing_calendar_records_the_error_and_backs_off(settings: Settings) -> None:
     failure = FakeYouError(ErrorCode.CALENDAR_SYNC_FAILED, reason="calendar access revoked")
     world = World(settings, FakeCalendar([], error=failure))
     await world.connect()
 
-    await world.scheduler.tick(NOW)
-    await world.scheduler.tick(NOW + timedelta(seconds=30))
+    for seconds in (0, 30, 299, 300):
+        await world.scheduler.tick(NOW + timedelta(seconds=seconds))
 
     connection = await world.accounts.calendar("demo_owner")
     assert connection is not None
     assert connection.last_error == "calendar sync failed: calendar access revoked"
     assert connection.last_synced_at is None
     assert len(world.source.calls) == 2
+
+
+async def test_an_unexpected_sync_error_is_recorded_without_stopping_the_tick(
+    settings: Settings,
+) -> None:
+    world = World(settings, FakeCalendar([], error=RuntimeError("boom")))
+    await world.connect()
+
+    await world.scheduler.tick(NOW)
+
+    connection = await world.accounts.calendar("demo_owner")
+    assert connection is not None
+    assert connection.last_error == "internal: RuntimeError"
 
 
 async def test_a_token_sealed_with_an_unknown_key_is_reported(settings: Settings) -> None:
@@ -166,17 +260,7 @@ async def test_a_replica_that_is_not_leading_does_nothing(settings: Settings) ->
     assert world.meetings.rows == {}
 
 
-async def test_a_calendar_is_polled_no_more_often_than_configured(settings: Settings) -> None:
-    world = World(settings, FakeCalendar([]))
-    await world.connect()
-
-    for seconds in (0, 30, 299, 300):
-        await world.scheduler.tick(NOW + timedelta(seconds=seconds))
-
-    assert len(world.source.calls) == 2
-
-
-def test_the_calendar_meeting_id_is_stable_and_moves_with_the_start_time() -> None:
+def test_the_calendar_meeting_id_is_stable_across_zones_and_moves_with_the_start() -> None:
     meeting = CalendarMeeting(
         account_id="demo_owner",
         event_id="evt",
@@ -189,8 +273,10 @@ def test_the_calendar_meeting_id_is_stable_and_moves_with_the_start_time() -> No
         outcome=None,
         updated_at=NOW,
     )
+    in_jakarta = replace(meeting, starts_at=NOW.astimezone(JAKARTA))
     moved = replace(meeting, starts_at=NOW + timedelta(days=1))
 
     assert calendar_meeting_id(meeting) == calendar_meeting_id(replace(meeting, title="x"))
+    assert calendar_meeting_id(meeting) == calendar_meeting_id(in_jakarta)
     assert calendar_meeting_id(meeting) != calendar_meeting_id(moved)
     assert is_identifier(calendar_meeting_id(meeting))

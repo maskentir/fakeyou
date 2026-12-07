@@ -567,6 +567,7 @@ class CalendarSettings(Section):
     poll_seconds: PositiveSeconds = 300.0
     tick_seconds: PositiveSeconds = 30.0
     join_lead_seconds: PositiveSeconds = 60.0
+    late_join_seconds: PositiveSeconds = 300.0
     lookahead_hours: float = Field(default=24.0, gt=0, le=168)
     request_timeout_seconds: PositiveSeconds = 15.0
 

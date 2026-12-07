@@ -84,6 +84,10 @@ class _Page(_GoogleModel):
     next_page_token: str | None = None
 
 
+class _Refusal(_GoogleModel):
+    error: str = "unknown"
+
+
 class _Refreshed(_GoogleModel):
     access_token: str
 
@@ -121,7 +125,7 @@ class GoogleCalendar:
             raise FakeYouError(
                 ErrorCode.CALENDAR_SYNC_FAILED, reason=type(error).__name__
             ) from None
-        except ValidationError:
+        except (ValidationError, ValueError):
             raise FakeYouError(
                 ErrorCode.CALENDAR_SYNC_FAILED, reason="unexpected Google response"
             ) from None
@@ -137,7 +141,11 @@ class GoogleCalendar:
             },
         )
         if response.status_code in (400, 401):
-            raise FakeYouError(ErrorCode.CALENDAR_SYNC_FAILED, reason="calendar access revoked")
+            refused = _Refusal.model_validate(response.json()).error
+            reason = "calendar access revoked" if refused == "invalid_grant" else refused
+            raise FakeYouError(
+                ErrorCode.CALENDAR_SYNC_FAILED, reason=f"token refresh refused: {reason}"
+            )
         response.raise_for_status()
         return _Refreshed.model_validate(response.json()).access_token
 

@@ -57,15 +57,16 @@ PAGES = [
 
 
 class GoogleDouble:
-    def __init__(self, token_status: int = 200) -> None:
+    def __init__(self, token_status: int = 200, token_error: str = "invalid_grant") -> None:
         self.token_status = token_status
+        self.token_error = token_error
         self.requests: list[httpx.Request] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
         if str(request.url) == GOOGLE_TOKEN_URL:
             if self.token_status != 200:
-                return httpx.Response(self.token_status, json={"error": "invalid_grant"})
+                return httpx.Response(self.token_status, json={"error": self.token_error})
             return httpx.Response(200, json={"access_token": "access-1", "expires_in": 3599})
         assert str(request.url).startswith(GOOGLE_EVENTS_URL)
         page = 1 if request.url.params.get("pageToken") == "page-2" else 0
@@ -100,3 +101,23 @@ async def test_a_revoked_grant_is_a_sync_failure_that_says_so() -> None:
 
     assert "calendar access revoked" in str(error.value)
     assert "1//refresh" not in str(error.value)
+
+
+async def test_a_misconfigured_client_is_not_reported_as_revoked() -> None:
+    double = GoogleDouble(token_status=401, token_error="invalid_client")
+    calendar = GoogleCalendar(SIGN_IN, 5.0, transport=httpx.MockTransport(double))
+
+    with pytest.raises(FakeYouError, match="token refresh refused: invalid_client"):
+        await calendar.events("1//refresh", NOW, NOW + timedelta(hours=24))
+
+
+async def test_a_page_that_is_not_json_is_a_sync_failure() -> None:
+    def broken(request: httpx.Request) -> httpx.Response:
+        if str(request.url) == GOOGLE_TOKEN_URL:
+            return httpx.Response(200, json={"access_token": "access-1"})
+        return httpx.Response(200, text="<html>maintenance</html>")
+
+    calendar = GoogleCalendar(SIGN_IN, 5.0, transport=httpx.MockTransport(broken))
+
+    with pytest.raises(FakeYouError, match="unexpected Google response"):
+        await calendar.events("1//refresh", NOW, NOW + timedelta(hours=24))

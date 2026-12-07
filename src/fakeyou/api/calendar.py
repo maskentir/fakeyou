@@ -9,7 +9,6 @@ from pydantic import BaseModel, ConfigDict
 
 from fakeyou.api.auth import OwnerContext, owner_context
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
-from fakeyou.config.identifiers import IDENTIFIER_BODY
 from fakeyou.db.accounts import AccountRepository, CalendarConnection
 from fakeyou.db.calendar import CalendarMeetingRepository, CalendarMeetingStore
 
@@ -109,8 +108,9 @@ async def calendar_meetings(request: Request) -> CalendarMeetingRepository:
     return store
 
 
+GOOGLE_EVENT_ID = r"^[A-Za-z0-9_-]{1,1024}$"
 _Meetings = Annotated[CalendarMeetingRepository, Depends(calendar_meetings)]
-_EventId = Annotated[str, Path(pattern=rf"^{IDENTIFIER_BODY}$")]
+_EventId = Annotated[str, Path(pattern=GOOGLE_EVENT_ID)]
 
 
 @router.get("/meetings", response_model=list[CalendarMeetingView])

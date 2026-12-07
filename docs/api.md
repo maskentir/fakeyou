@@ -21,11 +21,16 @@ Google Meet link and that the owner organizes or accepted. `FAKEYOU_CALENDAR__JO
 before an event starts, it starts and joins a session for the calendar twin from its join
 profile, under the same ownership checks and account limits as `POST /v1/sessions`; the
 session id is derived from the event and its start, so a meeting is never joined twice.
-`GET /v1/calendar/meetings` lists what is coming and the outcome of each: `joined`,
-`no_join_profile`, `no_twin`, `auto_join_off`, or the error code that refused it (for
-example `account.limit_reached`). `POST /v1/calendar/meetings/{event}/skip` leaves one out
-until it starts. A failed sync is shown as `last_error` on `GET /v1/calendar`. One api
-replica at a time runs the scheduler (a PostgreSQL advisory lock decides which).
+`GET /v1/calendar/meetings` lists what is coming and the outcome of each. A meeting is
+settled once it is `joined`, `stopped_by_owner` or `meeting_ended`; until then the scheduler
+retries every tick and shows the latest reason it could not join (`no_join_profile`,
+`no_twin`, `auto_join_off`, or an error code such as `account.limit_reached`), up to
+`FAKEYOU_CALENDAR__LATE_JOIN_SECONDS` after the start. A retry joins the session it already
+created instead of starting another. A meeting moved to a new time starts over with a new
+session. `POST /v1/calendar/meetings/{event}/skip` leaves one out until the scheduler claims
+it for joining. A failed sync is shown as `last_error` on `GET /v1/calendar` and is retried
+after `FAKEYOU_CALENDAR__POLL_SECONDS`. One api replica at a time runs the scheduler (a
+PostgreSQL advisory lock decides which).
 
 ## Join profiles
 

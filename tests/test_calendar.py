@@ -1,5 +1,4 @@
 from collections.abc import AsyncIterator
-from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -12,7 +11,7 @@ from fakeyou.api.sign_in import token_cipher
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.settings import Settings
 from fakeyou.db.accounts import AccountStore, NewAccount
-from fakeyou.db.calendar import CalendarEvent, CalendarMeetingStore, SyncWindow
+from fakeyou.db.calendar import CalendarEvent, CalendarMeetingStore, DueWindow, SyncWindow
 from tests._calendar_fakes import MemoryCalendarMeetings
 from tests._error_support import message_pattern
 from tests.test_api_sessions import ApiHarness
@@ -172,32 +171,50 @@ async def test_an_owner_lists_and_skips_upcoming_calendar_meetings(api: Calendar
     assert foreign.json()["error"]["code"] == "calendar.meeting_unknown"
 
 
-async def test_calendar_meetings_sync_schedule_and_skip_in_postgresql(
+async def test_calendar_meetings_claim_settle_move_and_skip_in_postgresql(
     migrated_async_engine: AsyncEngine,
 ) -> None:
     accounts = AccountStore(migrated_async_engine)
     await accounts.create_account(NewAccount("rani", "rani@example.com", "Rani"), AT)
     store = CalendarMeetingStore(migrated_async_engine)
     window = SyncWindow(AT, AT + timedelta(days=1), AT)
+    due_now = DueWindow(AT, timedelta(minutes=2), timedelta(minutes=5))
 
     await store.sync("rani", [_event("standup", 1), _event("review", 120)], window)
-    [due] = await store.due(AT, timedelta(minutes=2))
-    await store.record(due, meeting_id="cal_1", outcome="joined", at=AT)
-    moved = replace(_event("review", 180), title="Review moved")
-    await store.sync("rani", [moved], window)
-    upcoming = await store.upcoming("rani", AT)
+    [due] = await store.due(due_now)
+    claimed = await store.claim(due, "cal_1", AT)
+    stolen = await store.claim(due, "cal_2", AT)
+    await store.record_outcome(due, "account.limit_reached", AT)
+    [still_due] = await store.due(due_now)
+    await store.settle(due, "cal_1", "joined", AT)
+    settled_due = await store.due(due_now)
+    await store.sync("rani", [_event("standup", 60 * 23), _event("review", 120)], window)
+    moved = next(m for m in await store.upcoming("rani", AT) if m.event_id == "standup")
     skipped = await store.set_skipped("rani", "review", skipped=True, at=AT)
+    await store.sync("rani", [], window)
+    kept = [m.event_id for m in await store.upcoming("rani", AT)]
+
+    assert (claimed, stolen) == (True, False)
+    assert (still_due.event_id, still_due.outcome) == ("standup", "account.limit_reached")
+    assert settled_due == []
+    assert (moved.meeting_id, moved.outcome, moved.settled_at) == (None, None, None)
+    assert skipped.skipped is True
+    assert kept == ["review"]
+
+
+async def test_a_meeting_claimed_for_joining_can_no_longer_be_skipped(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    accounts = AccountStore(migrated_async_engine)
+    await accounts.create_account(NewAccount("rani", "rani@example.com", "Rani"), AT)
+    store = CalendarMeetingStore(migrated_async_engine)
+    await store.sync("rani", [_event("standup", 1)], SyncWindow(AT, AT + timedelta(days=1), AT))
+    [due] = await store.due(DueWindow(AT, timedelta(minutes=2), timedelta(minutes=5)))
+
+    await store.claim(due, "cal_1", AT)
+
     with pytest.raises(FakeYouError, match=message_pattern(ErrorCode.CALENDAR_MEETING_UNKNOWN)):
         await store.set_skipped("rani", "standup", skipped=True, at=AT)
-
-    assert due.event_id == "standup"
-    assert [(meeting.event_id, meeting.outcome) for meeting in upcoming] == [
-        ("standup", "joined"),
-        ("review", None),
-    ]
-    assert upcoming[1].title == "Review moved"
-    assert skipped.skipped is True
-    assert await store.due(AT + timedelta(hours=3), timedelta(minutes=2)) == []
 
 
 async def test_only_one_replica_leads_the_calendar_scheduler(

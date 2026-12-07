@@ -136,6 +136,7 @@ calendar_connections = Table(
     Column("auto_join", Boolean, nullable=False, server_default=true()),
     Column("twin_id", Text, ForeignKey("twins.twin_id"), nullable=True),
     Column("last_synced_at", DateTime(timezone=True), nullable=True),
+    Column("last_attempt_at", DateTime(timezone=True), nullable=True),
     Column("last_error", Text, nullable=True),
 )
 
@@ -152,6 +153,7 @@ calendar_meetings = Table(
     Column("skipped", Boolean, nullable=False, server_default=false()),
     Column("meeting_id", Text, nullable=True),
     Column("outcome", Text, nullable=True),
+    Column("settled_at", DateTime(timezone=True), nullable=True),
     Column("updated_at", DateTime(timezone=True), nullable=False),
     PrimaryKeyConstraint("account_id", "event_id"),
 )

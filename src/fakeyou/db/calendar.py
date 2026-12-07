@@ -4,8 +4,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Protocol
 
-from sqlalchemy import Select, and_, delete, func, select, update
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import ColumnElement, Select, Update, and_, case, delete, func, or_, select, update
+from sqlalchemy.dialects.postgresql import Insert, insert
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -44,6 +44,7 @@ class CalendarMeeting:
     meeting_id: str | None
     outcome: str | None
     updated_at: datetime
+    settled_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,17 +54,30 @@ class SyncWindow:
     at: datetime
 
 
+@dataclass(frozen=True, slots=True)
+class DueWindow:
+    now: datetime
+    lead: timedelta
+    late: timedelta
+
+
 class CalendarMeetingRepository(Protocol):
     async def sync(
         self, account_id: str, events: Sequence[CalendarEvent], window: SyncWindow
     ) -> None: ...
 
-    async def due(self, now: datetime, lead: timedelta) -> list[CalendarMeeting]: ...
+    async def due(self, window: DueWindow) -> list[CalendarMeeting]: ...
 
     async def upcoming(self, account_id: str, now: datetime) -> list[CalendarMeeting]: ...
 
-    async def record(
-        self, meeting: CalendarMeeting, *, meeting_id: str | None, outcome: str, at: datetime
+    async def claim(self, meeting: CalendarMeeting, meeting_id: str, at: datetime) -> bool: ...
+
+    async def record_outcome(
+        self, meeting: CalendarMeeting, outcome: str, at: datetime
+    ) -> None: ...
+
+    async def settle(
+        self, meeting: CalendarMeeting, meeting_id: str, outcome: str, at: datetime
     ) -> None: ...
 
     async def set_skipped(
@@ -85,6 +99,14 @@ def _meeting(row: RowMapping) -> CalendarMeeting:
         meeting_id=row["meeting_id"],
         outcome=row["outcome"],
         updated_at=row["updated_at"],
+        settled_at=row["settled_at"],
+    )
+
+
+def _row(meeting: CalendarMeeting) -> ColumnElement[bool]:
+    return and_(
+        calendar_meetings.c.account_id == meeting.account_id,
+        calendar_meetings.c.event_id == meeting.event_id,
     )
 
 
@@ -107,45 +129,33 @@ class CalendarMeetingStore:
     async def sync(
         self, account_id: str, events: Sequence[CalendarEvent], window: SyncWindow
     ) -> None:
-        pending = calendar_meetings.c.meeting_id.is_(None) & calendar_meetings.c.outcome.is_(None)
-        stale = delete(calendar_meetings).where(
-            calendar_meetings.c.account_id == account_id,
-            calendar_meetings.c.starts_at >= window.starts,
-            calendar_meetings.c.starts_at < window.ends,
-            calendar_meetings.c.event_id.not_in([event.event_id for event in events]),
-            pending,
+        table = calendar_meetings
+        stale = delete(table).where(
+            table.c.account_id == account_id,
+            table.c.starts_at >= window.starts,
+            table.c.starts_at < window.ends,
+            table.c.event_id.not_in([event.event_id for event in events]),
+            table.c.settled_at.is_(None),
+            ~table.c.skipped,
         )
         with database_reachable():
             async with self._engine.begin() as connection:
                 await connection.execute(stale)
                 for event in events:
-                    values = {
-                        "title": event.title,
-                        "meet_link": event.meet_link,
-                        "starts_at": event.starts_at,
-                        "ends_at": event.ends_at,
-                        "updated_at": window.at,
-                    }
-                    statement = (
-                        insert(calendar_meetings)
-                        .values(account_id=account_id, event_id=event.event_id, **values)
-                        .on_conflict_do_update(
-                            index_elements=["account_id", "event_id"], set_=values, where=pending
-                        )
-                    )
-                    await connection.execute(statement)
+                    await connection.execute(_upsert(account_id, event, window.at))
 
-    async def due(self, now: datetime, lead: timedelta) -> list[CalendarMeeting]:
+    async def due(self, window: DueWindow) -> list[CalendarMeeting]:
+        table = calendar_meetings
         statement = (
-            select(calendar_meetings)
+            select(table)
             .where(
-                calendar_meetings.c.starts_at <= now + lead,
-                calendar_meetings.c.ends_at > now,
-                calendar_meetings.c.meeting_id.is_(None),
-                calendar_meetings.c.outcome.is_(None),
-                ~calendar_meetings.c.skipped,
+                table.c.starts_at <= window.now + window.lead,
+                table.c.starts_at >= window.now - window.late,
+                table.c.ends_at > window.now,
+                table.c.settled_at.is_(None),
+                ~table.c.skipped,
             )
-            .order_by(calendar_meetings.c.starts_at)
+            .order_by(table.c.starts_at)
         )
         return await self._all(statement)
 
@@ -157,20 +167,41 @@ class CalendarMeetingStore:
         )
         return await self._all(statement)
 
-    async def record(
-        self, meeting: CalendarMeeting, *, meeting_id: str | None, outcome: str, at: datetime
-    ) -> None:
+    async def claim(self, meeting: CalendarMeeting, meeting_id: str, at: datetime) -> bool:
+        table = calendar_meetings
         statement = (
-            update(calendar_meetings)
+            update(table)
             .where(
-                calendar_meetings.c.account_id == meeting.account_id,
-                calendar_meetings.c.event_id == meeting.event_id,
+                _row(meeting),
+                or_(table.c.meeting_id.is_(None), table.c.meeting_id == meeting_id),
+                table.c.settled_at.is_(None),
+                ~table.c.skipped,
             )
-            .values(meeting_id=meeting_id, outcome=outcome, updated_at=at)
+            .values(meeting_id=meeting_id, updated_at=at)
+            .returning(table.c.event_id)
         )
         with database_reachable():
             async with self._engine.begin() as connection:
-                await connection.execute(statement)
+                claimed = (await connection.execute(statement)).first()
+        return claimed is not None
+
+    async def record_outcome(self, meeting: CalendarMeeting, outcome: str, at: datetime) -> None:
+        statement = (
+            update(calendar_meetings)
+            .where(_row(meeting), calendar_meetings.c.settled_at.is_(None))
+            .values(outcome=outcome, updated_at=at)
+        )
+        await self._execute(statement)
+
+    async def settle(
+        self, meeting: CalendarMeeting, meeting_id: str, outcome: str, at: datetime
+    ) -> None:
+        statement = (
+            update(calendar_meetings)
+            .where(_row(meeting), calendar_meetings.c.meeting_id == meeting_id)
+            .values(outcome=outcome, settled_at=at, updated_at=at)
+        )
+        await self._execute(statement)
 
     async def set_skipped(
         self, account_id: str, event_id: str, *, skipped: bool, at: datetime
@@ -178,11 +209,9 @@ class CalendarMeetingStore:
         statement = (
             update(calendar_meetings)
             .where(
-                and_(
-                    calendar_meetings.c.account_id == account_id,
-                    calendar_meetings.c.event_id == event_id,
-                    calendar_meetings.c.meeting_id.is_(None),
-                )
+                calendar_meetings.c.account_id == account_id,
+                calendar_meetings.c.event_id == event_id,
+                calendar_meetings.c.meeting_id.is_(None),
             )
             .values(skipped=skipped, updated_at=at)
             .returning(calendar_meetings)
@@ -201,17 +230,50 @@ class CalendarMeetingStore:
                 won: bool | None = (
                     await connection.execute(select(func.pg_try_advisory_lock(SCHEDULER_LOCK)))
                 ).scalar_one()
+                await connection.commit()
                 try:
                     yield bool(won)
                 finally:
                     if won:
                         await connection.execute(select(func.pg_advisory_unlock(SCHEDULER_LOCK)))
+                        await connection.commit()
+
+    async def _execute(self, statement: Update) -> None:
+        with database_reachable():
+            async with self._engine.begin() as connection:
+                await connection.execute(statement)
 
     async def _all(self, statement: Select[Any]) -> list[CalendarMeeting]:
         with database_reachable():
             async with self._engine.connect() as connection:
                 rows = (await connection.execute(statement)).mappings().all()
         return [_meeting(row) for row in rows]
+
+
+def _upsert(account_id: str, event: CalendarEvent, at: datetime) -> Insert:
+    table = calendar_meetings
+    values = {
+        "title": event.title,
+        "meet_link": event.meet_link,
+        "starts_at": event.starts_at,
+        "ends_at": event.ends_at,
+        "updated_at": at,
+    }
+    statement = insert(table).values(account_id=account_id, event_id=event.event_id, **values)
+    moved = table.c.starts_at != statement.excluded.starts_at
+
+    def reset(column: str) -> ColumnElement[Any]:
+        return case((moved, None), else_=table.c[column])
+
+    return statement.on_conflict_do_update(
+        index_elements=["account_id", "event_id"],
+        set_={
+            **values,
+            "meeting_id": reset("meeting_id"),
+            "outcome": reset("outcome"),
+            "settled_at": reset("settled_at"),
+        },
+    )
 
 
 def create_calendar_meetings(settings: Settings) -> CalendarMeetingStore:

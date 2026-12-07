@@ -20,7 +20,12 @@ from fakeyou.api.session_start import (
 from fakeyou.catalog.errors import FakeYouError
 from fakeyou.config.settings import Settings
 from fakeyou.db.accounts import AccountRepository, CalendarConnection
-from fakeyou.db.calendar import CalendarMeeting, CalendarMeetingRepository, SyncWindow
+from fakeyou.db.calendar import (
+    CalendarMeeting,
+    CalendarMeetingRepository,
+    DueWindow,
+    SyncWindow,
+)
 from fakeyou.db.session_status import SessionStatusRepository
 from fakeyou.observability.faults import capture_error
 from fakeyou.observability.trace import mint_trace_id
@@ -28,14 +33,18 @@ from fakeyou.observability.trace import mint_trace_id
 logger = logging.getLogger(__name__)
 
 JOINED = "joined"
+ENDED = "meeting_ended"
+STOPPED = "stopped_by_owner"
 AUTO_JOIN_OFF = "auto_join_off"
 NO_TWIN = "no_twin"
 NO_JOIN_PROFILE = "no_join_profile"
 TOKEN_UNREADABLE = "calendar token unreadable"
+SYNC_TIMED_OUT = "calendar sync timed out"
+SYNC_BUDGET_FACTOR = 6
 
 
 def calendar_meeting_id(meeting: CalendarMeeting) -> str:
-    seed = f"{meeting.account_id}:{meeting.event_id}:{meeting.starts_at.isoformat()}"
+    seed = f"{meeting.account_id}:{meeting.event_id}:{int(meeting.starts_at.timestamp())}"
     return "cal_" + hashlib.sha256(seed.encode()).hexdigest()[:32]
 
 
@@ -72,19 +81,46 @@ class CalendarScheduler:
         async with self.ports.meetings.leading() as leading:
             if not leading:
                 return
+            await self._start_due(now)
             for connection in await self.ports.accounts.auto_join_calendars():
-                await self._sync(connection, now)
-            lead = timedelta(seconds=self.settings.calendar.join_lead_seconds)
-            for meeting in await self.ports.meetings.due(now, lead):
-                await self._start(meeting, now)
+                await self._isolated_sync(connection, now)
+            await self._start_due(now)
+
+    async def _start_due(self, now: datetime) -> None:
+        calendar = self.settings.calendar
+        window = DueWindow(
+            now=now,
+            lead=timedelta(seconds=calendar.join_lead_seconds),
+            late=timedelta(seconds=calendar.late_join_seconds),
+        )
+        for meeting in await self.ports.meetings.due(window):
+            _started, error = await capture_error(partial(self._start, meeting, now))
+            if error is not None:
+                reason = f"internal: {type(error).__name__}"
+                await self.ports.meetings.record_outcome(meeting, reason, now)
+
+    async def _isolated_sync(self, connection: CalendarConnection, now: datetime) -> None:
+        poll = timedelta(seconds=self.settings.calendar.poll_seconds)
+        attempted = connection.last_attempt_at
+        if attempted is not None and now - attempted < poll:
+            return
+        budget = self.settings.calendar.request_timeout_seconds * SYNC_BUDGET_FACTOR
+        _synced, error = await capture_error(
+            partial(asyncio.wait_for, self._sync(connection, now), budget)
+        )
+        if error is None:
+            return
+        reason = (
+            SYNC_TIMED_OUT
+            if isinstance(error, TimeoutError)
+            else f"internal: {type(error).__name__}"
+        )
+        await self.ports.accounts.record_calendar_sync(connection.account_id, now, reason)
 
     async def _sync(self, connection: CalendarConnection, now: datetime) -> None:
-        poll = timedelta(seconds=self.settings.calendar.poll_seconds)
-        synced = connection.last_synced_at
-        if synced is not None and connection.last_error is None and now - synced < poll:
-            return
+        late = timedelta(seconds=self.settings.calendar.late_join_seconds)
         window = SyncWindow(
-            starts=now,
+            starts=now - late,
             ends=now + timedelta(hours=self.settings.calendar.lookahead_hours),
             at=now,
         )
@@ -103,39 +139,49 @@ class CalendarScheduler:
         await self.ports.accounts.record_calendar_sync(connection.account_id, now, None)
 
     async def _start(self, meeting: CalendarMeeting, now: datetime) -> None:
-        meeting_id: str | None = None
+        attendance = await self._attendance(meeting)
+        if isinstance(attendance, str):
+            await self.ports.meetings.record_outcome(meeting, attendance, now)
+            return
+        meeting_id = calendar_meeting_id(meeting)
+        if not await self.ports.meetings.claim(meeting, meeting_id, now):
+            return
         try:
-            attendance = await self._attendance(meeting)
-            if isinstance(attendance, str):
-                await self.ports.meetings.record(
-                    meeting, meeting_id=None, outcome=attendance, at=now
-                )
-                return
-            meeting_id = calendar_meeting_id(meeting)
+            outcome = await self._join(meeting, meeting_id, attendance, now)
+        except FakeYouError as error:
+            await self.ports.meetings.record_outcome(meeting, str(error.code), now)
+            return
+        await self.ports.meetings.settle(meeting, meeting_id, outcome, now)
+
+    async def _join(
+        self, meeting: CalendarMeeting, meeting_id: str, attendance: Attendance, now: datetime
+    ) -> str:
+        sessions = self.ports.sessions
+        allowance = Allowance(
+            OwnerContext(attendance.principal, self.ports.accounts), self.settings.limits
+        )
+        existing = await sessions.get(meeting_id)
+        if existing is not None and existing.terminal:
+            return ENDED
+        if existing is not None and existing.desired_state in ("joined", "stopped"):
+            return JOINED if existing.desired_state == "joined" else STOPPED
+        if existing is None:
             request = attendance.profile.request_for(
                 link=meeting.meet_link,
                 meeting_id=meeting_id,
                 owner_id=attendance.principal.owner_id,
                 twin_id=attendance.twin_id,
             )
-            allowance = Allowance(
-                OwnerContext(attendance.principal, self.ports.accounts), self.settings.limits
-            )
             starter = SessionStarter(
                 allowance,
-                self.ports.sessions,
+                sessions,
                 self.ports.owner_models,
                 self.settings.meeting.session_duration_seconds,
             )
             stamp = StartStamp(at=now.isoformat(), created=now, trace_id=mint_trace_id())
             await starter.start(request, stamp)
-            await join_within_limits(allowance, self.ports.sessions, meeting_id, now)
-        except FakeYouError as error:
-            await self.ports.meetings.record(
-                meeting, meeting_id=meeting_id, outcome=str(error.code), at=now
-            )
-            return
-        await self.ports.meetings.record(meeting, meeting_id=meeting_id, outcome=JOINED, at=now)
+        await join_within_limits(allowance, sessions, meeting_id, now)
+        return JOINED
 
     async def _attendance(self, meeting: CalendarMeeting) -> Attendance | str:
         accounts = self.ports.accounts

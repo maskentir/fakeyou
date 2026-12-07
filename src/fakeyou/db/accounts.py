@@ -68,6 +68,7 @@ class CalendarConnection:
     twin_id: str | None
     last_synced_at: datetime | None
     last_error: str | None
+    last_attempt_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -222,6 +223,7 @@ def _calendar(row: RowMapping) -> CalendarConnection:
         twin_id=row["twin_id"],
         last_synced_at=row["last_synced_at"],
         last_error=row["last_error"],
+        last_attempt_at=row["last_attempt_at"],
     )
 
 
@@ -484,7 +486,7 @@ class AccountStore:
         return [_calendar(row) for row in rows]
 
     async def record_calendar_sync(self, account_id: str, at: datetime, error: str | None) -> None:
-        values: dict[str, object] = {"last_error": error}
+        values: dict[str, object] = {"last_error": error, "last_attempt_at": at}
         if error is None:
             values["last_synced_at"] = at
         statement = (

@@ -302,7 +302,9 @@ class MemoryAccounts:
         if current is None:
             return
         synced = at if error is None else current.last_synced_at
-        self.calendars[account_id] = replace(current, last_synced_at=synced, last_error=error)
+        self.calendars[account_id] = replace(
+            current, last_synced_at=synced, last_error=error, last_attempt_at=at
+        )
 
 
 SEEDED_AT = datetime(2026, 10, 1, tzinfo=UTC)
