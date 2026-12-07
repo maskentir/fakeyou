@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.db.accounts import TOKEN_PREFIX, AccountStore, NewAccount
 from fakeyou.db.session_status import PhaseUpdate, SessionStatusStore
+from fakeyou.db.tables import owner_lock
 from tests._error_support import message_pattern
 
 NOW = datetime(2026, 12, 7, 9, 0, tzinfo=UTC)
@@ -303,3 +304,36 @@ async def test_a_join_racing_a_retire_never_leaves_the_twin_in_a_meeting_in_post
     assert set(outcomes) <= {"joined", "twin.unknown"}
     states = [await sessions.get(f"m-{twin_id}") for twin_id in twin_ids]
     assert all(state is not None and state.desired_state == "stopped" for state in states)
+
+
+async def test_new_credentials_wait_for_a_revoke_everything_in_postgresql(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    store = AccountStore(migrated_async_engine)
+    await store.create_account(RANI, NOW)
+    _, secret = await store.issue_token("rani", "laptop", NOW)
+    session = await store.open_session("rani", NOW, timedelta(hours=1))
+
+    async with migrated_async_engine.begin() as connection:
+        await connection.execute(owner_lock("rani"))
+        revoke = asyncio.create_task(store.revoke_credentials("rani", LATER))
+        issue = asyncio.create_task(store.issue_token("rani", "racing", LATER))
+        opening = asyncio.create_task(store.open_session("rani", LATER, timedelta(hours=1)))
+        connecting = asyncio.create_task(
+            store.connect_calendar("rani", b"sealed", "calendar.readonly", LATER)
+        )
+        await asyncio.sleep(0.3)
+        waiting = (revoke.done(), issue.done(), opening.done(), connecting.done())
+
+    _, raced_secret = await issue
+    raced_session = await opening
+    await revoke
+    await connecting
+    await store.revoke_credentials("rani", LATER)
+
+    assert waiting == (False, False, False, False)
+    assert await store.token_account(secret, LATER) is None
+    assert await store.token_account(raced_secret, LATER) is None
+    assert await store.session_account(session, LATER) is None
+    assert await store.session_account(raced_session, LATER) is None
+    assert await store.calendar("rani") is None

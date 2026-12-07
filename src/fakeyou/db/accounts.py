@@ -588,6 +588,7 @@ class AccountStore:
         try:
             with _reachable():
                 async with self._engine.begin() as connection:
+                    await connection.execute(owner_lock(account_id))
                     row = (await connection.execute(statement)).mappings().one()
         except IntegrityError:
             raise FakeYouError(ErrorCode.ACCOUNT_UNKNOWN, account_id=account_id) from None
@@ -648,6 +649,7 @@ class AccountStore:
         try:
             with _reachable():
                 async with self._engine.begin() as connection:
+                    await connection.execute(owner_lock(account_id))
                     await connection.execute(statement)
         except IntegrityError:
             raise FakeYouError(ErrorCode.ACCOUNT_UNKNOWN, account_id=account_id) from None
@@ -726,6 +728,7 @@ class AccountStore:
         )
         with _reachable():
             async with self._engine.begin() as connection:
+                await connection.execute(owner_lock(account_id))
                 await connection.execute(tokens)
                 await connection.execute(sessions)
                 await connection.execute(
@@ -794,6 +797,7 @@ class AccountStore:
         try:
             with _reachable():
                 async with self._engine.begin() as connection:
+                    await connection.execute(owner_lock(account_id))
                     row = (await connection.execute(statement)).mappings().one()
         except IntegrityError:
             raise FakeYouError(ErrorCode.ACCOUNT_UNKNOWN, account_id=account_id) from None
