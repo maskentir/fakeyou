@@ -38,17 +38,23 @@ files keep their meaning: they now hold an `account_id`.
   `FAKEYOU_IDENTITY__OWNER_ID`, `FAKEYOU_IDENTITY__TWIN_ID`. Call sites that read
   them (API auth, chat, CLI client, local join, replay, persona loading) take the
   account and twin from the principal or from explicit arguments.
-- New settings: `FAKEYOU_AUTH__GOOGLE_CLIENT_ID`, `FAKEYOU_AUTH__GOOGLE_CLIENT_SECRET`,
-  `FAKEYOU_AUTH__REDIRECT_URL`, `FAKEYOU_AUTH__SESSION_DAYS`.
+- New settings: `FAKEYOU_SIGN_IN__GOOGLE_CLIENT_ID`, `FAKEYOU_SIGN_IN__GOOGLE_CLIENT_SECRET`,
+  `FAKEYOU_SIGN_IN__GOOGLE_REDIRECT_URL`, `FAKEYOU_SIGN_IN__WEB_ORIGIN`,
+  `FAKEYOU_SIGN_IN__SESSION_DAYS`, `FAKEYOU_SIGN_IN__STATE_SECRET`,
+  `FAKEYOU_SIGN_IN__OPEN_SIGN_UP`.
 
 ## Sign-in flow
 
-`GET /v1/auth/google/start` redirects to Google with state and PKCE;
-`GET /v1/auth/google/callback` exchanges the code, verifies the ID token
-(issuer, audience, expiry, `email_verified`), creates the account on first
-sign-in (with one twin named after the account), records `last_login_at`, and
-sets the session cookie (HttpOnly, Secure, SameSite=Lax). `POST /v1/auth/logout`
-revokes the session.
+`GET /v1/auth/google/start` redirects to Google with state, nonce and PKCE;
+`GET /v1/auth/google/callback` exchanges the code and verifies the ID token
+(signature, issuer, audience, expiry, nonce, `email_verified`). It finds the
+account by Google subject, then by email only when Google manages that email
+(`gmail.com`, or the token's `hd` equals the email domain), and otherwise creates
+the account, its twin and the subject binding in one transaction while
+`FAKEYOU_SIGN_IN__OPEN_SIGN_UP` is on. It records `last_login_at` and sets the
+`__Host-fakeyou_session` cookie (HttpOnly, Secure, SameSite=Lax, Path=/).
+`POST /v1/auth/logout` revokes the session when there is one and always clears the
+cookie.
 
 A request authenticated by the cookie on an unsafe method (POST, PUT, PATCH,
 DELETE) must carry an `Origin` header matching the configured web origin, or it is

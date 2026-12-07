@@ -10,6 +10,15 @@
     "/v1/admin/memory-init": [
       "post"
     ],
+    "/v1/auth/google/callback": [
+      "get"
+    ],
+    "/v1/auth/google/start": [
+      "get"
+    ],
+    "/v1/auth/logout": [
+      "post"
+    ],
     "/v1/decisions": [
       "get"
     ],

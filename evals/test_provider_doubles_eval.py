@@ -219,7 +219,11 @@ def test_replay_leaves_no_provider_endpoint_outside_the_doubles(
     }
 
     assert doubles.mode == "replay"
-    assert outside == {".memory.store.uri": settings.memory.store.uri}
+    assert outside == {
+        ".memory.store.uri": settings.memory.store.uri,
+        ".sign_in.google_redirect_url": settings.sign_in.google_redirect_url,
+        ".sign_in.web_origin": settings.sign_in.web_origin,
+    }
     assert not doubles.reaches_providers
 
 

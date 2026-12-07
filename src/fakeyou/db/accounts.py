@@ -106,6 +106,10 @@ class AccountRepository(Protocol):
 
     async def record_sign_in(self, account_id: str, subject: str, at: datetime) -> Account: ...
 
+    async def create_signed_in_account(
+        self, account: NewAccount, *, subject: str, twin_id: str, at: datetime
+    ) -> Account: ...
+
     async def set_admin(self, account_id: str, *, is_admin: bool) -> Account: ...
 
     async def accounts(self) -> list[Account]: ...
@@ -265,6 +269,37 @@ class AccountStore:
         if await self.account(account_id) is None:
             raise FakeYouError(ErrorCode.ACCOUNT_UNKNOWN, account_id=account_id)
         raise FakeYouError(ErrorCode.ACCOUNT_SUBJECT_MISMATCH)
+
+    async def create_signed_in_account(
+        self, account: NewAccount, *, subject: str, twin_id: str, at: datetime
+    ) -> Account:
+        created = (
+            accounts.insert()
+            .values(
+                account_id=account.account_id,
+                email=account.email,
+                display_name=account.display_name,
+                is_admin=account.is_admin,
+                google_subject=subject,
+                created_at=at,
+                last_login_at=at,
+            )
+            .returning(accounts)
+        )
+        twin = twins.insert().values(
+            twin_id=twin_id,
+            account_id=account.account_id,
+            display_name=_named(account.display_name, "twin name"),
+            created_at=at,
+        )
+        try:
+            with _reachable():
+                async with self._engine.begin() as connection:
+                    row = (await connection.execute(created)).mappings().one()
+                    await connection.execute(twin)
+        except IntegrityError:
+            raise FakeYouError(ErrorCode.ACCOUNT_EXISTS) from None
+        return _account(row)
 
     async def set_admin(self, account_id: str, *, is_admin: bool) -> Account:
         return await self._update_account(account_id, is_admin=is_admin)

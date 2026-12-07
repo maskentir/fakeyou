@@ -87,6 +87,17 @@ class MemoryAccounts:
         self._accounts[account_id] = updated
         return updated
 
+    async def create_signed_in_account(
+        self, account: NewAccount, *, subject: str, twin_id: str, at: datetime
+    ) -> Account:
+        if await self.account_by_subject(subject) is not None or twin_id in self._twins:
+            raise FakeYouError(ErrorCode.ACCOUNT_EXISTS)
+        created = await self.create_account(account, at)
+        self._twins[twin_id] = Twin(twin_id, created.account_id, created.display_name, at, None)
+        bound = replace(created, google_subject=subject, last_login_at=at)
+        self._accounts[created.account_id] = bound
+        return bound
+
     async def set_admin(self, account_id: str, *, is_admin: bool) -> Account:
         updated = replace(self._known(account_id), is_admin=is_admin)
         self._accounts[account_id] = updated
