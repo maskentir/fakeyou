@@ -6,6 +6,7 @@ from cryptography.fernet import Fernet, MultiFernet
 from fakeyou.api.calendar_scheduler import (
     JOINED,
     NO_JOIN_PROFILE,
+    NO_TWIN,
     STOPPED,
     CalendarScheduler,
     SchedulerPorts,
@@ -25,6 +26,7 @@ NOW = datetime(2026, 12, 8, 9, tzinfo=UTC)
 KEY = Fernet.generate_key()
 LINK = "https://meet.google.com/abc-defg-hij"
 SCOPES = "openid https://www.googleapis.com/auth/calendar.readonly"
+TWIN = "demo_twin"
 PROFILE = {"persona": SESSION_PAYLOAD["persona"], "audio": True, "conversation": False}
 JAKARTA = timezone(timedelta(hours=7))
 
@@ -54,6 +56,7 @@ class World:
     def __init__(self, settings: Settings, source: FakeCalendar, *, leading: bool = True) -> None:
         self.accounts: MemoryAccounts = seeded_accounts()
         self.sessions = MemorySessionStatus()
+        self.accounts.sessions = self.sessions
         self.meetings = MemoryCalendarMeetings(leading=leading, sessions=self.sessions)
         self.source = source
         self.now = NOW
@@ -94,17 +97,17 @@ async def test_a_meeting_about_to_start_is_joined_once_as_the_calendar_twin(
     await world.tick(NOW + timedelta(seconds=30))
 
     soon, later = world.row("soon"), world.row("later")
-    status = await world.sessions.get(calendar_meeting_id(soon))
+    status = await world.sessions.get(calendar_meeting_id(soon, TWIN))
     assert (soon.outcome, soon.meeting_id, soon.settled_at) == (
         JOINED,
-        calendar_meeting_id(soon),
+        calendar_meeting_id(soon, TWIN),
         NOW,
     )
     assert status is not None
     assert (status.owner_id, status.desired_state) == ("demo_owner", "joined")
     assert (later.outcome, later.meeting_id) == (None, None)
     assert len(world.sessions.rows) == 1
-    assert world.sessions.scheduled == {calendar_meeting_id(soon): soon.starts_at}
+    assert world.sessions.scheduled == {calendar_meeting_id(soon, TWIN): soon.starts_at}
 
 
 async def test_a_missing_join_profile_is_reported_and_retried_until_it_exists(
@@ -160,9 +163,9 @@ async def test_a_session_created_before_a_crash_is_joined_without_a_second_start
     world = World(settings, FakeCalendar([_event("soon", 0.5)]))
     await world.connect()
     await world.tick(NOW - timedelta(minutes=10))
-    meeting_id = calendar_meeting_id(world.row("soon"))
+    meeting_id = calendar_meeting_id(world.row("soon"), TWIN)
     await world.meetings.claim(world.row("soon"), meeting_id, NOW)
-    await world.sessions.create(meeting_id, "demo_owner", NOW, payload={})
+    await world.sessions.create(meeting_id, "demo_owner", NOW, payload={"twin_id": TWIN})
 
     await world.tick(NOW)
 
@@ -177,8 +180,8 @@ async def test_a_session_the_owner_stopped_settles_without_rejoining(settings: S
     world = World(settings, FakeCalendar([_event("soon", 0.5)]))
     await world.connect()
     await world.tick(NOW - timedelta(minutes=10))
-    meeting_id = calendar_meeting_id(world.row("soon"))
-    await world.sessions.create(meeting_id, "demo_owner", NOW, payload={})
+    meeting_id = calendar_meeting_id(world.row("soon"), TWIN)
+    await world.sessions.create(meeting_id, "demo_owner", NOW, payload={"twin_id": TWIN})
     await world.sessions.desire(meeting_id, "stopped", NOW)
 
     await world.tick(NOW)
@@ -204,7 +207,7 @@ async def test_a_moved_meeting_is_joined_again_at_its_new_time(settings: Setting
     await world.tick(NOW + timedelta(days=1) - timedelta(seconds=30))
 
     moved = world.row("weekly")
-    assert (moved.outcome, moved.meeting_id) == (JOINED, calendar_meeting_id(moved))
+    assert (moved.outcome, moved.meeting_id) == (JOINED, calendar_meeting_id(moved, TWIN))
     assert moved.meeting_id != first
     assert len(world.sessions.rows) == 2
 
@@ -302,6 +305,42 @@ async def test_a_refused_join_without_a_session_can_still_be_skipped(settings: S
     assert skipped.skipped is True
 
 
+async def test_a_replacement_twin_takes_over_a_meeting_the_retired_twin_never_entered(
+    settings: Settings,
+) -> None:
+    settings.limits.live_meetings_per_account = 1
+    world = World(settings, FakeCalendar([_event("soon", 0.5)]))
+    await world.connect()
+    await world.sessions.create("manual", "demo_owner", NOW, payload={})
+    await world.sessions.desire("manual", "joined", NOW)
+    await world.tick(NOW)
+    first = world.row("soon").meeting_id
+    assert first is not None
+    await world.accounts.retire_twin("demo_owner", TWIN, NOW)
+    await world.sessions.record_phase(
+        "manual", PhaseUpdate("ended", NOW, terminal_reason="stopped_by_owner")
+    )
+    await world.tick(NOW + timedelta(seconds=10))
+    orphaned = world.row("soon").outcome
+    persona = {**PROFILE["persona"], "twin_id": "other_twin"}
+    await world.accounts.set_join_profile(
+        "demo_owner", "other_twin", {**PROFILE, "persona": persona}
+    )
+    await world.accounts.set_calendar("demo_owner", auto_join=True, twin_id="other_twin")
+
+    await world.tick(NOW + timedelta(seconds=20))
+
+    taken = world.row("soon")
+    previous = await world.sessions.get(first)
+    assert orphaned == NO_TWIN
+    assert (taken.outcome, taken.meeting_id) == (
+        JOINED,
+        calendar_meeting_id(taken, "other_twin"),
+    )
+    assert previous is not None
+    assert previous.desired_state == "stopped"
+
+
 def test_the_calendar_meeting_id_is_stable_across_zones_and_moves_with_the_start() -> None:
     meeting = CalendarMeeting(
         account_id="demo_owner",
@@ -318,7 +357,9 @@ def test_the_calendar_meeting_id_is_stable_across_zones_and_moves_with_the_start
     in_jakarta = replace(meeting, starts_at=NOW.astimezone(JAKARTA))
     moved = replace(meeting, starts_at=NOW + timedelta(days=1))
 
-    assert calendar_meeting_id(meeting) == calendar_meeting_id(replace(meeting, title="x"))
-    assert calendar_meeting_id(meeting) == calendar_meeting_id(in_jakarta)
-    assert calendar_meeting_id(meeting) != calendar_meeting_id(moved)
-    assert is_identifier(calendar_meeting_id(meeting))
+    renamed = replace(meeting, title="x")
+    assert calendar_meeting_id(meeting, TWIN) == calendar_meeting_id(renamed, TWIN)
+    assert calendar_meeting_id(meeting, TWIN) == calendar_meeting_id(in_jakarta, TWIN)
+    assert calendar_meeting_id(meeting, TWIN) != calendar_meeting_id(moved, TWIN)
+    assert is_identifier(calendar_meeting_id(meeting, TWIN))
+    assert calendar_meeting_id(meeting, TWIN) != calendar_meeting_id(meeting, "other_twin")

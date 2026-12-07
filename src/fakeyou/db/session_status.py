@@ -337,14 +337,16 @@ class SessionStatusStore:
                 if current is None:
                     return None
                 await _refuse_retired_twin(connection, (current["payload"] or {}).get("twin_id"))
-                cap = None if limits is None else await _reserve(connection, current, limits)
+                reserved = {}
+                if limits is not None:
+                    reserved["live_seconds_cap"] = await _reserve(connection, current, limits)
                 statement = (
                     update(meeting_sessions)
                     .where(joinable)
                     .values(
                         desired_state="joined",
                         updated_at=at,
-                        live_seconds_cap=cap,
+                        **reserved,
                         **_join_request("joined", at),
                     )
                     .returning(meeting_sessions)

@@ -205,8 +205,20 @@ async def test_reembed_worker_faults_and_keeps_a_failing_run_for_retry(
     assert [row["detail"] for row in journal.events("reembed_failed")] == ["reembed_job_failed"]
 
 
-async def test_reembed_jobs_queued_for_a_retired_or_foreign_twin_are_skipped(
+@pytest.mark.parametrize(
+    ("owner_id", "twin_id", "retired"),
+    [
+        ("owner-a", "twin-a", True),
+        ("owner-b", "twin-a", False),
+        ("owner-a", "twin-missing", False),
+    ],
+    ids=["retired", "foreign", "unknown"],
+)
+async def test_reembed_jobs_for_a_twin_its_owner_cannot_use_are_skipped(
     settings: Settings,
+    owner_id: str,
+    twin_id: str,
+    retired: object,
 ) -> None:
     runs: list[str] = []
 
@@ -216,17 +228,16 @@ async def test_reembed_jobs_queued_for_a_retired_or_foreign_twin_are_skipped(
 
     twins = _twins()
     worker, queue = _reembed_worker(settings, StreamDouble(), handler, twins=twins)
-    retired = await queue.defer_reembed(owner_id="owner-a", twin_id="twin-a")
-    foreign = await queue.defer_reembed(owner_id="owner-b", twin_id="twin-a")
-    await twins.retire_twin("owner-a", "twin-a", TWINS_AT)
+    job_id = await queue.defer_reembed(owner_id=owner_id, twin_id=twin_id)
+    if retired:
+        await twins.retire_twin("owner-a", "twin-a", TWINS_AT)
 
     await worker.run_once()
 
+    fetched = await queue.fetch(job_id)
     assert runs == []
-    for job_id in (retired, foreign):
-        fetched = await queue.fetch(job_id)
-        assert fetched is not None
-        assert fetched.status == "succeeded"
+    assert fetched is not None
+    assert fetched.status == "succeeded"
 
 
 async def test_debrief_worker_pushes_its_journal_tail(settings: Settings) -> None:

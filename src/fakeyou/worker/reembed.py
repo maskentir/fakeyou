@@ -137,7 +137,7 @@ class ReembedWorker:
         try:
             twin = await self._deps.twins.twin(twin_id)
             if twin is None or twin.account_id != owner_id or twin.retired_at is not None:
-                logger.info("skipped the reembed job for %s: the twin is retired", twin_id)
+                logger.info("skipped reembed for %s: twin not active for its owner", twin_id)
                 return twin_id
             return await self._handler(await build_reembed_access(self._deps, job), job=job)
         except Exception as error:
