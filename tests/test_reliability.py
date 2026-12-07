@@ -12,6 +12,7 @@ from fakeyou.cli.reliability import show_join_reliability
 from fakeyou.config.settings import Settings
 from fakeyou.db.session_status import JoinRecord, PhaseUpdate, SessionStatusStore
 from fakeyou.foundation.taxonomy import TerminalReason
+from tests._session_status_fakes import generous_limits
 from tests.test_api_sessions import SESSION_PAYLOAD, ApiHarness
 
 NOW = datetime.now(UTC).replace(microsecond=0)
@@ -100,7 +101,7 @@ async def test_join_timings_are_kept_from_the_first_request_and_admission_in_pos
     await sessions.create("manual", "rani", NOW)
     await sessions.create("other", "adi", NOW)
 
-    await sessions.join_within("cal_standup", "rani", 2, NOW)
+    await sessions.join_within("cal_standup", "rani", generous_limits(2, NOW), NOW)
     await sessions.schedule("cal_standup", starts)
     await sessions.schedule("cal_standup", starts + timedelta(minutes=30))
     await sessions.desire("cal_standup", "stopped", NOW + timedelta(seconds=5))

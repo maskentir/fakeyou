@@ -17,6 +17,7 @@ from fakeyou.api.session_start import (
     SessionStarter,
     StartStamp,
     join_within_limits,
+    live_window,
 )
 from fakeyou.catalog.errors import FakeYouError
 from fakeyou.config.settings import Settings
@@ -185,7 +186,8 @@ class CalendarScheduler:
             stamp = StartStamp(at=now.isoformat(), created=now, trace_id=mint_trace_id())
             await starter.start(request, stamp)
         await sessions.schedule(meeting_id, meeting.starts_at)
-        await join_within_limits(allowance, sessions, meeting_id, now)
+        window = live_window(now, self.settings.meeting.session_duration_seconds)
+        await join_within_limits(allowance, sessions, meeting_id, window)
         return JOINED
 
     async def _attendance(self, meeting: CalendarMeeting) -> Attendance | str:

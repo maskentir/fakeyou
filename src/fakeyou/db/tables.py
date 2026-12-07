@@ -8,6 +8,7 @@ from sqlalchemy import (
     Column,
     Date,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -59,6 +60,7 @@ meeting_sessions = Table(
     Column("join_requested_at", DateTime(timezone=True), nullable=True),
     Column("admitted_at", DateTime(timezone=True), nullable=True),
     Column("scheduled_at", DateTime(timezone=True), nullable=True),
+    Column("live_seconds_cap", Float, nullable=True),
 )
 
 

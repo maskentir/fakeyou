@@ -6,7 +6,19 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Literal, Protocol, cast
 
-from sqlalchemy import ColumnElement, Executable, and_, delete, func, or_, select, update
+from sqlalchemy import (
+    ColumnElement,
+    Executable,
+    Select,
+    and_,
+    case,
+    delete,
+    func,
+    literal,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import DisconnectionError, OperationalError
@@ -37,6 +49,7 @@ class SessionStatus:
     lease_owner: str | None = None
     join_requested_at: datetime | None = None
     admitted_at: datetime | None = None
+    live_seconds_cap: float | None = None
 
     @property
     def terminal(self) -> bool:
@@ -51,6 +64,20 @@ class JoinRecord:
     phase: PublicPhase
     terminal_reason: TerminalReason | None
     scheduled_at: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class LiveWindow:
+    since: datetime
+    now: datetime
+    default_duration: float
+
+
+@dataclass(frozen=True, slots=True)
+class JoinLimits:
+    live_meetings: int
+    live_seconds: float
+    window: LiveWindow
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,7 +111,7 @@ class SessionStatusRepository(Protocol):
     ) -> SessionStatus | None: ...
 
     async def join_within(
-        self, meeting_id: str, owner_id: str, limit: int, at: datetime
+        self, meeting_id: str, owner_id: str, limits: JoinLimits, at: datetime
     ) -> SessionStatus | None: ...
 
     async def record_phase(
@@ -94,6 +121,10 @@ class SessionStatusRepository(Protocol):
     async def discard(self, meeting_id: str) -> None: ...
 
     async def join_records(self, owner_id: str, since: datetime) -> list[JoinRecord]: ...
+
+    async def committed_seconds(
+        self, owner_id: str, window: LiveWindow, *, excluding: str | None = None
+    ) -> float: ...
 
     async def schedule(self, meeting_id: str, scheduled_at: datetime) -> None: ...
 
@@ -130,10 +161,47 @@ def _status(row: RowMapping) -> SessionStatus:
         lease_owner=row["lease_owner"],
         join_requested_at=row["join_requested_at"],
         admitted_at=row["admitted_at"],
+        live_seconds_cap=row["live_seconds_cap"],
     )
 
 
 ADMITTED_PHASES: frozenset[PublicPhase] = frozenset({"admitted", "active"})
+SECONDS_PER_MINUTE = 60
+
+
+def _epoch(moment: ColumnElement[Any] | datetime) -> ColumnElement[Any]:
+    return func.extract("epoch", literal(moment) if isinstance(moment, datetime) else moment)
+
+
+def _committed(owner_id: str, window: LiveWindow, excluding: str | None) -> Select[Any]:
+    sessions = meeting_sessions
+    terminal = sessions.c.phase.in_(sorted(TERMINAL_PHASES))
+    duration = func.coalesce(
+        sessions.c.live_seconds_cap,
+        sessions.c.payload["duration"].as_float(),
+        window.default_duration,
+    )
+    admitted = _epoch(sessions.c.admitted_at)
+    counted_from = func.greatest(admitted, _epoch(window.since))
+    allowed_until = admitted + duration
+    spent = case(
+        (
+            terminal & sessions.c.admitted_at.is_not(None),
+            func.greatest(
+                func.least(_epoch(sessions.c.updated_at), allowed_until) - counted_from, 0
+            ),
+        ),
+        (
+            ~terminal & sessions.c.admitted_at.is_not(None),
+            func.greatest(allowed_until - counted_from, 0),
+        ),
+        (~terminal & sessions.c.join_requested_at.is_not(None), duration),
+        else_=0,
+    )
+    statement = select(func.coalesce(func.sum(spent), 0)).where(sessions.c.owner_id == owner_id)
+    if excluding is not None:
+        statement = statement.where(sessions.c.meeting_id != excluding)
+    return statement
 
 
 def _join_request(state: DesiredState, at: datetime) -> dict[str, object]:
@@ -251,7 +319,7 @@ class SessionStatusStore:
         )
 
     async def join_within(
-        self, meeting_id: str, owner_id: str, limit: int, at: datetime
+        self, meeting_id: str, owner_id: str, limits: JoinLimits, at: datetime
     ) -> SessionStatus | None:
         other = meeting_sessions.alias("other")
         live = (
@@ -266,33 +334,53 @@ class SessionStatusStore:
                     and_(other.c.desired_state == "stopped", other.c.phase != "created"),
                 ),
             )
-            .scalar_subquery()
         )
-        statement = (
-            update(meeting_sessions)
-            .where(
-                meeting_sessions.c.meeting_id == meeting_id,
-                meeting_sessions.c.desired_state != "joined",
-                meeting_sessions.c.phase.not_in(sorted(TERMINAL_PHASES)),
-                live < limit,
-            )
-            .values(desired_state="joined", updated_at=at, **_join_request("joined", at))
-            .returning(meeting_sessions)
+        joinable = and_(
+            meeting_sessions.c.meeting_id == meeting_id,
+            meeting_sessions.c.desired_state != "joined",
+            meeting_sessions.c.phase.not_in(sorted(TERMINAL_PHASES)),
         )
         with _reachable():
             async with self._engine.begin() as connection:
                 await connection.execute(
                     select(func.pg_advisory_xact_lock(func.hashtext(owner_id)))
                 )
+                current = (
+                    (await connection.execute(select(meeting_sessions).where(joinable)))
+                    .mappings()
+                    .first()
+                )
+                if current is None:
+                    return None
+                if (await connection.execute(live)).scalar_one() >= limits.live_meetings:
+                    raise FakeYouError(
+                        ErrorCode.ACCOUNT_LIMIT_REACHED,
+                        limit=f"{limits.live_meetings} live meetings at once",
+                    )
+                committed = (
+                    await connection.execute(_committed(owner_id, limits.window, meeting_id))
+                ).scalar_one()
+                remaining = limits.live_seconds - float(committed)
+                if remaining < SECONDS_PER_MINUTE:
+                    raise FakeYouError(
+                        ErrorCode.ACCOUNT_LIMIT_REACHED,
+                        limit=f"{limits.live_seconds / SECONDS_PER_MINUTE:g} live minutes per day",
+                    )
+                wanted = (current["payload"] or {}).get("duration")
+                cap = min(float(wanted or limits.window.default_duration), remaining)
+                statement = (
+                    update(meeting_sessions)
+                    .where(joinable)
+                    .values(
+                        desired_state="joined",
+                        updated_at=at,
+                        live_seconds_cap=cap,
+                        **_join_request("joined", at),
+                    )
+                    .returning(meeting_sessions)
+                )
                 row = (await connection.execute(statement)).mappings().first()
-        if row is not None:
-            return _status(row)
-        current = await self.get(meeting_id)
-        if current is not None and current.desired_state != "joined" and not current.terminal:
-            raise FakeYouError(
-                ErrorCode.ACCOUNT_LIMIT_REACHED, limit=f"{limit} live meetings at once"
-            )
-        return None
+        return _status(row) if row is not None else None
 
     async def join_records(self, owner_id: str, since: datetime) -> list[JoinRecord]:
         sessions = meeting_sessions
@@ -315,6 +403,16 @@ class SessionStatusStore:
             )
             for row in rows
         ]
+
+    async def committed_seconds(
+        self, owner_id: str, window: LiveWindow, *, excluding: str | None = None
+    ) -> float:
+        with _reachable():
+            async with self._engine.connect() as connection:
+                total = (
+                    await connection.execute(_committed(owner_id, window, excluding))
+                ).scalar_one()
+        return float(total)
 
     async def schedule(self, meeting_id: str, scheduled_at: datetime) -> None:
         statement = (

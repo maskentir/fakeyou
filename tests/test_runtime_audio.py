@@ -204,8 +204,12 @@ async def test_a_failed_dialog_dismissal_is_recorded_without_failing_session(
     )
 
 
-async def test_session_duration_counts_from_admission(
-    session: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(("start", "in_call_seconds"), [("fresh", 100.0), ("resumed", 70.0)])
+async def test_session_duration_counts_from_admission_or_the_resumed_join(
+    session: SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+    start: str,
+    in_call_seconds: float,
 ) -> None:
     clock = FakeClock()
     admitted_at = []
@@ -239,6 +243,7 @@ async def test_session_duration_counts_from_admission(
         "https://meet.google.com/abc-defg-hij",
         "Twin",
         meeting=MeetingSettings(session_duration_seconds=100.0, monitor_poll_seconds=10.0),
+        resume=start == "resumed",
     )
     result = await runtime.run_meeting_session(
         config,
@@ -251,7 +256,7 @@ async def test_session_duration_counts_from_admission(
     )
     assert result.terminal_reason == "duration_limit_reached"
     assert clock.sleeps[:2] == [50.0, 30.0]
-    assert clock.now - admitted_at[0] == 100.0
+    assert clock.now - admitted_at[0] == in_call_seconds
 
 
 async def test_conversation_binds_after_audio_and_closes_before_leave(

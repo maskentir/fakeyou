@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, time
 from typing import Protocol
 from uuid import uuid4
 
@@ -8,7 +8,13 @@ from fakeyou.api.schemas import SessionCreate, SessionSnapshot, build_snapshot
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.identifiers import parse_session_id
 from fakeyou.db.owner_model import OwnerModelSnapshot, TwinScope
-from fakeyou.db.session_status import SessionStatus, SessionStatusRepository
+from fakeyou.db.session_status import (
+    SECONDS_PER_MINUTE,
+    JoinLimits,
+    LiveWindow,
+    SessionStatus,
+    SessionStatusRepository,
+)
 from fakeyou.persistence.owner_model import FrozenOwnerModel
 
 
@@ -43,16 +49,24 @@ async def check_request(allowance: Allowance, payload: SessionCreate, longest: f
         allowance.require_within(payload.duration, longest, "seconds per meeting")
 
 
+def live_window(now: datetime, default_duration: float) -> LiveWindow:
+    day = datetime.combine(now.astimezone(UTC).date(), time(), UTC)
+    return LiveWindow(since=day, now=now, default_duration=default_duration)
+
+
 async def join_within_limits(
-    allowance: Allowance, repository: SessionStatusRepository, meeting_id: str, at: datetime
+    allowance: Allowance, repository: SessionStatusRepository, meeting_id: str, window: LiveWindow
 ) -> SessionStatus:
     principal = allowance.principal
     if principal.is_admin:
-        joined = await repository.desire(meeting_id, "joined", at)
+        joined = await repository.desire(meeting_id, "joined", window.now)
     else:
-        joined = await repository.join_within(
-            meeting_id, principal.owner_id, allowance.limits.live_meetings_per_account, at
+        limits = JoinLimits(
+            live_meetings=allowance.limits.live_meetings_per_account,
+            live_seconds=allowance.limits.live_minutes_per_day * SECONDS_PER_MINUTE,
+            window=window,
         )
+        joined = await repository.join_within(meeting_id, principal.owner_id, limits, window.now)
     if joined is None:
         raise refuse_existing(await repository.get(meeting_id), meeting_id)
     return joined
@@ -73,11 +87,24 @@ class SessionStarter:
     owner_models: OwnerModelSnapshots
     longest_seconds: float
 
+    async def _require_live_minutes(self, now: datetime) -> None:
+        principal = self.allowance.principal
+        if principal.is_admin:
+            return
+        minutes = self.allowance.limits.live_minutes_per_day
+        window = live_window(now, self.longest_seconds)
+        committed = await self.repository.committed_seconds(principal.owner_id, window)
+        if minutes * SECONDS_PER_MINUTE - committed < SECONDS_PER_MINUTE:
+            raise FakeYouError(
+                ErrorCode.ACCOUNT_LIMIT_REACHED, limit=f"{minutes} live minutes per day"
+            )
+
     async def start(
         self, payload: SessionCreate, stamp: StartStamp
     ) -> tuple[SessionSnapshot, SessionStatus]:
         owner_id = self.allowance.principal.owner_id
         await check_request(self.allowance, payload, self.longest_seconds)
+        await self._require_live_minutes(stamp.created)
         meeting_id = (
             uuid4().hex
             if payload.meeting_id is None

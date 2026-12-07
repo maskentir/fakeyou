@@ -155,11 +155,17 @@ async def list_twins(principal: _Owner, accounts: _Accounts) -> list[TwinView]:
 async def add_twin(
     body: TwinCreate, principal: _Owner, accounts: _Accounts, spender: Spender
 ) -> TwinView:
-    twins = await accounts.twins(principal.owner_id)
-    spender.require_below(len(twins), spender.limits.twins_per_account, "twins per account")
-    twin = await accounts.create_twin(
-        principal.owner_id, f"twin_{uuid4().hex[:16]}", body.display_name, _now()
-    )
+    twin_id = f"twin_{uuid4().hex[:16]}"
+    if principal.is_admin:
+        twin = await accounts.create_twin(principal.owner_id, twin_id, body.display_name, _now())
+    else:
+        twin = await accounts.create_twin_within(
+            principal.owner_id,
+            twin_id,
+            body.display_name,
+            _now(),
+            limit=spender.limits.twins_per_account,
+        )
     return TwinView.model_validate(twin)
 
 

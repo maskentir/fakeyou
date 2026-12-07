@@ -3,7 +3,7 @@ import json
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any, Protocol, cast
@@ -312,6 +312,7 @@ class FakeClient:
 class SessionDouble:
     def __init__(self) -> None:
         self.runs: list[tuple[str, bool]] = []
+        self.durations: list[float] = []
         self.attempts: list[str | None] = []
         self.stop_event: asyncio.Event = asyncio.Event()
         self.outcome = SessionResult(
@@ -327,6 +328,7 @@ class SessionDouble:
         if wiring.stop is not None:
             self.stop_event = wiring.stop
         self.runs.append((str(config.meeting_id), bool(config.resume)))
+        self.durations.append(config.meeting.session_duration_seconds)
         self.attempts.append(wiring.kernel.attempt_id if wiring.kernel is not None else None)
         self.started.set()
         await self.release.wait()
@@ -695,6 +697,49 @@ async def test_a_crashed_session_is_claimed_again_and_resumed(harness: Harness) 
     await harness.finish_session(phase="ended", terminal_reason="left_by_owner")
     assert await harness.phase("m-1") == "ended"
     assert [event["type"] for event in harness.events] == ["phase_changed", "session_ended"]
+
+
+async def test_a_session_runs_no_longer_than_its_daily_minutes_cap(harness: Harness) -> None:
+    await harness.enqueue("m-1", "join")
+    harness.status.rows["m-1"] = replace(harness.status.rows["m-1"], live_seconds_cap=600.0)
+
+    assert await harness.consumer.run_once() == "m-1"
+    await harness.double.started.wait()
+
+    assert harness.double.durations == [600.0]
+    await harness.finish_session(phase="ended", terminal_reason="left_by_owner")
+
+
+async def test_a_recovered_session_only_gets_the_time_left_since_admission(
+    harness: Harness,
+) -> None:
+    await harness.enqueue("m-1", "join")
+    admitted = datetime.now(UTC) - timedelta(minutes=8)
+    harness.status.rows["m-1"] = replace(
+        harness.status.rows["m-1"], phase="active", admitted_at=admitted, live_seconds_cap=600.0
+    )
+
+    assert await harness.consumer.run_once() == "m-1"
+    await harness.double.started.wait()
+
+    [granted] = harness.double.durations
+    assert 115 <= granted <= 120
+    await harness.finish_session(phase="ended", terminal_reason="left_by_owner")
+
+
+async def test_a_session_with_under_a_minute_left_is_not_recovered(harness: Harness) -> None:
+    await harness.enqueue("m-1", "join")
+    admitted = datetime.now(UTC) - timedelta(seconds=570)
+    harness.status.rows["m-1"] = replace(
+        harness.status.rows["m-1"], phase="active", admitted_at=admitted, live_seconds_cap=600.0
+    )
+
+    assert await harness.consumer.run_once() is None
+
+    final = await harness.status.get("m-1")
+    assert final is not None
+    assert (final.phase, final.terminal_reason) == ("ended", "duration_limit_reached")
+    assert harness.runs == []
 
 
 class FakeObjectStore:

@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from fakeyou.catalog.errors import FakeYouError
 from fakeyou.db.session_status import PhaseUpdate, SessionStatusStore
+from tests._session_status_fakes import generous_limits
 
 NOW = datetime(2026, 10, 28, 10, 0, tzinfo=UTC)
 LATER = NOW + timedelta(minutes=5)
@@ -252,13 +253,15 @@ async def test_concurrent_joins_of_one_owner_never_pass_the_live_limit(
 
     async def attempt(meeting_id: str) -> str:
         try:
-            joined = await store.join_within(meeting_id, "owner-1", 2, LATER)
+            joined = await store.join_within(
+                meeting_id, "owner-1", generous_limits(2, LATER), LATER
+            )
         except FakeYouError as refused:
             return str(refused.code)
         return "joined" if joined is not None else "refused"
 
     outcomes = await asyncio.gather(*(attempt(f"live-{index}") for index in range(6)))
-    other = await store.join_within("other-owner", "owner-2", 2, LATER)
+    other = await store.join_within("other-owner", "owner-2", generous_limits(2, LATER), LATER)
 
     assert sorted(outcomes) == ["account.limit_reached"] * 4 + ["joined"] * 2
     assert other is not None
@@ -270,14 +273,16 @@ async def test_a_stopped_meeting_holds_its_slot_until_the_bot_has_left(
     store = SessionStatusStore(migrated_async_engine)
     await store.create("first", "owner-1", NOW)
     await store.create("second", "owner-1", NOW)
-    await store.join_within("first", "owner-1", 1, LATER)
+    await store.join_within("first", "owner-1", generous_limits(1, LATER), LATER)
     await store.record_phase("first", PhaseUpdate("active", LATER))
     await store.desire("first", "stopped", LATER)
 
     with pytest.raises(FakeYouError, match="1 live meetings at once"):
-        await store.join_within("second", "owner-1", 1, LATER)
+        await store.join_within("second", "owner-1", generous_limits(1, LATER), LATER)
     await store.record_phase(
         "first", PhaseUpdate("ended", LATER, terminal_reason="stopped_by_owner")
     )
 
-    assert await store.join_within("second", "owner-1", 1, LATER) is not None
+    assert (
+        await store.join_within("second", "owner-1", generous_limits(1, LATER), LATER) is not None
+    )

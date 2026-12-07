@@ -1,14 +1,17 @@
 from collections.abc import Mapping
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.db.owner_model import OwnerModelSnapshot, TwinScope
 from fakeyou.db.session_status import (
     ADMITTED_PHASES,
+    SECONDS_PER_MINUTE,
     DesiredState,
+    JoinLimits,
     JoinRecord,
+    LiveWindow,
     PhaseUpdate,
     SessionStatus,
 )
@@ -108,7 +111,7 @@ class MemorySessionStatus:
         return updated
 
     async def join_within(
-        self, meeting_id: str, owner_id: str, limit: int, at: datetime
+        self, meeting_id: str, owner_id: str, limits: JoinLimits, at: datetime
     ) -> SessionStatus | None:
         live = [
             other
@@ -124,10 +127,21 @@ class MemorySessionStatus:
         current = self.rows.get(meeting_id)
         if current is None or current.desired_state == "joined" or current.terminal:
             return None
-        if len(live) >= limit:
+        if len(live) >= limits.live_meetings:
             raise FakeYouError(
-                ErrorCode.ACCOUNT_LIMIT_REACHED, limit=f"{limit} live meetings at once"
+                ErrorCode.ACCOUNT_LIMIT_REACHED,
+                limit=f"{limits.live_meetings} live meetings at once",
             )
+        committed = await self.committed_seconds(owner_id, limits.window, excluding=meeting_id)
+        remaining = limits.live_seconds - committed
+        if remaining < SECONDS_PER_MINUTE:
+            raise FakeYouError(
+                ErrorCode.ACCOUNT_LIMIT_REACHED,
+                limit=f"{limits.live_seconds / SECONDS_PER_MINUTE:g} live minutes per day",
+            )
+        wanted = (self.payloads.get(meeting_id) or {}).get("duration")
+        cap = min(float(wanted or limits.window.default_duration), remaining)
+        self.rows[meeting_id] = replace(current, live_seconds_cap=cap)
         return await self.desire(meeting_id, "joined", at)
 
     async def record_phase(
@@ -154,6 +168,24 @@ class MemorySessionStatus:
     async def discard(self, meeting_id: str) -> None:
         self.rows.pop(meeting_id, None)
         self.payloads.pop(meeting_id, None)
+
+    async def committed_seconds(
+        self, owner_id: str, window: LiveWindow, *, excluding: str | None = None
+    ) -> float:
+        total = 0.0
+        for status in self.rows.values():
+            if status.owner_id != owner_id or status.meeting_id == excluding:
+                continue
+            wanted = (self.payloads.get(status.meeting_id) or {}).get("duration")
+            duration = status.live_seconds_cap or float(wanted or window.default_duration)
+            if status.admitted_at is not None:
+                start = max(status.admitted_at, window.since)
+                allowed = status.admitted_at + timedelta(seconds=duration)
+                end = min(status.updated_at, allowed) if status.terminal else allowed
+                total += max((end - start).total_seconds(), 0.0)
+            elif not status.terminal and status.join_requested_at is not None:
+                total += duration
+        return total
 
     async def schedule(self, meeting_id: str, scheduled_at: datetime) -> None:
         self.scheduled.setdefault(meeting_id, scheduled_at)
@@ -232,3 +264,11 @@ class MemorySessionStatus:
         if status is not None and status.attempt_id == attempt_id:
             if self.leases.get(meeting_id) == worker_id:
                 self.leases.pop(meeting_id)
+
+
+def generous_limits(live_meetings: int, now: datetime) -> JoinLimits:
+    return JoinLimits(
+        live_meetings=live_meetings,
+        live_seconds=float(24 * 60 * 60),
+        window=LiveWindow(since=now - timedelta(days=1), now=now, default_duration=7200.0),
+    )
