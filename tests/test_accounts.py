@@ -2,10 +2,11 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
-from fakeyou.db.accounts import TOKEN_PREFIX, AccountStore, NewAccount
+from fakeyou.db.accounts import TOKEN_PREFIX, AccountStore, NewAccount, secret_digest
 from fakeyou.db.session_status import PhaseUpdate, SessionStatusStore
 from fakeyou.db.tables import owner_lock
 from tests._error_support import message_pattern
@@ -306,6 +307,15 @@ async def test_a_join_racing_a_retire_never_leaves_the_twin_in_a_meeting_in_post
     assert all(state is not None and state.desired_state == "stopped" for state in states)
 
 
+async def _advisory_waiters(engine: AsyncEngine) -> int:
+    async with engine.connect() as connection:
+        return (
+            await connection.execute(
+                text("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted")
+            )
+        ).scalar_one()
+
+
 async def test_new_credentials_wait_for_a_revoke_everything_in_postgresql(
     migrated_async_engine: AsyncEngine,
 ) -> None:
@@ -322,18 +332,54 @@ async def test_new_credentials_wait_for_a_revoke_everything_in_postgresql(
         connecting = asyncio.create_task(
             store.connect_calendar("rani", b"sealed", "calendar.readonly", LATER)
         )
-        await asyncio.sleep(0.3)
-        waiting = (revoke.done(), issue.done(), opening.done(), connecting.done())
+        forgetting = asyncio.create_task(store.forget_calendar("rani"))
+        tasks = (revoke, issue, opening, connecting, forgetting)
+        try:
+            for _attempt in range(100):
+                if await _advisory_waiters(migrated_async_engine) >= len(tasks):
+                    break
+                await asyncio.sleep(0.05)
+            waiting = tuple(task.done() for task in tasks)
+        except BaseException:
+            for task in tasks:
+                task.cancel()
+            raise
 
-    _, raced_secret = await issue
-    raced_session = await opening
-    await revoke
-    await connecting
+    try:
+        _, raced_secret = await issue
+        raced_session = await opening
+        await revoke
+        await connecting
+        await forgetting
+    finally:
+        for task in tasks:
+            task.cancel()
     await store.revoke_credentials("rani", LATER)
 
-    assert waiting == (False, False, False, False)
+    assert waiting == (False, False, False, False, False)
     assert await store.token_account(secret, LATER) is None
     assert await store.token_account(raced_secret, LATER) is None
     assert await store.session_account(session, LATER) is None
     assert await store.session_account(raced_session, LATER) is None
     assert await store.calendar("rani") is None
+
+
+async def test_a_revoked_credential_cannot_mint_a_replacement_token(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    store = AccountStore(migrated_async_engine)
+    await store.create_account(RANI, NOW)
+    _, leaked = await store.issue_token("rani", "laptop", NOW)
+    session = await store.open_session("rani", NOW, timedelta(hours=1))
+
+    await store.issue_token("rani", "second", NOW, authorized_by=secret_digest(leaked))
+    await store.issue_token("rani", "third", NOW, authorized_by=secret_digest(session))
+    await store.revoke_credentials("rani", LATER)
+
+    for credential in (secret_digest(leaked), secret_digest(session)):
+        with pytest.raises(
+            FakeYouError, match=message_pattern(ErrorCode.API_UNAUTHORIZED)
+        ) as refused:
+            await store.issue_token("rani", "replacement", LATER, authorized_by=credential)
+        assert refused.value.code is ErrorCode.API_UNAUTHORIZED
+    await store.issue_token("rani", "operator", LATER)

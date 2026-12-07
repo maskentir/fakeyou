@@ -14,7 +14,7 @@ from sqlalchemy import delete, exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import DisconnectionError, IntegrityError, OperationalError
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from sqlalchemy.orm import aliased
 
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
@@ -158,7 +158,7 @@ class AccountRepository(Protocol):
     async def retire_twin(self, account_id: str, twin_id: str, at: datetime) -> Twin: ...
 
     async def issue_token(
-        self, account_id: str, name: str, at: datetime
+        self, account_id: str, name: str, at: datetime, *, authorized_by: str | None = None
     ) -> tuple[ApiToken, str]: ...
 
     async def tokens(self, account_id: str) -> list[ApiToken]: ...
@@ -572,7 +572,9 @@ class AccountStore:
             raise FakeYouError(ErrorCode.TWIN_UNKNOWN, twin_id=twin_id)
         return _twin(row)
 
-    async def issue_token(self, account_id: str, name: str, at: datetime) -> tuple[ApiToken, str]:
+    async def issue_token(
+        self, account_id: str, name: str, at: datetime, *, authorized_by: str | None = None
+    ) -> tuple[ApiToken, str]:
         secret = fresh_secret(TOKEN_PREFIX)
         statement = (
             api_tokens.insert()
@@ -589,10 +591,35 @@ class AccountStore:
             with _reachable():
                 async with self._engine.begin() as connection:
                     await connection.execute(owner_lock(account_id))
+                    if authorized_by is not None:
+                        await self._require_live_credential(
+                            connection, account_id, authorized_by, at
+                        )
                     row = (await connection.execute(statement)).mappings().one()
         except IntegrityError:
             raise FakeYouError(ErrorCode.ACCOUNT_UNKNOWN, account_id=account_id) from None
         return _token(row), secret
+
+    @staticmethod
+    async def _require_live_credential(
+        connection: AsyncConnection, account_id: str, digest: str, at: datetime
+    ) -> None:
+        token = select(api_tokens.c.token_id).where(
+            api_tokens.c.token_sha256 == digest,
+            api_tokens.c.account_id == account_id,
+            api_tokens.c.revoked_at.is_(None),
+        )
+        session = select(web_sessions.c.account_id).where(
+            web_sessions.c.session_sha256 == digest,
+            web_sessions.c.account_id == account_id,
+            web_sessions.c.revoked_at.is_(None),
+            web_sessions.c.expires_at > at,
+        )
+        live = (await connection.execute(token)).first() is not None or (
+            await connection.execute(session)
+        ).first() is not None
+        if not live:
+            raise FakeYouError(ErrorCode.API_UNAUTHORIZED)
 
     async def tokens(self, account_id: str) -> list[ApiToken]:
         statement = (
@@ -834,6 +861,7 @@ class AccountStore:
         )
         with _reachable():
             async with self._engine.begin() as connection:
+                await connection.execute(owner_lock(account_id))
                 await connection.execute(statement)
 
 
