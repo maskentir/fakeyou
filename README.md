@@ -119,14 +119,20 @@ The default embeddings image is built for ARM64. On an x86-64 host, set
 
 ```sh
 docker compose up -d api worker-sessions worker-ingestion worker-debrief worker-reembed
-export FAKEYOU_API_TOKEN=$(grep FAKEYOU_API__OWNER_TOKEN .env | cut -d= -f2)
-export FAKEYOU_API_ADMIN_TOKEN=$(grep FAKEYOU_API__ADMIN_TOKEN .env | cut -d= -f2)
+uv run fakeyou db upgrade
+uv run fakeyou accounts create --account-id local_owner --email you@example.com --name You --admin
+uv run fakeyou accounts twin local_owner --twin-id local_twin --name "Fakeyou Twin"
+uv run fakeyou accounts token local_owner --name laptop
+export FAKEYOU_API_TOKEN=fyt_...
 uv run fakeyou memory-init
 uv run fakeyou check
 ```
 
-**4. Send the twin into a meeting.** The `owner_id` and `twin_id` must match
-`FAKEYOU_IDENTITY__OWNER_ID` and `FAKEYOU_IDENTITY__TWIN_ID` in `.env`.
+The bootstrap writes to PostgreSQL directly; afterwards people sign in with Google
+and manage their own twins and tokens.
+
+**4. Send the twin into a meeting.** The `owner_id` is your account and the
+`twin_id` one of its twins.
 
 ```sh
 curl -X POST http://127.0.0.1:8000/v1/sessions \
@@ -150,7 +156,8 @@ report at `/v1/sessions/standup-1/report`, and stop it with
 <details>
 <summary><strong>API reference</strong></summary>
 
-All routes take `Authorization: Bearer <token>` with the owner or the admin token.
+All routes take `Authorization: Bearer <token>` with a personal account token; admin routes
+need an account with the admin flag.
 The running api serves interactive documentation at `http://127.0.0.1:8000/docs`, and
 [docs/api.md](docs/api.md) describes the decision, lineage and owner model behaviour.
 
@@ -189,8 +196,8 @@ The running api serves interactive documentation at `http://127.0.0.1:8000/docs`
 <details>
 <summary><strong>CLI reference</strong></summary>
 
-The `fakeyou` command is a client of the same api. It reads the owner token from
-`FAKEYOU_API_TOKEN` and the admin token from `FAKEYOU_API_ADMIN_TOKEN`. Run it with
+The `fakeyou` command is a client of the same api. It reads your personal token from
+`FAKEYOU_API_TOKEN`; admin commands need an account with the admin flag. Run it with
 `uv run fakeyou`, or activate the virtual environment that `uv sync` created.
 
 ```sh

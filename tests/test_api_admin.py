@@ -8,7 +8,7 @@ from pydantic import SecretStr
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.settings import Settings
 from tests._sanitize_support import SYNTHETIC_MARKERS, assert_no_synthetic_markers
-from tests.test_api_sessions import ApiHarness
+from tests.test_api_sessions import ACCOUNTS_AT, ApiHarness
 
 
 class AdminHarness(ApiHarness):
@@ -62,18 +62,27 @@ async def test_chat_turn_runs_the_cli_handler_behind_the_admin_token(api: AdminH
     assert response.status_code == 200
     assert response.json() == {"reply": "hello: done"}
     assert api.chat_calls == [
-        {"thread_id": "debug-1", "message": "hello", "use_browser": False, "use_memory": False}
+        {"thread_id": "debug-1", "message": "hello", "use_browser": False, "memory_scope": None}
     ]
 
 
-async def test_chat_turn_forwards_the_memory_flag_from_the_body(api: AdminHarness) -> None:
-    await api.post(
+async def test_chat_turn_scopes_memory_to_an_owned_twin(api: AdminHarness) -> None:
+    api.accounts.seed_twin("demo_admin", "admin_twin", ACCOUNTS_AT)
+
+    owned = await api.post(
         "/v1/admin/chat/turns",
         principal="admin",
-        json={"thread_id": "debug-1", "message": "hello", "memory": True},
+        json={"thread_id": "debug-1", "message": "hello", "memory_twin": "admin_twin"},
+    )
+    foreign = await api.post(
+        "/v1/admin/chat/turns",
+        principal="admin",
+        json={"thread_id": "debug-1", "message": "hello", "memory_twin": "demo_twin"},
     )
 
-    assert api.chat_calls[0]["use_memory"] is True
+    assert owned.status_code == 200
+    assert foreign.status_code == 404
+    assert [call["memory_scope"] for call in api.chat_calls] == [("demo_admin", "admin_twin")]
 
 
 async def test_chat_turn_rejects_browser_mode_as_an_unknown_field(api: AdminHarness) -> None:

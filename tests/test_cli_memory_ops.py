@@ -21,7 +21,7 @@ from tests._cli_memory_support import tracked_memory
 from tests._cli_support import PERSONA_DATA, write_persona
 from tests._memory_fakes import make_graphiti
 
-SETTINGS = ClientSettings(base_url="http://api.test", owner_token="owner-secret", admin_token=None)
+SETTINGS = ClientSettings(base_url="http://api.test", token="owner-secret")
 NO_WAIT = 0.0
 
 

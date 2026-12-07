@@ -54,6 +54,7 @@ class ErrorCode(StrEnum):
     MEETING_WAKE_PHRASE_REQUIRES_CONVERSE = "meeting.wake_phrase_requires_converse"
     MEETING_BARGE_IN_REQUIRES_CONVERSE = "meeting.barge_in_requires_converse"
     MEETING_PERSONA_LANGUAGE_MISMATCH = "meeting.persona_language_mismatch"
+    MEETING_IDENTITY_REQUIRED = "meeting.identity_required"
     MEETING_MEMORY_REQUIRES_RECALL_OR_INGEST = "meeting.memory_requires_recall_or_ingest"
     MEETING_MEMORY_NOT_ALLOWED_BRIEF_ONLY = "meeting.memory_not_allowed_brief_only"
     MEETING_AUDIO_REQUIRES_WORKER = "meeting.audio_requires_worker"
@@ -359,6 +360,9 @@ CATALOG: dict[ErrorCode, ErrorSpec] = {
     ),
     ErrorCode.MEETING_BARGE_IN_REQUIRES_CONVERSE: ErrorSpec(
         "--barge-in requires --converse", ExitCode.INPUT_REJECTED
+    ),
+    ErrorCode.MEETING_IDENTITY_REQUIRED: ErrorSpec(
+        "--owner-id and --twin-id are required without --persona", ExitCode.INPUT_REJECTED
     ),
     ErrorCode.MEETING_PERSONA_LANGUAGE_MISMATCH: ErrorSpec(
         "persona language must match speech.language", ExitCode.INPUT_REJECTED

@@ -15,10 +15,10 @@ class _Window:
 class RateLimiter:
     def __init__(self, limit_per_minute: int) -> None:
         self._limit = limit_per_minute
-        self._windows: dict[tuple[str, str | None], _Window] = {}
+        self._windows: dict[str, _Window] = {}
 
     def check(self, principal: Principal, *, at: float) -> None:
-        key = (principal.kind, principal.owner_id)
+        key = principal.owner_id
         window = self._windows.get(key)
         if window is None or at - window.start >= _WINDOW_SECONDS:
             self._windows[key] = _Window(start=at, count=1)

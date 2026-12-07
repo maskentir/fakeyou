@@ -1,76 +1,75 @@
 from __future__ import annotations
 
-import hashlib
-import hmac
-import logging
 import time
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Literal
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING, Annotated, cast
 
-from fastapi import Request
-from pydantic import SecretStr
+from fastapi import Depends, Request
 
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
-from fakeyou.config.settings import Settings
+from fakeyou.db.accounts import Account, AccountRepository
 
 if TYPE_CHECKING:
     from fakeyou.api.ratelimit import RateLimiter
 
-logger = logging.getLogger(__name__)
+SESSION_COOKIE = "fakeyou_session"
 
 
 @dataclass(frozen=True, slots=True)
 class Principal:
-    kind: Literal["owner", "admin"]
-    owner_id: str | None
+    owner_id: str
+    is_admin: bool
+
+    @classmethod
+    def of(cls, account: Account) -> Principal:
+        return cls(owner_id=account.account_id, is_admin=account.is_admin)
 
 
-def _digest(token: SecretStr | None) -> str | None:
-    if token is None:
-        return None
-    raw = token.get_secret_value()
-    if not raw.strip():
-        return None
-    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+def account_store(request: Request) -> AccountRepository:
+    store = cast("AccountRepository | None", request.app.state.accounts)
+    if store is None:
+        raise FakeYouError(ErrorCode.DATABASE_UNREACHABLE)
+    return store
 
 
-def _presented_token(authorization: str | None) -> str:
-    if authorization is None:
-        raise FakeYouError(ErrorCode.API_UNAUTHORIZED)
+_Accounts = Annotated[AccountRepository, Depends(account_store)]
+
+
+def _presented_token(authorization: str) -> str:
     scheme, separator, token = authorization.partition(" ")
     if not separator or scheme != "Bearer" or not token:
         raise FakeYouError(ErrorCode.API_UNAUTHORIZED)
     return token
 
 
-class TokenStore:
-    def __init__(self, *, owner_hash: str | None, admin_hash: str | None, owner_id: str) -> None:
-        self._owner_hash = owner_hash
-        self._admin_hash = admin_hash
-        self._owner_id = owner_id
-
-    @classmethod
-    def from_settings(cls, settings: Settings) -> TokenStore:
-        owner_hash = _digest(settings.api.owner_token)
-        admin_hash = _digest(settings.api.admin_token)
-        if owner_hash is None:
-            logger.warning("api.owner_token is not configured; owner routes reject every request")
-        if admin_hash is None:
-            logger.warning("api.admin_token is not configured; admin routes reject every request")
-        return cls(
-            owner_hash=owner_hash,
-            admin_hash=admin_hash,
-            owner_id=str(settings.identity.owner_id),
-        )
-
-    def authenticate(self, authorization: str | None) -> Principal:
-        presented = _presented_token(authorization)
-        digest = hashlib.sha256(presented.encode("utf-8")).hexdigest()
-        if self._owner_hash is not None and hmac.compare_digest(digest, self._owner_hash):
-            return Principal(kind="owner", owner_id=self._owner_id)
-        if self._admin_hash is not None and hmac.compare_digest(digest, self._admin_hash):
-            return Principal(kind="admin", owner_id=None)
+async def _signed_in(request: Request, accounts: AccountRepository) -> Principal:
+    now = datetime.now(UTC)
+    authorization = request.headers.get("authorization")
+    session = request.cookies.get(SESSION_COOKIE)
+    if authorization is not None:
+        account = await accounts.token_account(_presented_token(authorization), now)
+    elif session:
+        account = await accounts.session_account(session, now)
+    else:
         raise FakeYouError(ErrorCode.API_UNAUTHORIZED)
+    if account is None:
+        raise FakeYouError(ErrorCode.API_UNAUTHORIZED)
+    principal = Principal.of(account)
+    limiter: RateLimiter = request.app.state.rate_limiter
+    limiter.check(principal, at=time.monotonic())
+    return principal
+
+
+async def require_owner(request: Request, accounts: _Accounts) -> Principal:
+    return await _signed_in(request, accounts)
+
+
+async def require_admin(request: Request, accounts: _Accounts) -> Principal:
+    principal = await _signed_in(request, accounts)
+    if not principal.is_admin:
+        raise FakeYouError(ErrorCode.API_FORBIDDEN)
+    return principal
 
 
 def require_owned(principal: Principal, owner_id: str) -> None:
@@ -78,19 +77,24 @@ def require_owned(principal: Principal, owner_id: str) -> None:
         raise FakeYouError(ErrorCode.API_NOT_FOUND)
 
 
-def _guarded_principal(request: Request, kind: Literal["owner", "admin"]) -> Principal:
-    store: TokenStore = request.app.state.token_store
-    limiter: RateLimiter = request.app.state.rate_limiter
-    principal = store.authenticate(request.headers.get("authorization"))
-    if principal.kind != kind:
-        raise FakeYouError(ErrorCode.API_FORBIDDEN)
-    limiter.check(principal, at=time.monotonic())
-    return principal
+@dataclass(frozen=True, slots=True)
+class OwnerContext:
+    principal: Principal
+    accounts: AccountRepository
+
+    async def require_twin(self, twin_id: str) -> None:
+        twin = await self.accounts.twin(twin_id)
+        if (
+            twin is None
+            or twin.account_id != self.principal.owner_id
+            or twin.retired_at is not None
+        ):
+            raise FakeYouError(ErrorCode.TWIN_UNKNOWN, twin_id=twin_id)
 
 
-def require_owner(request: Request) -> Principal:
-    return _guarded_principal(request, "owner")
+async def owner_context(request: Request, accounts: _Accounts) -> OwnerContext:
+    return OwnerContext(await _signed_in(request, accounts), accounts)
 
 
-def require_admin(request: Request) -> Principal:
-    return _guarded_principal(request, "admin")
+async def admin_context(request: Request, accounts: _Accounts) -> OwnerContext:
+    return OwnerContext(await require_admin(request, accounts), accounts)

@@ -35,6 +35,7 @@ from fakeyou.memory.persona import RECALL_RULE, PersonaProfile
 from fakeyou.observability.diagnostics import Diagnostics
 from fakeyou.observability.journal import Journal
 from fakeyou.persistence.brief import MeetingBrief
+from tests._cli_support import TEST_OWNER_ID, TEST_TWIN_ID
 from tests._conversation_fakes import ToolCallingFakeModel
 from tests._memory_fakes import make_graphiti
 
@@ -553,8 +554,8 @@ async def opened_agent(
 
     monkeypatch.setattr(assembly, "create_meeting_agent", fake_agent)
     profile = PersonaProfile(
-        owner_id=settings.identity.owner_id,
-        twin_id=settings.identity.twin_id,
+        owner_id=TEST_OWNER_ID,
+        twin_id=TEST_TWIN_ID,
         display_name="Demo Twin",
         role="Project coordinator",
         allowed_tools=cast(Any, ["recall_meeting_context"]),
@@ -596,8 +597,8 @@ async def test_brief_only_conversation_gets_no_memory_with_recall(
         monkeypatch,
         brief=brief.model_copy(
             update={
-                "owner_id": settings.identity.owner_id,
-                "twin_id": settings.identity.twin_id,
+                "owner_id": TEST_OWNER_ID,
+                "twin_id": TEST_TWIN_ID,
                 "meeting_id": "prefetch-wiring",
                 "knowledge_scope": "brief_only",
             }

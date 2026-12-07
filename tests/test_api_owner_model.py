@@ -6,13 +6,12 @@ from typing import Any
 
 import httpx2
 import pytest
-from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 import fakeyou.api.owner_model as owner_model_api
 from fakeyou.api.app import create_app
+from fakeyou.api.auth import account_store
 from fakeyou.api.owner_model import owner_model
-from fakeyou.config.identifiers import SessionId
 from fakeyou.config.settings import Settings
 from fakeyou.db.owner_model import (
     OwnerModelEntry,
@@ -22,6 +21,7 @@ from fakeyou.db.owner_model import (
 )
 from fakeyou.memory.persona import memory_group_for
 from fakeyou.memory.typed_lane import TypedAssertion, TypedEvidence, build_assertions
+from tests._account_fakes import accounts_for
 
 OWNER_TOKEN = "owner-secret"
 AUTH = {"Authorization": f"Bearer {OWNER_TOKEN}"}
@@ -37,10 +37,11 @@ def store(migrated_async_engine: AsyncEngine) -> OwnerModelStore:
 
 @pytest.fixture
 async def client(settings: Settings, store: OwnerModelStore) -> AsyncIterator[httpx2.AsyncClient]:
-    settings.api.owner_token = SecretStr(OWNER_TOKEN)
-    settings.identity.owner_id = SessionId("demo_owner")
     app = create_app(settings)
     app.dependency_overrides[owner_model] = lambda: store
+    app.dependency_overrides[account_store] = lambda: accounts_for(
+        "demo_owner", ("demo_twin",), OWNER_TOKEN
+    )
     async with httpx2.AsyncClient(
         transport=httpx2.ASGITransport(app=app), base_url="http://testserver", headers=AUTH
     ) as client:

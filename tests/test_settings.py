@@ -37,11 +37,9 @@ def test_missing_credentials_fail_before_starting_resources(value: SecretStr | N
 
 def test_meeting_settings_read_nested_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("FAKEYOU_IDENTITY__TWIN_NAME", "Env Twin")
-    monkeypatch.setenv("FAKEYOU_IDENTITY__OWNER_ID", "env-owner")
     monkeypatch.setenv("FAKEYOU_MEETING__LOBBY_TIMEOUT_SECONDS", "45")
     settings = Settings()
     assert settings.identity.twin_name == "Env Twin"
-    assert settings.identity.owner_id == "env-owner"
     assert settings.meeting.lobby_timeout_seconds == 45.0
 
 
@@ -254,28 +252,20 @@ def test_google_reply_accepts_minimal_reasoning_effort_for_models_that_support_i
     assert reply.reasoning_effort == "minimal"
 
 
-def test_api_settings_default_to_loopback_without_tokens() -> None:
+def test_api_settings_default_to_loopback() -> None:
     api = Settings(**env_file_opt(None)).api
     assert api.host == "127.0.0.1"
     assert api.port == 8000
-    assert api.admin_token is None
-    assert api.owner_token is None
     assert api.rate_limit_per_minute == 120
 
 
 def test_api_settings_read_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("FAKEYOU_API__HOST", "0.0.0.0")
     monkeypatch.setenv("FAKEYOU_API__PORT", "9001")
-    monkeypatch.setenv("FAKEYOU_API__ADMIN_TOKEN", "admin-secret")
-    monkeypatch.setenv("FAKEYOU_API__OWNER_TOKEN", "owner-secret")
     monkeypatch.setenv("FAKEYOU_API__RATE_LIMIT_PER_MINUTE", "30")
     api = Settings(**env_file_opt(None)).api
     assert api.host == "0.0.0.0"
     assert api.port == 9001
-    assert api.admin_token is not None
-    assert api.admin_token.get_secret_value() == "admin-secret"
-    assert api.owner_token is not None
-    assert api.owner_token.get_secret_value() == "owner-secret"
     assert api.rate_limit_per_minute == 30
 
 

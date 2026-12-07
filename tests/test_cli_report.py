@@ -12,7 +12,7 @@ from fakeyou.cli.client import ClientSettings
 from fakeyou.config.settings import Settings
 from tests._error_support import message_pattern
 
-SETTINGS = ClientSettings(base_url="http://api.test", owner_token="owner-secret", admin_token=None)
+SETTINGS = ClientSettings(base_url="http://api.test", token="owner-secret")
 
 
 async def test_report_prints_the_api_document_for_the_meeting(

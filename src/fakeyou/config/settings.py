@@ -25,7 +25,6 @@ from fakeyou.catalog.config import (
     ConfigKey,
 )
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
-from fakeyou.config.identifiers import SessionIdField, parse_session_id
 from fakeyou.foundation.invariants import PLAYBACK_SAMPLE_RATE, PositiveSeconds, TwinName
 from fakeyou.foundation.language import SpokenLanguage
 
@@ -116,8 +115,6 @@ class EndpointSettings(Section):
 
 
 class IdentitySettings(Section):
-    owner_id: SessionIdField = parse_session_id("local_owner", field="owner_id")
-    twin_id: SessionIdField = parse_session_id("local_twin", field="twin_id")
     twin_name: TwinName = "Fakeyou Twin"
     voiceprint_enabled: bool = False
     voiceprint_threshold: float = 0.60
@@ -520,8 +517,6 @@ class PerceptionSettings(Section):
 class ApiSettings(Section):
     host: str = "127.0.0.1"
     port: int = Field(default=8000, ge=1, le=65535)
-    admin_token: SecretStr | None = None
-    owner_token: SecretStr | None = None
     rate_limit_per_minute: int = Field(default=120, gt=0)
 
 

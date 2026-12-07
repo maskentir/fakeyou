@@ -123,7 +123,7 @@ def test_sanitized_dump_hides_every_marker() -> None:
             extra_body={"provider_access_key_value": MARKER, "nested": {"note": MARKER}},
         ),
     )
-    settings.api.admin_token = SecretStr(MARKER)
+    settings.memory.store.password = SecretStr(MARKER)
     settings.transport.redis.url = SecretStr(f"redis://:{MARKER}@localhost:6379/0")
     rendered = json.dumps(sanitized_settings_dump(settings))
     assert MARKER not in rendered

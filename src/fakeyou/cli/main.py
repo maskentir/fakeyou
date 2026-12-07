@@ -465,15 +465,16 @@ def chat_command(
     message: Annotated[str, typer.Argument()],
     *,
     thread: Annotated[str, typer.Option("--thread")],
-    use_memory: Annotated[
-        bool, typer.Option("--memory", help="Enable Graphiti recall and writes")
-    ] = False,
+    memory_twin: Annotated[
+        str | None,
+        typer.Option("--memory-twin", help="Enable Graphiti recall and writes for this twin"),
+    ] = None,
 ) -> None:
     asyncio.run(
         chat_via_api(
             message=message,
             thread=thread,
-            memory=use_memory,
+            memory_twin=memory_twin,
             settings=client_settings_from_env(),
         )
     )

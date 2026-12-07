@@ -5,7 +5,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
-from fakeyou.config.identifiers import SessionId
+from fakeyou.config.identifiers import SessionId, parse_session_id
 from fakeyou.config.settings import Settings
 from fakeyou.conversation.session import SessionConfig
 from fakeyou.observability.journal import journal_path
@@ -45,8 +45,8 @@ def replay_meeting(
     session = record.parent / SESSION_FILE_NAME
     behavior = recorded_behavior(session) if session.exists() else RecordedBehavior()
     config = SessionConfig(
-        owner_id=settings.identity.owner_id,
-        twin_id=settings.identity.twin_id,
+        owner_id=parse_session_id(behavior.owner_id, field="owner_id"),
+        twin_id=parse_session_id(behavior.twin_id, field="twin_id"),
         meeting_id=meeting_id,
         link="https://meet.google.com/replay-only",
         twin_name=behavior.twin_names[0] if behavior.twin_names else settings.identity.twin_name,

@@ -5,8 +5,6 @@ nesting, declared in one schema and validated strictly — an unknown key is a h
 error rather than a silent no-op. Copy `.env.example` and fill it in.
 
 ```sh
-FAKEYOU_IDENTITY__OWNER_ID=hard_owner
-FAKEYOU_IDENTITY__TWIN_ID=hard_twin
 FAKEYOU_STT__API_KEY=...            # Muse
 FAKEYOU_TTS__API_KEY=...            # Cartesia or MiniMax
 FAKEYOU_REPLY__API_KEY=...          # reply model

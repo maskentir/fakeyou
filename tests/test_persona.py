@@ -7,7 +7,6 @@ from pydantic import ValidationError
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.catalog.exit_codes import ExitCode
 from fakeyou.config.identifiers import SessionId, is_identifier
-from fakeyou.config.settings import Settings
 from fakeyou.memory.persona import (
     OperatorIdentity,
     PersonaProfile,
@@ -78,13 +77,13 @@ async def test_load_persona_points_owner_knowledge_to_the_owner_model_import(
 
 
 async def test_the_operator_persona_of_a_worker_session_refuses_owner_knowledge(
-    tmp_path: Path, settings: Settings
+    tmp_path: Path,
 ) -> None:
     path = tmp_path / "worker-persona.json"
     path.write_text(json.dumps({**profile_data(), "goals": ["Keep the sync short"]}))
 
     with pytest.raises(FakeYouError, match="owner-model import") as caught:
-        await load_operator_persona(OperatorIdentity(path, "owner-a", "twin-a"), settings)
+        await load_operator_persona(OperatorIdentity(path, "owner-a", "twin-a"))
 
     assert caught.value.code is ErrorCode.PERSONA_KNOWLEDGE_MOVED
 

@@ -4,7 +4,7 @@ from typing import Any
 import httpx2
 
 from fakeyou.catalog.errors import ErrorCode
-from fakeyou.cli.client import ClientSettings, api_failure, owner_client
+from fakeyou.cli.client import ClientSettings, api_client, api_failure
 from fakeyou.cli.output import emit_json
 
 DEBRIEF_POLL_INTERVAL_SECONDS = 2.0
@@ -19,7 +19,7 @@ async def debrief_meeting(
     limit_seconds: float = DEBRIEF_TIMEOUT_SECONDS,
     transport: httpx2.AsyncBaseTransport | None = None,
 ) -> None:
-    async with owner_client(settings, transport=transport) as client:
+    async with api_client(settings, transport=transport) as client:
         await client.submit_debrief(meeting_id, force=force)
         view = await _wait_for_available(
             lambda: client.get_debrief(meeting_id),

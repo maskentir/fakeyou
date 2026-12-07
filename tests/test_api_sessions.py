@@ -8,15 +8,16 @@ from uuid import uuid4
 import httpx2
 import pytest
 from procrastinate.testing import InMemoryConnector
-from pydantic import SecretStr
 
 from fakeyou.api.app import ApiDeps, create_app
+from fakeyou.api.auth import account_store
 from fakeyou.api.owner_model import owner_model
 from fakeyou.api.schemas import SessionCreate, build_snapshot
 from fakeyou.api.sessions import SessionStore
 from fakeyou.api.status import queued_jobs, session_status
-from fakeyou.config.identifiers import SessionId, is_identifier
+from fakeyou.config.identifiers import is_identifier
 from fakeyou.config.settings import Settings
+from fakeyou.db.accounts import NewAccount
 from fakeyou.db.jobs import build_job_queue
 from fakeyou.db.owner_model import (
     OwnerModelEntry,
@@ -27,6 +28,7 @@ from fakeyou.db.owner_model import (
 from fakeyou.db.session_status import PhaseUpdate
 from fakeyou.foundation.taxonomy import PublicPhase, TerminalReason
 from fakeyou.persistence.owner_model import FrozenOwnerModel
+from tests._account_fakes import MemoryAccounts
 from tests._session_status_fakes import MemoryOwnerModel, MemorySessionStatus
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
@@ -65,13 +67,28 @@ class RecordingTransport:
     pass
 
 
+ACCOUNTS_AT = datetime(2026, 10, 1, tzinfo=UTC)
+TWINS = {"demo_owner": ("demo_twin", "other_twin"), "rival_owner": ("rival_twin",)}
+
+
+def seeded_accounts() -> MemoryAccounts:
+    accounts = MemoryAccounts()
+    for account_id, twin_ids in TWINS.items():
+        accounts.seed(NewAccount(account_id, f"{account_id}@example.com", account_id), ACCOUNTS_AT)
+        for twin_id in twin_ids:
+            accounts.seed_twin(account_id, twin_id, ACCOUNTS_AT)
+    accounts.seed(
+        NewAccount("demo_admin", "admin@example.com", "Admin", is_admin=True), ACCOUNTS_AT
+    )
+    accounts.install_token("demo_owner", "tests", OWNER_TOKEN, ACCOUNTS_AT)
+    accounts.install_token("demo_admin", "tests", ADMIN_TOKEN, ACCOUNTS_AT)
+    return accounts
+
+
 class ApiHarness:
     def __init__(self, settings: Settings) -> None:
-        settings.api.owner_token = SecretStr(OWNER_TOKEN)
-        settings.api.admin_token = SecretStr(ADMIN_TOKEN)
-        settings.identity.owner_id = SessionId("demo_owner")
-        settings.identity.twin_id = SessionId("demo_twin")
         self.settings = settings
+        self.accounts = seeded_accounts()
         self.transport = RecordingTransport()
         self.status = MemorySessionStatus()
         self.store = SessionStore(self.status)
@@ -88,6 +105,7 @@ class ApiHarness:
         self.app.dependency_overrides[queued_jobs] = lambda: self.jobs
         self.owner_model = MemoryOwnerModel()
         self.app.dependency_overrides[owner_model] = lambda: self.owner_model
+        self.app.dependency_overrides[account_store] = lambda: self.accounts
         self.client = httpx2.AsyncClient(
             transport=httpx2.ASGITransport(app=self.app), base_url=BASE_URL
         )

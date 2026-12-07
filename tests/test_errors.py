@@ -121,6 +121,7 @@ def test_exit_code_classification_is_deliberate() -> None:
         ErrorCode.ACCOUNT_INVALID,
         ErrorCode.TWIN_EXISTS,
         ErrorCode.TWIN_UNKNOWN,
+        ErrorCode.MEETING_IDENTITY_REQUIRED,
         ErrorCode.API_TOKEN_UNKNOWN,
         ErrorCode.RECORD_RETENTION_DAYS_NOT_POSITIVE,
         ErrorCode.RECORD_ROOT_MISSING,

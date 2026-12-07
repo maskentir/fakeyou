@@ -10,8 +10,7 @@ from fakeyou.catalog.errors import CATALOG, ErrorCode, render_error
 from fakeyou.catalog.exit_codes import ExitCode
 
 API_URL_VARIABLE = "FAKEYOU_API_URL"
-OWNER_TOKEN_VARIABLE = "FAKEYOU_API_TOKEN"
-ADMIN_TOKEN_VARIABLE = "FAKEYOU_API_ADMIN_TOKEN"
+TOKEN_VARIABLE = "FAKEYOU_API_TOKEN"
 DEFAULT_API_URL = "http://127.0.0.1:8000"
 REQUEST_TIMEOUT_SECONDS = 30.0
 _KNOWN_CODES = {code.value: code for code in ErrorCode}
@@ -33,8 +32,7 @@ def api_failure(code: ErrorCode, **fields: object) -> ApiFailure:
 @dataclass(frozen=True, slots=True)
 class ClientSettings:
     base_url: str
-    owner_token: str | None
-    admin_token: str | None
+    token: str | None
 
 
 def client_settings_from_env(environ: Mapping[str, str] = os.environ) -> ClientSettings:
@@ -43,8 +41,7 @@ def client_settings_from_env(environ: Mapping[str, str] = os.environ) -> ClientS
         raise _input_invalid(reason=f"{API_URL_VARIABLE} must be an http(s) URL")
     return ClientSettings(
         base_url=base_url,
-        owner_token=environ.get(OWNER_TOKEN_VARIABLE) or None,
-        admin_token=environ.get(ADMIN_TOKEN_VARIABLE) or None,
+        token=environ.get(TOKEN_VARIABLE) or None,
     )
 
 
@@ -223,8 +220,8 @@ class ApiClient:
                 reason=type(error).__name__,
             ) from error
 
-    async def chat_turn(self, *, thread_id: str, message: str, memory: bool) -> str:
-        body = {"thread_id": thread_id, "message": message, "memory": memory}
+    async def chat_turn(self, *, thread_id: str, message: str, memory_twin: str | None) -> str:
+        body = {"thread_id": thread_id, "message": message, "memory_twin": memory_twin}
         reply: str = (await self._json("POST", "/v1/admin/chat/turns", json=body))["reply"]
         return reply
 
@@ -241,17 +238,9 @@ async def _parse_sse(lines: AsyncIterator[str]) -> AsyncIterator[dict[str, str]]
             data.append(line[len("data:") :].lstrip(" "))
 
 
-def admin_client(
+def api_client(
     settings: ClientSettings, *, transport: httpx2.AsyncBaseTransport | None = None
 ) -> ApiClient:
-    if settings.admin_token is None:
-        raise api_failure(ErrorCode.API_TOKEN_MISSING, variable=ADMIN_TOKEN_VARIABLE)
-    return ApiClient(base_url=settings.base_url, token=settings.admin_token, transport=transport)
-
-
-def owner_client(
-    settings: ClientSettings, *, transport: httpx2.AsyncBaseTransport | None = None
-) -> ApiClient:
-    if settings.owner_token is None:
-        raise api_failure(ErrorCode.API_TOKEN_MISSING, variable=OWNER_TOKEN_VARIABLE)
-    return ApiClient(base_url=settings.base_url, token=settings.owner_token, transport=transport)
+    if settings.token is None:
+        raise api_failure(ErrorCode.API_TOKEN_MISSING, variable=TOKEN_VARIABLE)
+    return ApiClient(base_url=settings.base_url, token=settings.token, transport=transport)

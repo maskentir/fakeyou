@@ -10,15 +10,16 @@ from fakeyou.memory.forget import ForgetStageResult, forget_meeting_files
 from fakeyou.memory.persona import PersonaProfile
 from fakeyou.persistence.layout import meeting_profile_dir
 from fakeyou.persistence.record import meeting_record_path
+from tests._cli_support import TEST_OWNER_ID, TEST_TWIN_ID
 from tests._session_status_fakes import MemorySessionStatus
 
 MEETING = SessionId("meeting-forget")
 
 
-def _profile(settings: Settings) -> PersonaProfile:
+def _profile() -> PersonaProfile:
     return PersonaProfile(
-        owner_id=settings.identity.owner_id,
-        twin_id=settings.identity.twin_id,
+        owner_id=TEST_OWNER_ID,
+        twin_id=TEST_TWIN_ID,
         display_name="Settings Twin",
         role="Project coordinator",
         allowed_tools=frozenset(),
@@ -30,7 +31,7 @@ def _record_dir(settings: Settings) -> Path:
 
 
 async def test_forget_meeting_removes_the_meeting_browser_profile(settings: Settings) -> None:
-    profile = _profile(settings)
+    profile = _profile()
     profile_dir = meeting_profile_dir(
         settings.paths.browser_profile_dir, twin_id=profile.twin_id, meeting_id=MEETING
     )
@@ -53,9 +54,7 @@ async def test_forget_meeting_reports_a_failed_record_stage_without_raising(
 
     monkeypatch.setattr(shutil, "rmtree", busy)
 
-    outcome = await forget_meeting_files(
-        settings, _profile(settings), MEETING, MemorySessionStatus()
-    )
+    outcome = await forget_meeting_files(settings, _profile(), MEETING, MemorySessionStatus())
 
     record = _stage(outcome.stages, "record")
     assert (record.status, record.detail) == ("failed", "PermissionError")
@@ -69,9 +68,7 @@ async def test_forget_meeting_reports_a_record_that_survives_removal_as_failed(
     _record_dir(settings).mkdir(parents=True)
     monkeypatch.setattr(shutil, "rmtree", lambda *_args, **_kwargs: None)
 
-    outcome = await forget_meeting_files(
-        settings, _profile(settings), MEETING, MemorySessionStatus()
-    )
+    outcome = await forget_meeting_files(settings, _profile(), MEETING, MemorySessionStatus())
 
     record = _stage(outcome.stages, "record")
     assert (record.status, record.detail) == ("failed", "still_present")
@@ -87,7 +84,7 @@ def _stage(stages: tuple[ForgetStageResult, ...], name: str) -> ForgetStageResul
 async def test_forget_files_reports_each_stage_and_reruns_idempotently(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    profile = _profile(settings)
+    profile = _profile()
     profile_dir = meeting_profile_dir(
         settings.paths.browser_profile_dir, twin_id=profile.twin_id, meeting_id=MEETING
     )
@@ -138,9 +135,7 @@ async def test_forget_files_removes_every_journal_it_can_and_counts_them(
 
     monkeypatch.setattr(Path, "unlink", flaky_unlink)
 
-    outcome = await forget_meeting_files(
-        settings, _profile(settings), MEETING, MemorySessionStatus()
-    )
+    outcome = await forget_meeting_files(settings, _profile(), MEETING, MemorySessionStatus())
 
     journal = _stage(outcome.stages, "journal")
     assert (journal.status, journal.detail) == ("failed", "PermissionError")
@@ -154,7 +149,7 @@ async def test_forget_files_deletes_the_session_status_row(settings: Settings) -
     status = MemorySessionStatus()
     await status.create(MEETING, "owner-1", datetime(2026, 10, 31, tzinfo=UTC))
 
-    outcome = await forget_meeting_files(settings, _profile(settings), MEETING, status)
+    outcome = await forget_meeting_files(settings, _profile(), MEETING, status)
 
     assert _stage(outcome.stages, "status").status == "removed"
     assert outcome.files.status_removed is True

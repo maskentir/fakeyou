@@ -8,7 +8,7 @@ import httpx2
 
 from fakeyou.catalog.errors import ErrorCode
 from fakeyou.catalog.exit_codes import TERMINAL_EXIT_CODES, ExitCode
-from fakeyou.cli.client import ApiClient, ClientSettings, api_failure, owner_client
+from fakeyou.cli.client import ApiClient, ClientSettings, api_client, api_failure
 from fakeyou.cli.output import emit_json
 from fakeyou.config.meeting_request import MeetingRequest, validate_meeting_request
 from fakeyou.foundation.taxonomy import TERMINAL_PHASES
@@ -130,7 +130,7 @@ async def run_session(
     transport: httpx2.AsyncBaseTransport | None = None,
 ) -> None:
     body = session_body(options)
-    async with owner_client(settings, transport=transport) as client:
+    async with api_client(settings, transport=transport) as client:
         created = await client.create_session(body)
         meeting_id = created["meeting_id"]
         started = await client.join_session(meeting_id)
@@ -151,7 +151,7 @@ async def resume_session(
     settings: ClientSettings,
     transport: httpx2.AsyncBaseTransport | None = None,
 ) -> None:
-    async with owner_client(settings, transport=transport) as client:
+    async with api_client(settings, transport=transport) as client:
         resumed = await client.resume_session(meeting_id)
         if detach:
             emit_json(resumed)
@@ -169,7 +169,7 @@ async def worker_status(
     settings: ClientSettings,
     transport: httpx2.AsyncBaseTransport | None = None,
 ) -> None:
-    async with owner_client(settings, transport=transport) as client:
+    async with api_client(settings, transport=transport) as client:
         if meeting_id is None:
             emit_json(await client.list_sessions())
             return
@@ -185,7 +185,7 @@ async def worker_stop(
 ) -> None:
     loop = asyncio.get_running_loop()
     deadline = loop.time() + limit_seconds
-    async with owner_client(settings, transport=transport) as client:
+    async with api_client(settings, transport=transport) as client:
         await client.stop_session(meeting_id)
         while True:
             view = await client.get_session(meeting_id)

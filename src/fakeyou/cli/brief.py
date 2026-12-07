@@ -2,7 +2,7 @@ import asyncio
 from pathlib import Path
 
 from fakeyou.catalog.errors import FakeYouError
-from fakeyou.cli.client import ClientSettings, owner_client
+from fakeyou.cli.client import ClientSettings, api_client
 from fakeyou.cli.output import emit_json
 from fakeyou.config.identifiers import parse_session_id
 from fakeyou.config.settings import Settings
@@ -52,7 +52,7 @@ async def _owner_memory(settings: Settings, profile: PersonaProfile) -> str:
 
 
 async def _owner_model(api: ClientSettings, twin_id: str) -> FrozenOwnerModel:
-    async with owner_client(api) as client:
+    async with api_client(api) as client:
         document = await client.owner_model(twin_id, version=None)
     return FrozenOwnerModel(
         version=document["version"],

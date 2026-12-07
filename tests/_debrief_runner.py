@@ -26,7 +26,7 @@ async def debrief_in_process(
     settings: Settings,
     **_unused: Any,
 ) -> None:
-    operator = await load_operator_persona(identity, settings)
+    operator = await load_operator_persona(identity)
     outcome = await run_debrief(
         DebriefRequest(meeting_id=meeting_id, operator=operator, settings=settings, force=force),
         DebriefWiring(

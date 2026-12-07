@@ -363,8 +363,6 @@ _Snapshots = Annotated[SessionStore, Depends(snapshot_store)]
 
 
 def _owner_id(principal: Principal) -> str:
-    if principal.owner_id is None:
-        raise FakeYouError(ErrorCode.API_NOT_FOUND)
     return principal.owner_id
 
 

@@ -13,6 +13,7 @@ from fakeyou.config.settings import Settings
 from fakeyou.conversation.middleware import HistoryTrimMiddleware, OrphanToolCallMiddleware
 from fakeyou.conversation.reply_planner import SpeechPlan
 from fakeyou.memory.persona import memory_group_for
+from tests._cli_support import TEST_OWNER_ID, TEST_TWIN_ID
 from tests._conversation_support import claim, plan_reply
 from tests._error_support import message_pattern
 from tests._memory_fakes import make_graphiti
@@ -51,10 +52,16 @@ async def test_chat_waits_for_memory_ready_before_exposing_tools(
     monkeypatch.setattr(api_chat, "create_memory_tools", create_tools)
     monkeypatch.setattr(api_chat, "create_meeting_agent", create_agent)
 
-    await api_chat.chat("hello", "thread", use_browser=False, use_memory=True, settings=settings)
+    await api_chat.chat(
+        "hello",
+        "thread",
+        use_browser=False,
+        memory_scope=(TEST_OWNER_ID, TEST_TWIN_ID),
+        settings=settings,
+    )
 
     assert memory.factory_thread != main_thread
-    expected_group = memory_group_for(settings.identity.owner_id, settings.identity.twin_id)
+    expected_group = memory_group_for(TEST_OWNER_ID, TEST_TWIN_ID)
     assert events == ["construct", f"tools:{expected_group}", "agent", "invoke", "close"]
 
 
@@ -78,7 +85,13 @@ async def test_chat_binds_only_the_recall_tool_and_writes_no_memory(
     monkeypatch.setattr(memory_module, "create_graphiti_memory", lambda _config, **_kwargs: memory)
     monkeypatch.setattr(api_chat, "create_meeting_agent", create_agent)
 
-    await api_chat.chat("hello", "thread", use_browser=False, use_memory=True, settings=settings)
+    await api_chat.chat(
+        "hello",
+        "thread",
+        use_browser=False,
+        memory_scope=(TEST_OWNER_ID, TEST_TWIN_ID),
+        settings=settings,
+    )
 
     assert bound == ["recall_meeting_context"]
     assert memory.added == []
@@ -100,7 +113,11 @@ async def test_chat_surfaces_an_agent_failure_without_writing_memory(
 
     with pytest.raises(FakeYouError, match=message_pattern(ErrorCode.CHAT_FAILED)) as caught:
         await api_chat.chat(
-            "hello", "thread", use_browser=False, use_memory=True, settings=settings
+            "hello",
+            "thread",
+            use_browser=False,
+            memory_scope=(TEST_OWNER_ID, TEST_TWIN_ID),
+            settings=settings,
         )
 
     assert caught.value.code is ErrorCode.CHAT_FAILED
@@ -121,7 +138,9 @@ async def test_chat_rejects_invalid_thread(
         FakeYouError,
         match=message_pattern(ErrorCode.CHAT_THREAD_INVALID),
     ) as caught:
-        await api_chat.chat("hello", thread, use_browser=False, use_memory=False, settings=settings)
+        await api_chat.chat(
+            "hello", thread, use_browser=False, memory_scope=None, settings=settings
+        )
     assert caught.value.code is ErrorCode.CHAT_THREAD_INVALID
 
 
@@ -140,7 +159,7 @@ async def test_chat_reraises_provider_faults_for_the_top_level_mapper(
 
     with pytest.raises(ProviderFault):
         await api_chat.chat(
-            "hello", "thread", use_browser=False, use_memory=False, settings=settings
+            "hello", "thread", use_browser=False, memory_scope=None, settings=settings
         )
 
 
@@ -162,7 +181,7 @@ async def test_chat_maps_agent_database_errors_to_unreachable(
         match=message_pattern(ErrorCode.DATABASE_UNREACHABLE),
     ) as caught:
         await api_chat.chat(
-            "hello", "thread", use_browser=False, use_memory=False, settings=settings
+            "hello", "thread", use_browser=False, memory_scope=None, settings=settings
         )
 
     assert caught.value.code is ErrorCode.DATABASE_UNREACHABLE
@@ -187,7 +206,7 @@ async def test_chat_threads_database_timeouts_to_the_checkpointer(
     monkeypatch.setattr(providers, "init_chat_model", lambda *_args, **_kwargs: object())
     monkeypatch.setattr(api_chat, "create_meeting_agent", lambda *_args, **_kwargs: FakeAgent())
 
-    await api_chat.chat("hello", "thread", use_browser=False, use_memory=False, settings=settings)
+    await api_chat.chat("hello", "thread", use_browser=False, memory_scope=None, settings=settings)
 
     (conninfo,) = postgres_checkpoints
     params = dict(parse_qsl(urlsplit(conninfo).query))
@@ -213,7 +232,7 @@ async def test_chat_agent_trims_history_and_patches_orphaned_tool_calls(
     monkeypatch.setattr(providers, "init_chat_model", lambda *_args, **_kwargs: object())
     monkeypatch.setattr(api_chat, "create_meeting_agent", create_agent)
 
-    await api_chat.chat("hello", "thread", use_browser=False, use_memory=False, settings=settings)
+    await api_chat.chat("hello", "thread", use_browser=False, memory_scope=None, settings=settings)
 
     kinds = [type(item) for item in captured["middleware"]]
     assert HistoryTrimMiddleware in kinds
@@ -232,7 +251,7 @@ async def test_chat_returns_the_agent_reply_for_the_caller_to_print(
     monkeypatch.setattr(api_chat, "create_meeting_agent", lambda *_a, **_k: FakeAgent())
 
     reply = await api_chat.chat(
-        "hello", "thread", use_browser=False, use_memory=False, settings=settings
+        "hello", "thread", use_browser=False, memory_scope=None, settings=settings
     )
 
     assert reply == "reply"
@@ -260,7 +279,7 @@ async def test_chat_returns_the_spoken_text_of_a_structured_reply(
     monkeypatch.setattr(api_chat, "create_meeting_agent", lambda *_a, **_k: FakeAgent())
 
     reply = await api_chat.chat(
-        "hello", "thread", use_browser=False, use_memory=False, settings=settings
+        "hello", "thread", use_browser=False, memory_scope=None, settings=settings
     )
 
     assert reply == "The launch is on 14 October. It moved after the load test."

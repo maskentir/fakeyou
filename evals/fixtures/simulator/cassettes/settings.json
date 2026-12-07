@@ -47,8 +47,6 @@
     "timeout_seconds": 60.0
   },
   "identity": {
-    "owner_id": "hard_owner",
-    "twin_id": "hard_twin",
     "twin_name": "Fakeyou Twin",
     "voiceprint_calibration_path": "",
     "voiceprint_enabled": false,

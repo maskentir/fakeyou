@@ -10,6 +10,7 @@ from fakeyou.conversation.session import SessionConfig
 from fakeyou.conversation.turn_judge import JudgeLine, JudgeWindow, TurnJudgement
 from fakeyou.orchestration.assembly import ModelWiring, TurnBehavior
 from fakeyou.orchestration.kernel_port import KernelPort
+from tests._cli_support import TEST_OWNER_ID, TEST_TWIN_ID
 from tests._conversation_support import event
 from tests._persistence_fakes import RecordingJournal
 
@@ -33,10 +34,10 @@ class RecordingJudge:
         )
 
 
-def _config(settings: Settings) -> SessionConfig:
+def _config() -> SessionConfig:
     return SessionConfig(
-        owner_id=settings.identity.owner_id,
-        twin_id=settings.identity.twin_id,
+        owner_id=TEST_OWNER_ID,
+        twin_id=TEST_TWIN_ID,
         meeting_id=SessionId("model-wiring"),
         link="https://meet.google.com/abc-defg-hij",
         twin_name="Wiring Twin",
@@ -58,7 +59,7 @@ async def test_the_conversation_answers_on_the_injected_model(
 
     async with assembly_module.open_conversation(
         settings,
-        _config(settings),
+        _config(),
         behavior=TurnBehavior(on_transition=lambda *_args: None),
         models=ModelWiring(reply=lambda: marker),
     ):
@@ -75,7 +76,7 @@ async def test_the_conversation_judges_with_the_injected_judge(
 
     async with assembly_module.open_conversation(
         settings,
-        _config(settings),
+        _config(),
         behavior=TurnBehavior(on_transition=lambda *_args: None),
         models=ModelWiring(judge=lambda _names: judge),
     ) as turns:
@@ -99,8 +100,8 @@ async def test_a_default_session_opens_with_the_policy_on(
 ) -> None:
     monkeypatch.setattr(assembly_module, "create_meeting_agent", lambda *_args, **_kwargs: None)
     config = SessionConfig(
-        owner_id=settings.identity.owner_id,
-        twin_id=settings.identity.twin_id,
+        owner_id=TEST_OWNER_ID,
+        twin_id=TEST_TWIN_ID,
         meeting_id=SessionId("model-wiring"),
         link="https://meet.google.com/abc-defg-hij",
         twin_name="Wiring Twin",
@@ -143,7 +144,7 @@ async def test_a_judge_that_cannot_be_built_degrades_the_session(
 
     async with assembly_module.open_conversation(
         settings,
-        _config(settings),
+        _config(),
         behavior=TurnBehavior(
             on_transition=lambda *_args: None, twin_names=["Wiring Twin"], kernel=kernel
         ),
@@ -167,7 +168,7 @@ async def test_without_the_wiring_the_real_factories_are_used(
 
     async with assembly_module.open_conversation(
         settings,
-        _config(settings),
+        _config(),
         behavior=TurnBehavior(on_transition=lambda *_args: None),
     ):
         pass
