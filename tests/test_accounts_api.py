@@ -239,25 +239,53 @@ async def test_a_twin_keeps_a_join_profile_that_starts_its_sessions(api: ApiHarn
 
 
 @pytest.mark.parametrize(
-    ("twin_id", "profile", "code"),
+    ("twin_id", "profile", "status", "code"),
     [
-        ("other_twin", PROFILE, "persona.identity_mismatch"),
-        ("demo_twin", {**PROFILE, "audio": False, "conversation": True}, None),
-        ("rival_twin", PROFILE, "twin.unknown"),
+        ("other_twin", PROFILE, 400, "persona.identity_mismatch"),
+        (
+            "demo_twin",
+            {**PROFILE, "audio": False, "conversation": True},
+            400,
+            "meeting.converse_requires_audio",
+        ),
+        ("demo_twin", {**PROFILE, "duration": 999_999}, 429, "account.limit_reached"),
+        ("rival_twin", PROFILE, 404, "twin.unknown"),
     ],
-    ids=["persona-of-another-twin", "conversation-without-audio", "foreign-twin"],
+    ids=["persona-of-another-twin", "conversation-without-audio", "over-duration", "foreign"],
 )
 async def test_a_join_profile_is_checked_like_a_session_request(
-    api: ApiHarness, twin_id: str, profile: dict[str, object], code: str | None
+    api: ApiHarness, twin_id: str, profile: dict[str, object], status: int, code: str
 ) -> None:
     response = await api.put(f"/v1/twins/{twin_id}/join-profile", json=profile)
 
-    assert response.status_code in (400, 404)
-    if code is not None:
-        assert response.json()["error"]["code"] == code
+    assert (response.status_code, response.json()["error"]["code"]) == (status, code)
     twin = await api.accounts.twin(twin_id)
     assert twin is not None
     assert twin.join_profile is None
+
+
+async def test_a_retired_twin_shows_its_profile_but_takes_no_changes(api: ApiHarness) -> None:
+    await api.put("/v1/twins/demo_twin/join-profile", json=PROFILE)
+    await api.delete("/v1/twins/demo_twin")
+
+    read = await api.get("/v1/twins/demo_twin/join-profile")
+    saved = await api.put("/v1/twins/demo_twin/join-profile", json=PROFILE)
+    dropped = await api.delete("/v1/twins/demo_twin/join-profile")
+
+    assert read.status_code == 200
+    assert [saved.json()["error"]["code"], dropped.json()["error"]["code"]] == [
+        "twin.unknown",
+        "twin.unknown",
+    ]
+
+
+async def test_a_profile_saved_by_an_older_version_reads_as_stale(api: ApiHarness) -> None:
+    await api.accounts.set_join_profile("demo_owner", "demo_twin", {"retired_field": True})
+
+    response = await api.get("/v1/twins/demo_twin/join-profile")
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "twin.join_profile_stale"
 
 
 async def test_dropping_a_join_profile_forgets_it(api: ApiHarness) -> None:

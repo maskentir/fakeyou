@@ -19,6 +19,7 @@ CONFLICT_CODES: frozenset[str] = frozenset(
         str(ErrorCode.ACCOUNT_EXISTS),
         str(ErrorCode.ACCOUNT_SUBJECT_MISMATCH),
         str(ErrorCode.TWIN_EXISTS),
+        str(ErrorCode.TWIN_JOIN_PROFILE_STALE),
     }
 )
 

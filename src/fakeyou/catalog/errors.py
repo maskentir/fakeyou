@@ -23,6 +23,7 @@ class ErrorCode(StrEnum):
     ACCOUNT_LIMIT_REACHED = "account.limit_reached"
     CALENDAR_NOT_CONNECTED = "calendar.not_connected"
     TWIN_JOIN_PROFILE_MISSING = "twin.join_profile_missing"
+    TWIN_JOIN_PROFILE_STALE = "twin.join_profile_stale"
     AUTH_GOOGLE_DISABLED = "auth.google_disabled"
     AUTH_GOOGLE_FAILED = "auth.google_failed"
     AUTH_EMAIL_UNVERIFIED = "auth.email_unverified"
@@ -254,6 +255,10 @@ CATALOG: dict[ErrorCode, ErrorSpec] = {
     ErrorCode.TWIN_EXISTS: ErrorSpec("twin {twin_id} already exists", ExitCode.INPUT_REJECTED),
     ErrorCode.TWIN_UNKNOWN: ErrorSpec("no such twin: {twin_id}", ExitCode.INPUT_REJECTED),
     ErrorCode.API_TOKEN_UNKNOWN: ErrorSpec("no such token: {token_id}", ExitCode.INPUT_REJECTED),
+    ErrorCode.TWIN_JOIN_PROFILE_STALE: ErrorSpec(
+        "twin {twin_id} has a join profile this version no longer reads; save it again",
+        ExitCode.INPUT_REJECTED,
+    ),
     ErrorCode.TWIN_JOIN_PROFILE_MISSING: ErrorSpec(
         "twin {twin_id} has no join profile", ExitCode.INPUT_REJECTED
     ),

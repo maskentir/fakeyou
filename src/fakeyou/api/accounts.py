@@ -1,5 +1,5 @@
 from datetime import UTC, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, cast
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Path, Request, Response
@@ -17,9 +17,10 @@ from fakeyou.api.auth import (
 from fakeyou.api.calendar import release_calendar
 from fakeyou.api.limits import Spender
 from fakeyou.api.schemas import JoinProfile
-from fakeyou.api.session_start import verify_identity
+from fakeyou.api.session_start import check_request
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.identifiers import IDENTIFIER_BODY
+from fakeyou.config.settings import Settings
 from fakeyou.db.accounts import Account, AccountRepository, NewAccount
 
 _IDENTIFIER = rf"^{IDENTIFIER_BODY}$"
@@ -181,20 +182,21 @@ async def read_join_profile(
     twin = await owner.accounts.twin(twin_id)
     if twin is None or twin.join_profile is None:
         raise FakeYouError(ErrorCode.TWIN_JOIN_PROFILE_MISSING, twin_id=twin_id)
-    return JoinProfile.model_validate(twin.join_profile)
+    return JoinProfile.stored(twin_id, twin.join_profile)
 
 
 @router.put("/v1/twins/{twin_id}/join-profile", response_model=JoinProfile)
 async def save_join_profile(
-    twin_id: _TwinId, body: JoinProfile, owner: Annotated[OwnerContext, Depends(owner_context)]
+    twin_id: _TwinId, body: JoinProfile, request: Request, spender: Spender
 ) -> JoinProfile:
-    owner_id = owner.principal.owner_id
-    await owner.require_twin(twin_id)
-    request = body.request_for(
+    owner_id = spender.principal.owner_id
+    await spender.owner.require_twin(twin_id)
+    checked = body.request_for(
         link=PROFILE_CHECK_LINK, meeting_id=None, owner_id=owner_id, twin_id=twin_id
     )
-    verify_identity(request, owner_id)
-    await owner.accounts.set_join_profile(owner_id, twin_id, body.model_dump(mode="json"))
+    longest = cast(Settings, request.app.state.settings).meeting.session_duration_seconds
+    await check_request(spender, checked, longest)
+    await spender.owner.accounts.set_join_profile(owner_id, twin_id, body.model_dump(mode="json"))
     return body
 
 

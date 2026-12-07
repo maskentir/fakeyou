@@ -30,6 +30,14 @@ def verify_identity(create: SessionCreate, owner_id: str) -> None:
         raise FakeYouError(ErrorCode.MEETING_BRIEF_SCOPE_MISMATCH)
 
 
+async def check_request(allowance: Allowance, payload: SessionCreate, longest: float) -> None:
+    owner = allowance.owner
+    verify_identity(payload, owner.principal.owner_id)
+    await owner.require_twin(payload.twin_id)
+    if payload.duration is not None:
+        allowance.require_within(payload.duration, longest, "seconds per meeting")
+
+
 @dataclass(frozen=True, slots=True)
 class StartStamp:
     at: str
@@ -48,14 +56,8 @@ class SessionStarter:
     async def start(
         self, payload: SessionCreate, stamp: StartStamp
     ) -> tuple[SessionSnapshot, SessionStatus]:
-        owner = self.allowance.owner
-        owner_id = owner.principal.owner_id
-        verify_identity(payload, owner_id)
-        await owner.require_twin(payload.twin_id)
-        if payload.duration is not None:
-            self.allowance.require_within(
-                payload.duration, self.longest_seconds, "seconds per meeting"
-            )
+        owner_id = self.allowance.principal.owner_id
+        await check_request(self.allowance, payload, self.longest_seconds)
         meeting_id = (
             uuid4().hex
             if payload.meeting_id is None

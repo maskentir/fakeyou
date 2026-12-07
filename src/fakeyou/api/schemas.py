@@ -1,11 +1,13 @@
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
     PlainSerializer,
+    ValidationError,
     model_validator,
 )
 
@@ -131,6 +133,13 @@ class JoinProfile(BaseModel):
     barge_in: bool = False
     participant_policy_enabled: bool = True
     participant_evidence_enabled: bool = False
+
+    @classmethod
+    def stored(cls, twin_id: str, data: Mapping[str, Any]) -> "JoinProfile":
+        try:
+            return cls.model_validate(data)
+        except ValidationError:
+            raise FakeYouError(ErrorCode.TWIN_JOIN_PROFILE_STALE, twin_id=twin_id) from None
 
     def request_for(
         self, *, link: str, meeting_id: str | None, owner_id: str, twin_id: str
