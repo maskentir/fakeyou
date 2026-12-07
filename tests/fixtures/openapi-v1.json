@@ -1,6 +1,13 @@
 {
   "openapi": "3.1.0",
   "paths": {
+    "/v1/admin/accounts": [
+      "get",
+      "post"
+    ],
+    "/v1/admin/accounts/{account_id}/admin": [
+      "put"
+    ],
     "/v1/admin/chat/turns": [
       "post"
     ],
@@ -52,6 +59,12 @@
     "/v1/jobs/{job_id}": [
       "get"
     ],
+    "/v1/me": [
+      "get"
+    ],
+    "/v1/me/credentials": [
+      "delete"
+    ],
     "/v1/sessions": [
       "get",
       "post"
@@ -89,6 +102,20 @@
     "/v1/sessions/{meeting_id}/stop": [
       "post"
     ],
+    "/v1/tokens": [
+      "get",
+      "post"
+    ],
+    "/v1/tokens/{token_id}": [
+      "delete"
+    ],
+    "/v1/twins": [
+      "get",
+      "post"
+    ],
+    "/v1/twins/{twin_id}": [
+      "delete"
+    ],
     "/v1/twins/{twin_id}/owner-model": [
       "get",
       "post"
@@ -123,6 +150,9 @@
     ]
   },
   "schemas": [
+    "AccountCreate",
+    "AccountView",
+    "AdminFlag",
     "AnswerStatementView",
     "BriefDocument",
     "BriefItem",
@@ -148,6 +178,8 @@
     "HTTPValidationError",
     "IngestionSubmit",
     "IngestionView",
+    "InvitationView",
+    "IssuedTokenView",
     "JobView",
     "LineageAccountingView",
     "LineageComparisonView",
@@ -157,6 +189,7 @@
     "LineageQueued",
     "LineageReviewStatistics",
     "LineageSuggestionView",
+    "MeView",
     "MeetingCoverageView",
     "MemoryInitView",
     "OwnerModelImportBody",
@@ -174,6 +207,10 @@
     "SuggestionAccountingView",
     "SuggestionReviewRequest",
     "SuggestionReviewed",
+    "TokenCreate",
+    "TokenView",
+    "TwinCreate",
+    "TwinView",
     "TypedAssertionView",
     "ValidationError"
   ]

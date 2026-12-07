@@ -94,6 +94,9 @@ accounts = Table(
     Column("is_admin", Boolean, nullable=False, server_default=false()),
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("last_login_at", DateTime(timezone=True), nullable=True),
+    Column("invite_sha256", Text, nullable=True),
+    Column("invite_expires_at", DateTime(timezone=True), nullable=True),
+    UniqueConstraint("invite_sha256", name="uq_accounts_invite_sha256"),
 )
 
 

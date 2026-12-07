@@ -1,11 +1,12 @@
 import logging
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Protocol, cast
+from typing import Annotated, Any, Protocol, cast
 from uuid import uuid4
 
 import httpx
 from authlib.integrations.starlette_client import OAuth, OAuthError, StarletteOAuth2App
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from joserfc.errors import JoseError
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -18,6 +19,8 @@ from fakeyou.db.accounts import Account, AccountRepository, NewAccount
 
 GOOGLE_METADATA_URL = "https://accounts.google.com/.well-known/openid-configuration"
 SIGN_IN_COOKIE = "fakeyou_sign_in"
+INVITE_COOKIE = "fakeyou_invite"
+GOOGLE_PATH = "/v1/auth/google"
 SIGN_IN_SECONDS = 600
 GOOGLE_ISSUERS = ("https://accounts.google.com", "accounts.google.com")
 GOOGLE_MANAGED_DOMAINS = frozenset({"gmail.com", "googlemail.com"})
@@ -127,21 +130,49 @@ async def _created_account(
         return winner
 
 
-async def signed_in_account(
-    accounts: AccountRepository, identity: GoogleIdentity, at: datetime, *, open_sign_up: bool
-) -> Account:
-    if not identity.email_verified:
-        raise FakeYouError(ErrorCode.AUTH_EMAIL_UNVERIFIED)
+@dataclass(frozen=True, slots=True)
+class SignInAttempt:
+    identity: GoogleIdentity
+    at: datetime
+    invite: str | None = None
+
+
+async def _invited(accounts: AccountRepository, attempt: SignInAttempt) -> Account | None:
+    if not attempt.invite:
+        return None
+    invited = await accounts.invited_account(attempt.invite, attempt.at)
+    if invited is None or invited.email != attempt.identity.email.casefold():
+        return None
+    return invited
+
+
+async def _known_account(accounts: AccountRepository, attempt: SignInAttempt) -> Account | None:
+    identity = attempt.identity
     account = await accounts.account_by_subject(identity.subject)
+    if account is None:
+        account = await _invited(accounts, attempt)
     if account is None:
         account = await accounts.account_by_email(identity.email)
         if account is not None and not identity.google_manages_email:
             raise FakeYouError(ErrorCode.AUTH_EMAIL_NOT_GOOGLE_MANAGED)
+    return account
+
+
+async def signed_in_account(
+    accounts: AccountRepository, attempt: SignInAttempt, *, open_sign_up: bool
+) -> Account:
+    identity = attempt.identity
+    if not identity.email_verified:
+        raise FakeYouError(ErrorCode.AUTH_EMAIL_UNVERIFIED)
+    account = await _known_account(accounts, attempt)
     if account is None:
         if not open_sign_up:
             raise FakeYouError(ErrorCode.AUTH_SIGN_UP_CLOSED)
-        account = await _created_account(accounts, identity, at)
-    return await accounts.record_sign_in(account.account_id, identity.subject, at)
+        account = await _created_account(accounts, identity, attempt.at)
+    signed = await accounts.record_sign_in(account.account_id, identity.subject, attempt.at)
+    if signed.is_admin and not identity.google_manages_email:
+        raise FakeYouError(ErrorCode.AUTH_EMAIL_NOT_GOOGLE_MANAGED)
+    return signed
 
 
 router = APIRouter(prefix="/v1/auth", tags=["auth"])
@@ -154,28 +185,34 @@ def _sign_in(request: Request) -> SignInSettings:
     return cast(Settings, request.app.state.settings).sign_in
 
 
+_COOKIE_FLAGS: dict[str, Any] = {"httponly": True, "secure": True, "samesite": "lax"}
+
+
 @router.get("/google/start")
-async def google_start(request: Request, google: _Google) -> Response:
-    return await google.redirect(request)
+async def google_start(
+    request: Request, google: _Google, invite: Annotated[str | None, Query()] = None
+) -> Response:
+    response = await google.redirect(request)
+    if invite:
+        response.set_cookie(
+            INVITE_COOKIE, invite, max_age=SIGN_IN_SECONDS, path=GOOGLE_PATH, **_COOKIE_FLAGS
+        )
+    return response
 
 
 @router.get("/google/callback")
 async def google_callback(request: Request, google: _Google, accounts: _Accounts) -> Response:
     sign_in = _sign_in(request)
     now = datetime.now(UTC)
-    identity = await google.identity(request)
-    account = await signed_in_account(accounts, identity, now, open_sign_up=sign_in.open_sign_up)
+    attempt = SignInAttempt(await google.identity(request), now, request.cookies.get(INVITE_COOKIE))
+    account = await signed_in_account(accounts, attempt, open_sign_up=sign_in.open_sign_up)
     lifetime = timedelta(days=sign_in.session_days)
     secret = await accounts.open_session(account.account_id, now, lifetime)
     response = RedirectResponse(sign_in.web_origin, status_code=303)
     response.set_cookie(
-        SESSION_COOKIE,
-        secret,
-        max_age=int(lifetime.total_seconds()),
-        httponly=True,
-        secure=True,
-        samesite="lax",
+        SESSION_COOKIE, secret, max_age=int(lifetime.total_seconds()), **_COOKIE_FLAGS
     )
+    response.delete_cookie(INVITE_COOKIE, path=GOOGLE_PATH, **_COOKIE_FLAGS)
     return response
 
 
@@ -186,5 +223,5 @@ async def logout(request: Request, accounts: _Accounts) -> Response:
         require_web_origin(request)
         await accounts.revoke_session(session, datetime.now(UTC))
     response = Response(status_code=204)
-    response.delete_cookie(SESSION_COOKIE, httponly=True, secure=True, samesite="lax")
+    response.delete_cookie(SESSION_COOKIE, **_COOKIE_FLAGS)
     return response

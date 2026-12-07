@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.db.accounts import (
+    INVITE_PREFIX,
     SESSION_PREFIX,
     TOKEN_PREFIX,
     Account,
@@ -21,6 +22,7 @@ class MemoryAccounts:
         self._twins: dict[str, Twin] = {}
         self._tokens: dict[str, tuple[ApiToken, str]] = {}
         self._sessions: dict[str, tuple[str, datetime, datetime | None]] = {}
+        self._invites: dict[str, tuple[str, datetime]] = {}
 
     def seed(self, account: NewAccount, at: datetime) -> Account:
         created = Account(
@@ -85,6 +87,9 @@ class MemoryAccounts:
             raise FakeYouError(ErrorCode.ACCOUNT_SUBJECT_MISMATCH)
         updated = replace(account, google_subject=subject, last_login_at=at)
         self._accounts[account_id] = updated
+        self._invites = {
+            digest: invite for digest, invite in self._invites.items() if invite[0] != account_id
+        }
         return updated
 
     async def create_signed_in_account(
@@ -99,7 +104,11 @@ class MemoryAccounts:
         return bound
 
     async def set_admin(self, account_id: str, *, is_admin: bool) -> Account:
-        updated = replace(self._known(account_id), is_admin=is_admin)
+        account = self._known(account_id)
+        others = [item for item in self._accounts.values() if item.account_id != account_id]
+        if account.is_admin and not is_admin and not any(item.is_admin for item in others):
+            raise FakeYouError(ErrorCode.ACCOUNT_INVALID, reason="the last admin keeps the flag")
+        updated = replace(account, is_admin=is_admin)
         self._accounts[account_id] = updated
         return updated
 
@@ -183,6 +192,29 @@ class MemoryAccounts:
         session = self._sessions.get(digest)
         if session is not None and session[2] is None:
             self._sessions[digest] = (session[0], session[1], at)
+
+    async def invite_account(
+        self, account: NewAccount, at: datetime, lifetime: timedelta
+    ) -> tuple[Account, str]:
+        created = await self.create_account(account, at)
+        secret = fresh_secret(INVITE_PREFIX)
+        self._invites[secret_digest(secret)] = (created.account_id, at + lifetime)
+        return created, secret
+
+    async def invited_account(self, secret: str, at: datetime) -> Account | None:
+        invite = self._invites.get(secret_digest(secret))
+        if invite is None or invite[1] <= at:
+            return None
+        account = self._accounts.get(invite[0])
+        return account if account is not None and account.google_subject is None else None
+
+    async def revoke_credentials(self, account_id: str, at: datetime) -> None:
+        for token_id, (token, digest) in list(self._tokens.items()):
+            if token.account_id == account_id and token.revoked_at is None:
+                self._tokens[token_id] = (replace(token, revoked_at=at), digest)
+        for digest, session in list(self._sessions.items()):
+            if session[0] == account_id and session[2] is None:
+                self._sessions[digest] = (session[0], session[1], at)
 
 
 SEEDED_AT = datetime(2026, 10, 1, tzinfo=UTC)

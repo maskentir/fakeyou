@@ -48,8 +48,10 @@ files keep their meaning: they now hold an `account_id`.
 `GET /v1/auth/google/start` redirects to Google with state, nonce and PKCE;
 `GET /v1/auth/google/callback` exchanges the code and verifies the ID token
 (signature, issuer, audience, expiry, nonce, `email_verified`). It finds the
-account by Google subject, then by email only when Google manages that email
-(`gmail.com`, or the token's `hd` equals the email domain), and otherwise creates
+account by Google subject, then by a one-time invite code carried from
+`/start?invite=` (email must match), then by email only when Google manages that email
+(`gmail.com`, or the token's `hd` equals the email domain); an admin account needs a
+Google-managed email on every sign-in. Otherwise it creates
 the account, its twin and the subject binding in one transaction while
 `FAKEYOU_SIGN_IN__OPEN_SIGN_UP` is on. It records `last_login_at` and sets the
 `__Host-fakeyou_session` cookie (HttpOnly, Secure, SameSite=Lax, Path=/).
