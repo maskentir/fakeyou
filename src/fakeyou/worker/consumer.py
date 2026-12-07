@@ -16,7 +16,7 @@ from fakeyou.config.identifiers import parse_session_id
 from fakeyou.config.settings import Settings
 from fakeyou.conversation.session import SessionConfig, SessionResult
 from fakeyou.db.jobs import JobQueue
-from fakeyou.db.session_status import SessionStatus, SessionStatusRepository
+from fakeyou.db.session_status import SECONDS_PER_MINUTE, SessionStatus, SessionStatusRepository
 from fakeyou.foundation.taxonomy import TERMINAL_PHASES, PublicPhase, TerminalReason
 from fakeyou.memory.persona import OperatorIdentity, PersonaProfile
 from fakeyou.observability.faults import capture_error
@@ -275,7 +275,7 @@ class WorkerConsumer:
             await self._close(claim, "failed", "infra_failure", "the session snapshot is missing")
             return None
         duration = self._granted_seconds(status, snapshot)
-        if duration <= 0:
+        if duration < SECONDS_PER_MINUTE:
             detail = "the session's time ran out before it could be recovered"
             await self._close(claim, "ended", "duration_limit_reached", detail)
             return None

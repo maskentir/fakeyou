@@ -1060,7 +1060,10 @@ class MeetingWorker:
         return await self.apply_observation(checked), False
 
     async def _monitor_loop(self, admitted_at: float) -> str:
-        deadline = admitted_at + self.config.meeting.session_duration_seconds
+        clock_start = admitted_at
+        if self.config.resume and self.join_started is not None:
+            clock_start = self.join_started
+        deadline = clock_start + self.config.meeting.session_duration_seconds
         watchdog = UIWatchdog(
             self.page, signals=self.signals, observe=self.observe_call, monotonic=self.monotonic
         )

@@ -727,9 +727,9 @@ async def test_a_recovered_session_only_gets_the_time_left_since_admission(
     await harness.finish_session(phase="ended", terminal_reason="left_by_owner")
 
 
-async def test_a_session_whose_time_ran_out_is_not_recovered(harness: Harness) -> None:
+async def test_a_session_with_under_a_minute_left_is_not_recovered(harness: Harness) -> None:
     await harness.enqueue("m-1", "join")
-    admitted = datetime.now(UTC) - timedelta(minutes=11)
+    admitted = datetime.now(UTC) - timedelta(seconds=570)
     harness.status.rows["m-1"] = replace(
         harness.status.rows["m-1"], phase="active", admitted_at=admitted, live_seconds_cap=600.0
     )
