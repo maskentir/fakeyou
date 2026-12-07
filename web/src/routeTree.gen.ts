@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppSetupRouteImport } from './routes/_app/setup'
+import { Route as AppDecisionsIndexRouteImport } from './routes/_app/decisions/index'
+import { Route as AppDecisionsRecordIdRouteImport } from './routes/_app/decisions/$recordId'
 import { Route as AppMeetingsIndexRouteImport } from './routes/_app/meetings/index'
 import { Route as AppMeetingsMeetingIdRouteImport } from './routes/_app/meetings/$meetingId'
 
@@ -29,6 +31,16 @@ const AppSetupRoute = AppSetupRouteImport.update({
   path: '/setup',
   getParentRoute: () => AppRoute,
 } as any)
+const AppDecisionsIndexRoute = AppDecisionsIndexRouteImport.update({
+  id: '/decisions/',
+  path: '/decisions/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDecisionsRecordIdRoute = AppDecisionsRecordIdRouteImport.update({
+  id: '/decisions/$recordId',
+  path: '/decisions/$recordId',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMeetingsIndexRoute = AppMeetingsIndexRouteImport.update({
   id: '/meetings/',
   path: '/meetings/',
@@ -43,13 +55,17 @@ const AppMeetingsMeetingIdRoute = AppMeetingsMeetingIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/setup': typeof AppSetupRoute
+  '/decisions/$recordId': typeof AppDecisionsRecordIdRoute
   '/meetings/$meetingId': typeof AppMeetingsMeetingIdRoute
+  '/decisions/': typeof AppDecisionsIndexRoute
   '/meetings/': typeof AppMeetingsIndexRoute
 }
 export interface FileRoutesByTo {
   '/setup': typeof AppSetupRoute
   '/': typeof AppIndexRoute
+  '/decisions/$recordId': typeof AppDecisionsRecordIdRoute
   '/meetings/$meetingId': typeof AppMeetingsMeetingIdRoute
+  '/decisions': typeof AppDecisionsIndexRoute
   '/meetings': typeof AppMeetingsIndexRoute
 }
 export interface FileRoutesById {
@@ -57,20 +73,36 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/_app/setup': typeof AppSetupRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/decisions/$recordId': typeof AppDecisionsRecordIdRoute
   '/_app/meetings/$meetingId': typeof AppMeetingsMeetingIdRoute
+  '/_app/decisions/': typeof AppDecisionsIndexRoute
   '/_app/meetings/': typeof AppMeetingsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/setup' | '/meetings/$meetingId' | '/meetings/'
+  fullPaths:
+    | '/'
+    | '/setup'
+    | '/decisions/$recordId'
+    | '/meetings/$meetingId'
+    | '/decisions/'
+    | '/meetings/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/setup' | '/' | '/meetings/$meetingId' | '/meetings'
+  to:
+    | '/setup'
+    | '/'
+    | '/decisions/$recordId'
+    | '/meetings/$meetingId'
+    | '/decisions'
+    | '/meetings'
   id:
     | '__root__'
     | '/_app'
     | '/_app/setup'
     | '/_app/'
+    | '/_app/decisions/$recordId'
     | '/_app/meetings/$meetingId'
+    | '/_app/decisions/'
     | '/_app/meetings/'
   fileRoutesById: FileRoutesById
 }
@@ -101,6 +133,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSetupRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/decisions/': {
+      id: '/_app/decisions/'
+      path: '/decisions'
+      fullPath: '/decisions/'
+      preLoaderRoute: typeof AppDecisionsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/decisions/$recordId': {
+      id: '/_app/decisions/$recordId'
+      path: '/decisions/$recordId'
+      fullPath: '/decisions/$recordId'
+      preLoaderRoute: typeof AppDecisionsRecordIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/meetings/': {
       id: '/_app/meetings/'
       path: '/meetings'
@@ -121,14 +167,18 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppSetupRoute: typeof AppSetupRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppDecisionsRecordIdRoute: typeof AppDecisionsRecordIdRoute
   AppMeetingsMeetingIdRoute: typeof AppMeetingsMeetingIdRoute
+  AppDecisionsIndexRoute: typeof AppDecisionsIndexRoute
   AppMeetingsIndexRoute: typeof AppMeetingsIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppSetupRoute: AppSetupRoute,
   AppIndexRoute: AppIndexRoute,
+  AppDecisionsRecordIdRoute: AppDecisionsRecordIdRoute,
   AppMeetingsMeetingIdRoute: AppMeetingsMeetingIdRoute,
+  AppDecisionsIndexRoute: AppDecisionsIndexRoute,
   AppMeetingsIndexRoute: AppMeetingsIndexRoute,
 }
 
