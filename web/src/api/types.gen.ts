@@ -2101,6 +2101,42 @@ export type TypedAssertionView = {
 };
 
 /**
+ * UsageItemView
+ */
+export type UsageItemView = {
+    /**
+     * Kind
+     */
+    kind: 'meeting' | 'debrief' | 'answer' | 'lineage' | 'ingestion' | 'reembed';
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Used
+     */
+    used: number;
+};
+
+/**
+ * UsageView
+ */
+export type UsageView = {
+    /**
+     * Day
+     */
+    day: string;
+    /**
+     * Items
+     */
+    items: Array<UsageItemView>;
+    /**
+     * Limited
+     */
+    limited: boolean;
+};
+
+/**
  * ValidationError
  */
 export type ValidationError = {
@@ -2828,6 +2864,22 @@ export type RevokeCredentialsResponses = {
 };
 
 export type RevokeCredentialsResponse = RevokeCredentialsResponses[keyof RevokeCredentialsResponses];
+
+export type ReadUsageData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/me/usage';
+};
+
+export type ReadUsageResponses = {
+    /**
+     * Successful Response
+     */
+    200: UsageView;
+};
+
+export type ReadUsageResponse = ReadUsageResponses[keyof ReadUsageResponses];
 
 export type ReadJoinReliabilityData = {
     body?: never;

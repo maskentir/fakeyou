@@ -35,6 +35,31 @@ async def test_me_shows_the_account_and_its_active_twins(api: ApiHarness) -> Non
     assert body["meeting_language"] == api.settings.speech.language
 
 
+async def test_usage_shows_todays_spending_against_the_daily_limits(api: ApiHarness) -> None:
+    today = datetime.now(UTC).date()
+    await api.accounts.spend_allowance("demo_owner", "meeting", today, 99)
+    await api.accounts.spend_allowance("demo_owner", "meeting", today, 99)
+    await api.accounts.spend_allowance("demo_owner", "debrief", today, 99)
+
+    response = await api.get("/v1/me/usage")
+    admin = await api.get("/v1/me/usage", principal="admin")
+
+    body = response.json()
+    assert response.status_code == 200
+    assert body["day"] == today.isoformat()
+    assert body["limited"] is True
+    items = {item["kind"]: item for item in body["items"]}
+    assert items["meeting"] == {
+        "kind": "meeting",
+        "used": 2,
+        "limit": api.settings.limits.meetings_per_day,
+    }
+    assert items["debrief"]["used"] == 1
+    assert items["answer"]["used"] == 0
+    assert set(items) == {"meeting", "debrief", "answer", "lineage", "ingestion", "reembed"}
+    assert admin.json()["limited"] is False
+
+
 async def test_an_owner_creates_lists_and_retires_twins(api: ApiHarness) -> None:
     created = await api.post("/v1/twins", json={"display_name": "Sales Twin"})
     twin_id = created.json()["twin_id"]

@@ -3824,6 +3824,66 @@
         "title": "TypedAssertionView",
         "type": "object"
       },
+      "UsageItemView": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "meeting",
+              "debrief",
+              "answer",
+              "lineage",
+              "ingestion",
+              "reembed"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "used",
+          "limit"
+        ],
+        "title": "UsageItemView",
+        "type": "object"
+      },
+      "UsageView": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UsageItemView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limited": {
+            "title": "Limited",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "day",
+          "limited",
+          "items"
+        ],
+        "title": "UsageView",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -4983,6 +5043,27 @@
           }
         },
         "summary": "Revoke Credentials",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/v1/me/usage": {
+      "get": {
+        "operationId": "read_usage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Usage",
         "tags": [
           "accounts"
         ]

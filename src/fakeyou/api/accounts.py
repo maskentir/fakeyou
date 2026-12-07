@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, cast
 from uuid import uuid4
 
@@ -15,13 +15,13 @@ from fakeyou.api.auth import (
     require_owner,
 )
 from fakeyou.api.calendar import release_calendar
-from fakeyou.api.limits import Spender
+from fakeyou.api.limits import USAGE_LABELS, Spender, daily_limit
 from fakeyou.api.schemas import JoinProfile
 from fakeyou.api.session_start import check_request
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.identifiers import IDENTIFIER_BODY
 from fakeyou.config.settings import Settings
-from fakeyou.db.accounts import Account, AccountRepository, NewAccount
+from fakeyou.db.accounts import Account, AccountRepository, NewAccount, UsageKind
 from fakeyou.foundation.language import SpokenLanguage
 
 _IDENTIFIER = rf"^{IDENTIFIER_BODY}$"
@@ -86,6 +86,18 @@ class MeView(_View):
     meeting_language: SpokenLanguage
 
 
+class UsageItemView(_View):
+    kind: UsageKind
+    used: int
+    limit: int
+
+
+class UsageView(_View):
+    day: date
+    limited: bool
+    items: list[UsageItemView]
+
+
 class _Body(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
@@ -141,6 +153,22 @@ async def me(principal: _Owner, accounts: _Accounts, request: Request) -> MeView
         account=AccountView.of(account),
         twins=[TwinView.model_validate(twin) for twin in twins],
         meeting_language=_settings(request).speech.language,
+    )
+
+
+@router.get("/v1/me/usage", response_model=UsageView)
+async def read_usage(spender: Spender, accounts: _Accounts) -> UsageView:
+    today = datetime.now(UTC).date()
+    counts = await accounts.usage_on(spender.principal.owner_id, today)
+    return UsageView(
+        day=today,
+        limited=not spender.principal.is_admin,
+        items=[
+            UsageItemView(
+                kind=kind, used=counts.get(kind, 0), limit=daily_limit(spender.limits, kind)
+            )
+            for kind in USAGE_LABELS
+        ],
     )
 
 

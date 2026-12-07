@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import Any, Literal, Protocol
+from typing import Any, Literal, Protocol, cast, get_args
 
 from sqlalchemy import delete, exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -184,6 +184,8 @@ class AccountRepository(Protocol):
     async def spend_allowance(
         self, account_id: str, kind: UsageKind, day: date, limit: int
     ) -> bool: ...
+
+    async def usage_on(self, account_id: str, day: date) -> dict[UsageKind, int]: ...
 
     async def connect_calendar(
         self, account_id: str, refresh_token: bytes, scopes: str, at: datetime
@@ -749,6 +751,16 @@ class AccountStore:
             async with self._engine.begin() as connection:
                 spent = (await connection.execute(statement)).scalar_one_or_none()
         return spent is not None and spent <= limit
+
+    async def usage_on(self, account_id: str, day: date) -> dict[UsageKind, int]:
+        statement = select(account_usage.c.kind, account_usage.c.count).where(
+            account_usage.c.account_id == account_id, account_usage.c.day == day
+        )
+        with _reachable():
+            async with self._engine.connect() as connection:
+                rows = (await connection.execute(statement)).mappings().all()
+        known = get_args(UsageKind)
+        return {cast(UsageKind, row["kind"]): row["count"] for row in rows if row["kind"] in known}
 
     async def connect_calendar(
         self, account_id: str, refresh_token: bytes, scopes: str, at: datetime

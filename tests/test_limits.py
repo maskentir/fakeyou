@@ -154,6 +154,8 @@ async def test_a_daily_allowance_is_spent_atomically_per_day_and_kind(
 
     assert today == [True, True, False]
     assert (other_kind, tomorrow) == (True, True)
+    assert await store.usage_on("rani", TODAY) == {"debrief": 2, "answer": 1}
+    assert await store.usage_on("rani", TODAY + timedelta(days=1)) == {"debrief": 1}
 
 
 async def test_live_minutes_are_reserved_at_join_and_refused_once_spent(
