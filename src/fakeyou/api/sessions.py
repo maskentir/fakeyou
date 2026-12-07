@@ -7,7 +7,8 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Request, Response
 
-from fakeyou.api.auth import OwnerContext, Principal, owner_context, require_owner
+from fakeyou.api.auth import Principal, require_owner
+from fakeyou.api.limits import Spender
 from fakeyou.api.overrides import overrides_from_headers, stage_overrides
 from fakeyou.api.owner_model import owner_model
 from fakeyou.api.schemas import (
@@ -151,14 +152,18 @@ _Snapshots = Annotated[SessionStore, Depends(snapshot_store)]
 @router.post("", status_code=201, response_model=SessionView)
 async def start_session(
     payload: SessionCreate,
-    owner: Annotated[OwnerContext, Depends(owner_context)],
+    spender: Spender,
     request: Request,
     repository: _Repository,
     owner_models: _OwnerModel,
 ) -> SessionView:
+    owner = spender.owner
     owner_id = _owner_id(owner.principal)
     _verify_identity(payload, owner_id)
     await owner.require_twin(payload.twin_id)
+    longest = _settings(request).meeting.session_duration_seconds
+    if payload.duration is not None:
+        spender.require_within(payload.duration, longest, "seconds per meeting")
     meeting_id = (
         uuid4().hex
         if payload.meeting_id is None
@@ -180,6 +185,11 @@ async def start_session(
         existing = await repository.get(meeting_id)
         visible = existing if existing is not None and existing.owner_id == owner_id else None
         raise _refuse_existing(visible, meeting_id)
+    try:
+        await spender.spend("meeting")
+    except FakeYouError:
+        await repository.discard(meeting_id)
+        raise
     if overrides:
         await stage_overrides(_command_transport(request), meeting_id, request.headers)
     return _view(snapshot, status)
@@ -188,15 +198,27 @@ async def start_session(
 @router.post("/{meeting_id}/join", status_code=202, response_model=SessionView)
 async def join_session(
     meeting_id: str,
-    owner: Annotated[OwnerContext, Depends(owner_context)],
+    spender: Spender,
     repository: _Repository,
     store: _Snapshots,
 ) -> SessionView:
+    owner = spender.owner
     snapshot, status = await _owned_session(repository, store, meeting_id, owner.principal)
     if status.terminal or status.desired_state == "joined":
         raise _refuse_existing(status, meeting_id)
     await owner.require_twin(snapshot.twin_id)
-    wanted = await _desire(repository, meeting_id, "joined")
+    if owner.principal.is_admin:
+        wanted = await _desire(repository, meeting_id, "joined")
+    else:
+        joined = await repository.join_within(
+            meeting_id,
+            owner.principal.owner_id,
+            spender.limits.live_meetings_per_account,
+            status_now(),
+        )
+        if joined is None:
+            raise _refuse_existing(await repository.get(meeting_id), meeting_id)
+        wanted = joined
     return _view(snapshot, wanted)
 
 

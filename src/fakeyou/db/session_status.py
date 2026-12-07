@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Literal, Protocol, cast
 
-from sqlalchemy import ColumnElement, Executable, delete, func, or_, select, update
+from sqlalchemy import ColumnElement, Executable, and_, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import DisconnectionError, OperationalError
@@ -69,6 +69,10 @@ class SessionStatusRepository(Protocol):
 
     async def desire(
         self, meeting_id: str, state: DesiredState, at: datetime
+    ) -> SessionStatus | None: ...
+
+    async def join_within(
+        self, meeting_id: str, owner_id: str, limit: int, at: datetime
     ) -> SessionStatus | None: ...
 
     async def record_phase(
@@ -212,6 +216,50 @@ class SessionStatusStore:
             .values(desired_state=state, updated_at=at)
             .returning(meeting_sessions)
         )
+
+    async def join_within(
+        self, meeting_id: str, owner_id: str, limit: int, at: datetime
+    ) -> SessionStatus | None:
+        other = meeting_sessions.alias("other")
+        live = (
+            select(func.count())
+            .select_from(other)
+            .where(
+                other.c.owner_id == owner_id,
+                other.c.meeting_id != meeting_id,
+                other.c.phase.not_in(sorted(TERMINAL_PHASES)),
+                or_(
+                    other.c.desired_state == "joined",
+                    and_(other.c.desired_state == "stopped", other.c.phase != "created"),
+                ),
+            )
+            .scalar_subquery()
+        )
+        statement = (
+            update(meeting_sessions)
+            .where(
+                meeting_sessions.c.meeting_id == meeting_id,
+                meeting_sessions.c.desired_state != "joined",
+                meeting_sessions.c.phase.not_in(sorted(TERMINAL_PHASES)),
+                live < limit,
+            )
+            .values(desired_state="joined", updated_at=at)
+            .returning(meeting_sessions)
+        )
+        with _reachable():
+            async with self._engine.begin() as connection:
+                await connection.execute(
+                    select(func.pg_advisory_xact_lock(func.hashtext(owner_id)))
+                )
+                row = (await connection.execute(statement)).mappings().first()
+        if row is not None:
+            return _status(row)
+        current = await self.get(meeting_id)
+        if current is not None and current.desired_state != "joined" and not current.terminal:
+            raise FakeYouError(
+                ErrorCode.ACCOUNT_LIMIT_REACHED, limit=f"{limit} live meetings at once"
+            )
+        return None
 
     async def record_phase(
         self, meeting_id: str, change: PhaseUpdate, *, attempt_id: str | None = None

@@ -10,6 +10,8 @@ def main() -> None:
         create_app(settings),
         host=settings.api.host,
         port=settings.api.port,
+        proxy_headers=True,
+        forwarded_allow_ips=settings.api.forwarded_allow_ips,
         log_level="info",
     )
 

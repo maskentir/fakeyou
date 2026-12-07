@@ -19,7 +19,7 @@ from fakeyou.api.errors import error_response, http_status_for
 from fakeyou.api.events import router as events_router
 from fakeyou.api.memory import router as memory_router
 from fakeyou.api.owner_model import router as owner_model_router
-from fakeyou.api.ratelimit import RateLimiter
+from fakeyou.api.ratelimit import FailedSignIns, RateLimiter
 from fakeyou.api.sessions import router as sessions_router
 from fakeyou.api.sign_in import (
     GOOGLE_PATH,
@@ -139,6 +139,7 @@ def create_app(settings: Settings, deps: ApiDeps | None = None) -> FastAPI:
     app.state.jobs = None
     app.state.accounts = None
     app.state.rate_limiter = RateLimiter(settings.api.rate_limit_per_minute)
+    app.state.failed_sign_ins = FailedSignIns(settings.limits.failed_sign_ins_per_minute)
     app.state.google = None
     if google_enabled(settings.sign_in):
         app.state.google = AuthlibGoogle(settings.sign_in)

@@ -537,6 +537,7 @@ class ApiSettings(Section):
     host: str = "127.0.0.1"
     port: int = Field(default=8000, ge=1, le=65535)
     rate_limit_per_minute: int = Field(default=120, gt=0)
+    forwarded_allow_ips: str = "127.0.0.1"
 
 
 class SignInSettings(Section):
@@ -547,6 +548,18 @@ class SignInSettings(Section):
     session_days: int = Field(default=14, gt=0, le=90)
     state_secret: SecretStr | None = None
     open_sign_up: bool = False
+
+
+class LimitSettings(Section):
+    twins_per_account: int = Field(default=10, gt=0)
+    live_meetings_per_account: int = Field(default=2, gt=0)
+    meetings_per_day: int = Field(default=20, gt=0)
+    debriefs_per_day: int = Field(default=40, gt=0)
+    answers_per_day: int = Field(default=200, gt=0)
+    lineage_runs_per_day: int = Field(default=40, gt=0)
+    ingestions_per_day: int = Field(default=40, gt=0)
+    reembeds_per_day: int = Field(default=5, gt=0)
+    failed_sign_ins_per_minute: int = Field(default=30, gt=0)
 
 
 class RedisSettings(Section):
@@ -589,6 +602,7 @@ class Configuration(Section):
     perception: PerceptionSettings = Field(default_factory=PerceptionSettings)
     api: ApiSettings = Field(default_factory=ApiSettings)
     sign_in: SignInSettings = Field(default_factory=SignInSettings)
+    limits: LimitSettings = Field(default_factory=LimitSettings)
     transport: TransportSettings = Field(default_factory=TransportSettings)
 
     @model_validator(mode="after")

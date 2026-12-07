@@ -1,6 +1,6 @@
 import uuid
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.db.accounts import (
@@ -11,6 +11,7 @@ from fakeyou.db.accounts import (
     ApiToken,
     NewAccount,
     Twin,
+    UsageKind,
     fresh_secret,
     secret_digest,
 )
@@ -23,6 +24,7 @@ class MemoryAccounts:
         self._tokens: dict[str, tuple[ApiToken, str]] = {}
         self._sessions: dict[str, tuple[str, datetime, datetime | None]] = {}
         self._invites: dict[str, tuple[str, datetime]] = {}
+        self.usage: dict[tuple[str, date, str], int] = {}
 
     def seed(self, account: NewAccount, at: datetime) -> Account:
         created = Account(
@@ -215,6 +217,15 @@ class MemoryAccounts:
         for digest, session in list(self._sessions.items()):
             if session[0] == account_id and session[2] is None:
                 self._sessions[digest] = (session[0], session[1], at)
+
+    async def spend_allowance(
+        self, account_id: str, kind: UsageKind, day: date, limit: int
+    ) -> bool:
+        key = (account_id, day, kind)
+        if self.usage.get(key, 0) >= limit:
+            return False
+        self.usage[key] = self.usage.get(key, 0) + 1
+        return True
 
 
 SEEDED_AT = datetime(2026, 10, 1, tzinfo=UTC)

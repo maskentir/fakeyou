@@ -123,6 +123,7 @@ def test_exit_code_classification_is_deliberate() -> None:
         ErrorCode.TWIN_UNKNOWN,
         ErrorCode.MEETING_IDENTITY_REQUIRED,
         ErrorCode.API_ORIGIN_REFUSED,
+        ErrorCode.ACCOUNT_LIMIT_REACHED,
         ErrorCode.AUTH_GOOGLE_DISABLED,
         ErrorCode.AUTH_GOOGLE_FAILED,
         ErrorCode.AUTH_EMAIL_UNVERIFIED,
