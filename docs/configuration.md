@@ -91,3 +91,15 @@ meeting with the earlier claims of the same twin: it ranks them with the memory 
 (`FAKEYOU_MEMORY__EMBEDDER__*`), classifies with the `debrief` model role (prompt v3,
 validator v3), and makes at most `FAKEYOU_LINEAGE__MAX_CALLS_PER_MEETING` model calls,
 one per claim. The `lineage` worker role runs these jobs; a fresh debrief queues one.
+
+People sign in with Google. Create an OAuth client of type "Web application" in the
+Google Cloud console, register `FAKEYOU_SIGN_IN__GOOGLE_REDIRECT_URL` as its redirect URI,
+and set `FAKEYOU_SIGN_IN__GOOGLE_CLIENT_ID`, `FAKEYOU_SIGN_IN__GOOGLE_CLIENT_SECRET` and a
+random `FAKEYOU_SIGN_IN__STATE_SECRET` (it signs the short-lived sign-in cookie). Sign-in
+stays off while the client id is empty; personal tokens from `fakeyou accounts token`
+keep working either way. The first sign-in with a verified email creates an account
+and one twin, or binds an account bootstrapped with the same email. A sign-in session
+lasts `FAKEYOU_SIGN_IN__SESSION_DAYS` and ends the browser at `FAKEYOU_SIGN_IN__WEB_ORIGIN`.
+A request that signs in with the session cookie and changes state (POST, PUT, PATCH,
+DELETE) must send an `Origin` header equal to `FAKEYOU_SIGN_IN__WEB_ORIGIN`; requests
+with a personal token are not checked.

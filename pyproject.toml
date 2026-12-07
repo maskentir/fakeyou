@@ -49,6 +49,8 @@ dependencies = [
     "botocore>=1.35,<2",
     "kubernetes>=33,<35",
     "opentelemetry-api>=1.27,<2",
+    "authlib==1.9.10",
+    "itsdangerous>=2.2,<3",
 ]
 
 [project.optional-dependencies]
@@ -76,6 +78,7 @@ dev = [
     "pytest-asyncio>=1,<2",
     "pytest-xdist>=3,<4",
     "ruff>=0.14,<1",
+    "types-authlib==1.9.10.20261123",
     "types-protobuf>=6.32,<7",
 ]
 
@@ -185,7 +188,7 @@ known_first_party = ["fakeyou"]
 package_module_name_map = {"sherpa-onnx-core" = ["sherpa_onnx"]}
 
 [tool.deptry.per_rule_ignores]
-DEP002 = ["fastapi", "langchain-anthropic", "langchain-google-genai", "langchain-openai", "redis"]
+DEP002 = ["fastapi", "itsdangerous", "langchain-anthropic", "langchain-google-genai", "langchain-openai", "redis"]
 
 [tool.mypy]
 python_version = "3.12"

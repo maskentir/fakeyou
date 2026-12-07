@@ -8,12 +8,14 @@ from typing import TYPE_CHECKING, Annotated, cast
 from fastapi import Depends, Request
 
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
+from fakeyou.config.settings import Settings
 from fakeyou.db.accounts import Account, AccountRepository, AccountStore
 
 if TYPE_CHECKING:
     from fakeyou.api.ratelimit import RateLimiter
 
 SESSION_COOKIE = "fakeyou_session"
+_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,6 +46,14 @@ def _presented_token(authorization: str) -> str:
     return token
 
 
+def _require_web_origin(request: Request) -> None:
+    if request.method in _SAFE_METHODS:
+        return
+    settings: Settings = request.app.state.settings
+    if request.headers.get("origin") != settings.sign_in.web_origin:
+        raise FakeYouError(ErrorCode.API_ORIGIN_REFUSED)
+
+
 async def _signed_in(request: Request, accounts: AccountRepository) -> Principal:
     now = datetime.now(UTC)
     authorization = request.headers.get("authorization")
@@ -51,6 +61,7 @@ async def _signed_in(request: Request, accounts: AccountRepository) -> Principal
     if authorization is not None:
         account = await accounts.token_account(_presented_token(authorization), now)
     elif session:
+        _require_web_origin(request)
         account = await accounts.session_account(session, now)
     else:
         raise FakeYouError(ErrorCode.API_UNAUTHORIZED)

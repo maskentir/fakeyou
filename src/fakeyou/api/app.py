@@ -8,6 +8,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.sessions import SessionMiddleware
 
 from fakeyou.api.admin import router as admin_router
 from fakeyou.api.auth import Principal, require_admin, require_owner
@@ -19,8 +20,16 @@ from fakeyou.api.memory import router as memory_router
 from fakeyou.api.owner_model import router as owner_model_router
 from fakeyou.api.ratelimit import RateLimiter
 from fakeyou.api.sessions import router as sessions_router
+from fakeyou.api.sign_in import (
+    SIGN_IN_COOKIE,
+    SIGN_IN_SECONDS,
+    AuthlibGoogle,
+    google_enabled,
+)
+from fakeyou.api.sign_in import router as sign_in_router
+from fakeyou.catalog.config import ConfigKey
 from fakeyou.catalog.errors import ErrorCode, FakeYouError, render_error
-from fakeyou.config.settings import Settings
+from fakeyou.config.settings import Settings, require_secret
 from fakeyou.db.accounts import create_account_store
 from fakeyou.db.jobs import create_job_queue
 from fakeyou.db.owner_model import create_owner_model
@@ -128,6 +137,20 @@ def create_app(settings: Settings, deps: ApiDeps | None = None) -> FastAPI:
     app.state.jobs = None
     app.state.accounts = None
     app.state.rate_limiter = RateLimiter(settings.api.rate_limit_per_minute)
+    app.state.google = None
+    if google_enabled(settings.sign_in):
+        app.state.google = AuthlibGoogle(settings.sign_in)
+        app.add_middleware(
+            SessionMiddleware,
+            secret_key=require_secret(
+                settings.sign_in.state_secret, ConfigKey.SIGN_IN_STATE_SECRET
+            ),
+            session_cookie=SIGN_IN_COOKIE,
+            max_age=SIGN_IN_SECONDS,
+            path="/v1/auth/google",
+            same_site="lax",
+            https_only=True,
+        )
 
     @app.get("/v1/health")
     async def health() -> dict[str, str]:
@@ -140,6 +163,7 @@ def create_app(settings: Settings, deps: ApiDeps | None = None) -> FastAPI:
     app.include_router(decisions_router)
     app.include_router(admin_router)
     app.include_router(owner_model_router)
+    app.include_router(sign_in_router)
 
     if resolved_deps.test_routes:
 

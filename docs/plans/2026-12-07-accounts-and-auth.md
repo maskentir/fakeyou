@@ -38,8 +38,8 @@ files keep their meaning: they now hold an `account_id`.
   `FAKEYOU_IDENTITY__OWNER_ID`, `FAKEYOU_IDENTITY__TWIN_ID`. Call sites that read
   them (API auth, chat, CLI client, local join, replay, persona loading) take the
   account and twin from the principal or from explicit arguments.
-- New settings: `FAKEYOU_AUTH__GOOGLE_CLIENT_ID`, `FAKEYOU_AUTH__GOOGLE_CLIENT_SECRET`,
-  `FAKEYOU_AUTH__REDIRECT_URL`, `FAKEYOU_AUTH__SESSION_DAYS`.
+- New settings: `FAKEYOU_SIGN_IN__GOOGLE_CLIENT_ID`, `FAKEYOU_SIGN_IN__GOOGLE_CLIENT_SECRET`,
+  `FAKEYOU_SIGN_IN__REDIRECT_URL`, `FAKEYOU_SIGN_IN__SESSION_DAYS`.
 
 ## Sign-in flow
 

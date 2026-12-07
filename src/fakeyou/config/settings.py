@@ -521,6 +521,15 @@ class ApiSettings(Section):
     rate_limit_per_minute: int = Field(default=120, gt=0)
 
 
+class SignInSettings(Section):
+    google_client_id: str | None = None
+    google_client_secret: SecretStr | None = None
+    google_redirect_url: str = "http://127.0.0.1:8000/v1/auth/google/callback"
+    web_origin: str = "http://127.0.0.1:8000"
+    session_days: int = Field(default=14, gt=0, le=90)
+    state_secret: SecretStr | None = None
+
+
 class RedisSettings(Section):
     url: SecretStr | None = None
     stream_max_len: int = Field(default=10000, gt=0)
@@ -560,6 +569,7 @@ class Configuration(Section):
     worker: WorkerSettings = Field(default_factory=WorkerSettings)
     perception: PerceptionSettings = Field(default_factory=PerceptionSettings)
     api: ApiSettings = Field(default_factory=ApiSettings)
+    sign_in: SignInSettings = Field(default_factory=SignInSettings)
     transport: TransportSettings = Field(default_factory=TransportSettings)
 
     @model_validator(mode="after")
