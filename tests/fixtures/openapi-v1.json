@@ -31,6 +31,15 @@
       "get",
       "put"
     ],
+    "/v1/calendar/meetings": [
+      "get"
+    ],
+    "/v1/calendar/meetings/{event_id}/skip": [
+      "post"
+    ],
+    "/v1/calendar/meetings/{event_id}/unskip": [
+      "post"
+    ],
     "/v1/decisions": [
       "get"
     ],
@@ -166,6 +175,7 @@
     "AnswerStatementView",
     "BriefDocument",
     "BriefItem",
+    "CalendarMeetingView",
     "CalendarPreferences",
     "CalendarView",
     "ChatTurn",

@@ -1,6 +1,7 @@
+import asyncio
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import AsyncExitStack, asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager, suppress
 from dataclasses import dataclass
 from typing import Annotated, cast
 
@@ -14,10 +15,12 @@ from fakeyou.api.accounts import router as accounts_router
 from fakeyou.api.admin import router as admin_router
 from fakeyou.api.auth import Principal, require_admin, require_owner
 from fakeyou.api.calendar import router as calendar_router
+from fakeyou.api.calendar_scheduler import CalendarScheduler, SchedulerPorts
 from fakeyou.api.debrief import router as debrief_router
 from fakeyou.api.decisions import router as decisions_router
 from fakeyou.api.errors import error_response, http_status_for
 from fakeyou.api.events import router as events_router
+from fakeyou.api.google_calendar import GoogleCalendar
 from fakeyou.api.memory import router as memory_router
 from fakeyou.api.owner_model import router as owner_model_router
 from fakeyou.api.ratelimit import FailedSignIns, RateLimiter
@@ -36,6 +39,7 @@ from fakeyou.catalog.config import ConfigKey
 from fakeyou.catalog.errors import ErrorCode, FakeYouError, render_error
 from fakeyou.config.settings import Settings, require_secret
 from fakeyou.db.accounts import create_account_store
+from fakeyou.db.calendar import create_calendar_meetings
 from fakeyou.db.jobs import create_job_queue
 from fakeyou.db.owner_model import create_owner_model
 from fakeyou.db.session_status import create_session_status
@@ -122,7 +126,31 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         jobs = create_job_queue(settings)
         exits.push_async_callback(jobs.close)
         app.state.jobs = jobs
+        meetings = create_calendar_meetings(settings)
+        exits.push_async_callback(meetings.close)
+        app.state.calendar_meetings = meetings
+        if app.state.google is not None:
+            scheduler = CalendarScheduler(
+                settings,
+                SchedulerPorts(
+                    accounts=accounts,
+                    meetings=meetings,
+                    sessions=store,
+                    owner_models=owner_model,
+                    source=GoogleCalendar(
+                        settings.sign_in, settings.calendar.request_timeout_seconds
+                    ),
+                    cipher=app.state.token_cipher,
+                ),
+            )
+            exits.push_async_callback(_stop, asyncio.create_task(scheduler.run_forever()))
         yield
+
+
+async def _stop(task: asyncio.Task[None]) -> None:
+    task.cancel()
+    with suppress(asyncio.CancelledError):
+        await task
 
 
 async def _close_stream_transport(app: FastAPI) -> None:
@@ -141,6 +169,7 @@ def create_app(settings: Settings, deps: ApiDeps | None = None) -> FastAPI:
     app.state.owner_model = None
     app.state.jobs = None
     app.state.accounts = None
+    app.state.calendar_meetings = None
     app.state.rate_limiter = RateLimiter(settings.api.rate_limit_per_minute)
     app.state.failed_sign_ins = FailedSignIns(settings.limits.failed_sign_ins_per_minute)
     app.state.google = None

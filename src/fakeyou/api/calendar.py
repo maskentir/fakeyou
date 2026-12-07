@@ -1,15 +1,16 @@
 import logging
 from collections.abc import Awaitable, Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, cast
 
 from cryptography.fernet import InvalidToken, MultiFernet
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Path, Request, Response
 from pydantic import BaseModel, ConfigDict
 
 from fakeyou.api.auth import OwnerContext, owner_context
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.db.accounts import AccountRepository, CalendarConnection
+from fakeyou.db.calendar import CalendarMeetingRepository, CalendarMeetingStore
 
 logger = logging.getLogger(__name__)
 
@@ -84,3 +85,55 @@ async def release_calendar(request: Request, accounts: AccountRepository, accoun
 async def forget_calendar(request: Request, owner: _Owner) -> Response:
     await release_calendar(request, owner.accounts, owner.principal.owner_id)
     return Response(status_code=204)
+
+
+class CalendarMeetingView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, from_attributes=True)
+
+    event_id: str
+    title: str
+    meet_link: str
+    starts_at: datetime
+    ends_at: datetime
+    skipped: bool
+    meeting_id: str | None
+    outcome: str | None
+
+
+async def calendar_meetings(request: Request) -> CalendarMeetingRepository:
+    store = cast("CalendarMeetingStore | None", request.app.state.calendar_meetings)
+    if store is None:
+        raise FakeYouError(ErrorCode.DATABASE_UNREACHABLE)
+    await store.require_current()
+    return store
+
+
+GOOGLE_EVENT_ID = r"^[A-Za-z0-9_-]{1,1024}$"
+_Meetings = Annotated[CalendarMeetingRepository, Depends(calendar_meetings)]
+_EventId = Annotated[str, Path(pattern=GOOGLE_EVENT_ID)]
+
+
+@router.get("/meetings", response_model=list[CalendarMeetingView])
+async def list_calendar_meetings(owner: _Owner, meetings: _Meetings) -> list[CalendarMeetingView]:
+    upcoming = await meetings.upcoming(owner.principal.owner_id, datetime.now(UTC))
+    return [CalendarMeetingView.model_validate(meeting) for meeting in upcoming]
+
+
+@router.post("/meetings/{event_id}/skip", response_model=CalendarMeetingView)
+async def skip_calendar_meeting(
+    event_id: _EventId, owner: _Owner, meetings: _Meetings
+) -> CalendarMeetingView:
+    skipped = await meetings.set_skipped(
+        owner.principal.owner_id, event_id, skipped=True, at=datetime.now(UTC)
+    )
+    return CalendarMeetingView.model_validate(skipped)
+
+
+@router.post("/meetings/{event_id}/unskip", response_model=CalendarMeetingView)
+async def unskip_calendar_meeting(
+    event_id: _EventId, owner: _Owner, meetings: _Meetings
+) -> CalendarMeetingView:
+    kept = await meetings.set_skipped(
+        owner.principal.owner_id, event_id, skipped=False, at=datetime.now(UTC)
+    )
+    return CalendarMeetingView.model_validate(kept)

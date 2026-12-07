@@ -6,13 +6,20 @@ from cryptography.fernet import Fernet, MultiFernet
 from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from fakeyou.api.calendar import calendar_meetings
 from fakeyou.api.sign_in import token_cipher
+from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.settings import Settings
 from fakeyou.db.accounts import AccountStore, NewAccount
+from fakeyou.db.calendar import CalendarEvent, CalendarMeetingStore, DueWindow, SyncWindow
+from fakeyou.db.session_status import PhaseUpdate, SessionStatusStore
+from tests._calendar_fakes import MemoryCalendarMeetings
+from tests._error_support import message_pattern
 from tests.test_api_sessions import ApiHarness
 
 AT = datetime(2026, 12, 7, 9, tzinfo=UTC)
 SCOPES = "openid email https://www.googleapis.com/auth/calendar.readonly"
+LINK = "https://meet.google.com/abc-defg-hij"
 
 
 KEY = Fernet.generate_key()
@@ -141,3 +148,134 @@ async def test_a_calendar_connection_round_trips_in_postgresql(
     assert unset is not None
     assert unset.twin_id is None
     assert await store.calendar("rani") is None
+
+
+def _event(event_id: str, minutes: float) -> CalendarEvent:
+    starts = AT + timedelta(minutes=minutes)
+    return CalendarEvent(event_id, event_id.title(), LINK, starts, starts + timedelta(hours=1))
+
+
+async def test_an_owner_lists_and_skips_upcoming_calendar_meetings(api: CalendarHarness) -> None:
+    meetings = MemoryCalendarMeetings()
+    api.app.dependency_overrides[calendar_meetings] = lambda: meetings
+    window = SyncWindow(AT, AT + timedelta(days=1), AT)
+    await meetings.sync("demo_owner", [_event("standup", 60), _event("review", 120)], window)
+    await meetings.sync("rival_owner", [_event("rival", 60)], window)
+
+    listed = await api.get("/v1/calendar/meetings")
+    skipped = await api.post("/v1/calendar/meetings/standup/skip")
+    unskipped = await api.post("/v1/calendar/meetings/standup/unskip")
+    foreign = await api.post("/v1/calendar/meetings/rival/skip")
+
+    assert [meeting["event_id"] for meeting in listed.json()] == ["standup", "review"]
+    assert (skipped.json()["skipped"], unskipped.json()["skipped"]) == (True, False)
+    assert foreign.json()["error"]["code"] == "calendar.meeting_unknown"
+
+
+async def test_calendar_meetings_claim_settle_move_and_skip_in_postgresql(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    accounts = AccountStore(migrated_async_engine)
+    await accounts.create_account(NewAccount("rani", "rani@example.com", "Rani"), AT)
+    store = CalendarMeetingStore(migrated_async_engine)
+    window = SyncWindow(AT, AT + timedelta(days=1), AT)
+    due_now = DueWindow(AT, timedelta(minutes=2), timedelta(minutes=5))
+
+    await store.sync("rani", [_event("standup", 1), _event("review", 120)], window)
+    [due] = await store.due(due_now)
+    claimed = await store.claim(due, "cal_1", AT)
+    stolen = await store.claim(due, "cal_2", AT)
+    await store.record_outcome(due, "account.limit_reached", AT)
+    [still_due] = await store.due(due_now)
+    await store.settle(due, "cal_1", "joined", AT)
+    settled_due = await store.due(due_now)
+    await store.sync("rani", [_event("standup", 1), _event("review", 120)], window)
+    unmoved = next(m for m in await store.upcoming("rani", AT) if m.event_id == "standup")
+    await store.sync("rani", [_event("standup", 60 * 23), _event("review", 120)], window)
+    moved = next(m for m in await store.upcoming("rani", AT) if m.event_id == "standup")
+    skipped = await store.set_skipped("rani", "review", skipped=True, at=AT)
+    await store.sync("rani", [], window)
+    kept = [m.event_id for m in await store.upcoming("rani", AT)]
+
+    assert (claimed, stolen) == (True, False)
+    assert (still_due.event_id, still_due.outcome) == ("standup", "account.limit_reached")
+    assert settled_due == []
+    assert (unmoved.meeting_id, unmoved.outcome, unmoved.settled_at) == ("cal_1", "joined", AT)
+    assert (moved.meeting_id, moved.outcome, moved.settled_at) == (None, None, None)
+    assert skipped.skipped is True
+    assert kept == ["review"]
+
+
+async def test_a_meeting_moved_while_its_session_runs_keeps_that_session(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    accounts = AccountStore(migrated_async_engine)
+    await accounts.create_account(NewAccount("rani", "rani@example.com", "Rani"), AT)
+    sessions = SessionStatusStore(migrated_async_engine)
+    store = CalendarMeetingStore(migrated_async_engine)
+    window = SyncWindow(AT, AT + timedelta(days=1), AT)
+    await store.sync("rani", [_event("standup", 1)], window)
+    [due] = await store.due(DueWindow(AT, timedelta(minutes=2), timedelta(minutes=5)))
+    await store.claim(due, "cal_live", AT)
+    await sessions.create("cal_live", "rani", AT)
+    await store.settle(due, "cal_live", "joined", AT)
+
+    await store.sync("rani", [_event("standup", 15)], window)
+    kept = (await store.upcoming("rani", AT))[0]
+    await sessions.record_phase(
+        "cal_live", PhaseUpdate("ended", AT, terminal_reason="stopped_by_owner")
+    )
+    await store.sync("rani", [_event("standup", 30)], window)
+    reset = (await store.upcoming("rani", AT))[0]
+
+    assert (kept.meeting_id, kept.settled_at, kept.starts_at) == (
+        "cal_live",
+        AT,
+        AT + timedelta(minutes=15),
+    )
+    assert (reset.meeting_id, reset.settled_at) == (None, None)
+
+
+async def test_a_released_claim_lets_the_owner_skip_again(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    accounts = AccountStore(migrated_async_engine)
+    await accounts.create_account(NewAccount("rani", "rani@example.com", "Rani"), AT)
+    store = CalendarMeetingStore(migrated_async_engine)
+    await store.sync("rani", [_event("standup", 1)], SyncWindow(AT, AT + timedelta(days=1), AT))
+    [due] = await store.due(DueWindow(AT, timedelta(minutes=2), timedelta(minutes=5)))
+    await store.claim(due, "cal_1", AT)
+
+    await store.release(due, "cal_1", AT)
+    skipped = await store.set_skipped("rani", "standup", skipped=True, at=AT)
+
+    assert (skipped.skipped, skipped.meeting_id) == (True, None)
+
+
+async def test_a_meeting_claimed_for_joining_can_no_longer_be_skipped(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    accounts = AccountStore(migrated_async_engine)
+    await accounts.create_account(NewAccount("rani", "rani@example.com", "Rani"), AT)
+    store = CalendarMeetingStore(migrated_async_engine)
+    await store.sync("rani", [_event("standup", 1)], SyncWindow(AT, AT + timedelta(days=1), AT))
+    [due] = await store.due(DueWindow(AT, timedelta(minutes=2), timedelta(minutes=5)))
+
+    await store.claim(due, "cal_1", AT)
+
+    with pytest.raises(FakeYouError, match=message_pattern(ErrorCode.CALENDAR_MEETING_UNKNOWN)):
+        await store.set_skipped("rani", "standup", skipped=True, at=AT)
+
+
+async def test_only_one_replica_leads_the_calendar_scheduler(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    store = CalendarMeetingStore(migrated_async_engine)
+
+    async with store.leading() as first, store.leading() as second:
+        both = (first, second)
+    async with store.leading() as after:
+        released = after
+
+    assert both == (True, False)
+    assert released is True

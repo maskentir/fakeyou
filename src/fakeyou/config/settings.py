@@ -563,6 +563,15 @@ class LimitSettings(Section):
     failed_sign_ins_per_minute: int = Field(default=30, gt=0)
 
 
+class CalendarSettings(Section):
+    poll_seconds: PositiveSeconds = 300.0
+    tick_seconds: PositiveSeconds = 30.0
+    join_lead_seconds: PositiveSeconds = 60.0
+    late_join_seconds: PositiveSeconds = 300.0
+    lookahead_hours: float = Field(default=24.0, gt=0, le=168)
+    request_timeout_seconds: PositiveSeconds = 15.0
+
+
 class RedisSettings(Section):
     url: SecretStr | None = None
     stream_max_len: int = Field(default=10000, gt=0)
@@ -604,6 +613,7 @@ class Configuration(Section):
     api: ApiSettings = Field(default_factory=ApiSettings)
     sign_in: SignInSettings = Field(default_factory=SignInSettings)
     limits: LimitSettings = Field(default_factory=LimitSettings)
+    calendar: CalendarSettings = Field(default_factory=CalendarSettings)
     transport: TransportSettings = Field(default_factory=TransportSettings)
 
     @model_validator(mode="after")

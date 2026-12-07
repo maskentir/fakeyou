@@ -15,6 +15,14 @@ DRIVER_PREFIX = "postgresql+psycopg://"
 ASYNC_DRIVER_PREFIX = "postgresql+psycopg_async://"
 
 
+@contextmanager
+def database_reachable() -> Iterator[None]:
+    try:
+        yield
+    except (OperationalError, DisconnectionError) as error:
+        raise FakeYouError(ErrorCode.DATABASE_UNREACHABLE) from error
+
+
 def configured_url(settings: Settings) -> str | None:
     if settings.database.url is None:
         return None

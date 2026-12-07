@@ -68,6 +68,7 @@ class CalendarConnection:
     twin_id: str | None
     last_synced_at: datetime | None
     last_error: str | None
+    last_attempt_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -189,6 +190,12 @@ class AccountRepository(Protocol):
 
     async def forget_calendar(self, account_id: str) -> None: ...
 
+    async def auto_join_calendars(self) -> list[CalendarConnection]: ...
+
+    async def record_calendar_sync(
+        self, account_id: str, at: datetime, error: str | None
+    ) -> None: ...
+
     async def set_join_profile(
         self, account_id: str, twin_id: str, profile: dict[str, Any] | None
     ) -> Twin: ...
@@ -216,6 +223,7 @@ def _calendar(row: RowMapping) -> CalendarConnection:
         twin_id=row["twin_id"],
         last_synced_at=row["last_synced_at"],
         last_error=row["last_error"],
+        last_attempt_at=row["last_attempt_at"],
     )
 
 
@@ -465,6 +473,30 @@ class AccountStore:
         if row is None:
             raise FakeYouError(ErrorCode.TWIN_UNKNOWN, twin_id=twin_id)
         return _twin(row)
+
+    async def auto_join_calendars(self) -> list[CalendarConnection]:
+        statement = (
+            select(calendar_connections)
+            .where(calendar_connections.c.auto_join)
+            .order_by(calendar_connections.c.account_id)
+        )
+        with _reachable():
+            async with self._engine.connect() as connection:
+                rows = (await connection.execute(statement)).mappings().all()
+        return [_calendar(row) for row in rows]
+
+    async def record_calendar_sync(self, account_id: str, at: datetime, error: str | None) -> None:
+        values: dict[str, object] = {"last_error": error, "last_attempt_at": at}
+        if error is None:
+            values["last_synced_at"] = at
+        statement = (
+            update(calendar_connections)
+            .where(calendar_connections.c.account_id == account_id)
+            .values(**values)
+        )
+        with _reachable():
+            async with self._engine.begin() as connection:
+                await connection.execute(statement)
 
     async def set_join_profile(
         self, account_id: str, twin_id: str, profile: dict[str, Any] | None
