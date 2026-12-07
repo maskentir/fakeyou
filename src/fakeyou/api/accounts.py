@@ -22,6 +22,7 @@ from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.identifiers import IDENTIFIER_BODY
 from fakeyou.config.settings import Settings
 from fakeyou.db.accounts import Account, AccountRepository, NewAccount
+from fakeyou.foundation.language import SpokenLanguage
 
 _IDENTIFIER = rf"^{IDENTIFIER_BODY}$"
 INVITE_LIFETIME = timedelta(days=7)
@@ -82,6 +83,7 @@ class InvitationView(_View):
 class MeView(_View):
     account: AccountView
     twins: list[TwinView]
+    meeting_language: SpokenLanguage
 
 
 class _Body(BaseModel):
@@ -120,6 +122,10 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+def _settings(request: Request) -> Settings:
+    return cast(Settings, request.app.state.settings)
+
+
 async def _account(accounts: AccountRepository, account_id: str) -> Account:
     account = await accounts.account(account_id)
     if account is None:
@@ -128,12 +134,13 @@ async def _account(accounts: AccountRepository, account_id: str) -> Account:
 
 
 @router.get("/v1/me", response_model=MeView)
-async def me(principal: _Owner, accounts: _Accounts) -> MeView:
+async def me(principal: _Owner, accounts: _Accounts, request: Request) -> MeView:
     account = await _account(accounts, principal.owner_id)
     twins = await accounts.twins(principal.owner_id)
     return MeView(
         account=AccountView.of(account),
         twins=[TwinView.model_validate(twin) for twin in twins],
+        meeting_language=_settings(request).speech.language,
     )
 
 
@@ -197,10 +204,13 @@ async def save_join_profile(
 ) -> JoinProfile:
     owner_id = spender.principal.owner_id
     await spender.owner.require_twin(twin_id)
+    settings = _settings(request)
+    if body.persona.language != settings.speech.language:
+        raise FakeYouError(ErrorCode.MEETING_PERSONA_LANGUAGE_MISMATCH)
     checked = body.request_for(
         link=PROFILE_CHECK_LINK, meeting_id=None, owner_id=owner_id, twin_id=twin_id
     )
-    longest = cast(Settings, request.app.state.settings).meeting.session_duration_seconds
+    longest = settings.meeting.session_duration_seconds
     await check_request(spender, checked, longest)
     await spender.owner.accounts.set_join_profile(owner_id, twin_id, body.model_dump(mode="json"))
     return body

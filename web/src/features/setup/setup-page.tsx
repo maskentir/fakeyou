@@ -24,7 +24,7 @@ import { Switch } from "@/components/ui/switch";
 import { useCalendar } from "@/features/calendar/calendar-queries";
 import { asApiError } from "@/lib/api-error";
 import { RECONNECT_CALENDAR_PATH } from "@/lib/paths";
-import { JoinProfileForm } from "./join-profile-form";
+import { JoinProfileForm, useJoinProfile } from "./join-profile-form";
 
 export function SetupPage() {
   const me = useQuery(meOptions());
@@ -41,10 +41,10 @@ export function SetupPage() {
   return <Setup me={me.data} calendar={calendar.data} />;
 }
 
-function Setup({ me, calendar }: { me: MeView; calendar: CalendarView | undefined }) {
+export function Setup({ me, calendar }: { me: MeView; calendar: CalendarView | undefined }) {
   const firstTwin = calendar?.twin_id ?? me.twins[0]?.twin_id;
   const [twinId, setTwinId] = useState(firstTwin);
-  const [profileSaved, setProfileSaved] = useState(false);
+  const twin = me.twins.find((candidate) => candidate.twin_id === twinId);
   return (
     <div className="space-y-8">
       <header className="space-y-2">
@@ -55,18 +55,21 @@ function Setup({ me, calendar }: { me: MeView; calendar: CalendarView | undefine
         <CalendarStep calendar={calendar} />
         <TwinStep me={me} twinId={twinId} onPick={setTwinId} />
       </div>
-      {twinId ? (
+      {twin ? (
         <Panel tag="Step three" title="How it joins">
           <JoinProfileForm
-            key={twinId}
-            ownerId={me.account.account_id}
-            ownerName={me.account.display_name}
-            twinId={twinId}
-            onSaved={() => setProfileSaved(true)}
+            key={twin.twin_id}
+            owner={{
+              ownerId: me.account.account_id,
+              ownerName: me.account.display_name,
+              twinId: twin.twin_id,
+              twinName: twin.display_name,
+              language: me.meeting_language,
+            }}
           />
         </Panel>
       ) : null}
-      <AutoJoinStep calendar={calendar} twinId={twinId} profileSaved={profileSaved} />
+      <AutoJoinStep calendar={calendar} twinId={twin?.twin_id} />
     </div>
   );
 }
@@ -140,7 +143,7 @@ function TwinStep({
           <Label htmlFor="twin-name">Name your first twin</Label>
           <Input id="twin-name" value={name} onChange={(event) => setName(event.target.value)} />
           {add.error ? (
-            <p role="alert" className="font-bold text-red">
+            <p role="alert" className="font-bold text-red-text">
               {asApiError(add.error).message}
             </p>
           ) : null}
@@ -156,12 +159,12 @@ function TwinStep({
 function AutoJoinStep({
   calendar,
   twinId,
-  profileSaved,
 }: {
   calendar: CalendarView | undefined;
   twinId: string | undefined;
-  profileSaved: boolean;
 }) {
+  const { profile } = useJoinProfile(twinId);
+  const hasProfile = profile.isSuccess;
   const queryClient = useQueryClient();
   const save = useMutation({
     ...setCalendarMutation(),
@@ -169,14 +172,15 @@ function AutoJoinStep({
   });
   const enabled = calendar?.auto_join ?? false;
   const sameTwin = calendar?.twin_id === twinId;
-  const ready = calendar !== undefined && twinId !== undefined;
+  const ready = calendar !== undefined && twinId !== undefined && hasProfile;
+  const on = enabled && sameTwin;
   return (
-    <Panel tag="Step four" title="Auto-join" className={enabled && sameTwin ? "bg-lime" : ""}>
+    <Panel tag="Step four" title="Auto-join" className={on && hasProfile ? "bg-lime" : ""}>
       <div className="flex flex-wrap items-center gap-4">
         <Switch
           id="auto-join"
-          checked={enabled && sameTwin}
-          disabled={!ready || save.isPending}
+          checked={on}
+          disabled={(!ready && !on) || save.isPending}
           onCheckedChange={(checked) =>
             save.mutate({ body: { auto_join: checked, twin_id: twinId } })
           }
@@ -185,20 +189,24 @@ function AutoJoinStep({
           Send the twin to every accepted calendar meeting with a Meet link
         </Label>
       </div>
-      {!ready ? <p className="mt-3 text-sm">Connect the calendar and pick a twin first.</p> : null}
+      {!ready ? (
+        <p className="mt-3 text-sm font-bold">
+          Connect the calendar, pick a twin and save its profile first.
+        </p>
+      ) : null}
       {enabled && !sameTwin ? (
         <p className="mt-3 text-sm font-bold">
           Auto-join uses another twin; switch it on to use this one.
         </p>
       ) : null}
       {save.error ? (
-        <p role="alert" className="mt-3 font-bold text-red">
+        <p role="alert" className="mt-3 font-bold text-red-text">
           {asApiError(save.error).message}
         </p>
       ) : null}
-      {enabled && sameTwin ? (
+      {on && hasProfile ? (
         <p className="mt-4 font-bold">
-          {profileSaved ? "Saved. " : ""}Your twin is on duty.{" "}
+          Your twin is on duty.{" "}
           <Link to="/" className="underline underline-offset-4">
             See what's coming up
           </Link>

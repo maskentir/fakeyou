@@ -22,16 +22,17 @@ const SETTLED: Record<string, { label: string; tone: Tone }> = {
   stopped_by_owner: { label: "Stopped", tone: "idle" },
 };
 
-export function meetingStatus(meeting: CalendarMeetingView, autoJoin: boolean): MeetingStatus {
+export function meetingStatus(meeting: CalendarMeetingView, ready: boolean): MeetingStatus {
   const free = meeting.meeting_id === null;
   if (meeting.skipped) {
     return { label: "Skipped", tone: "idle", canSkip: false, canUnskip: true };
   }
-  const outcome = meeting.outcome;
+  const setupFixed = ready && meeting.outcome !== null && meeting.outcome in SETUP_NEEDED;
+  const outcome = setupFixed ? null : meeting.outcome;
   if (outcome === null) {
-    return autoJoin
+    return ready
       ? { label: "Will join", tone: "go", canSkip: free, canUnskip: false }
-      : { label: "Auto-join off", tone: "idle", canSkip: free, canUnskip: false };
+      : { label: "Not ready", tone: "idle", canSkip: free, canUnskip: false };
   }
   const settled = SETTLED[outcome];
   if (settled) {
@@ -59,8 +60,13 @@ export function meetingStatus(meeting: CalendarMeetingView, autoJoin: boolean): 
   };
 }
 
-export function dayKey(iso: string): string {
-  return new Date(iso).toDateString();
+export function byDay(meetings: CalendarMeetingView[]): CalendarMeetingView[][] {
+  const days = new Map<string, CalendarMeetingView[]>();
+  for (const meeting of meetings) {
+    const key = new Date(meeting.starts_at).toDateString();
+    days.set(key, [...(days.get(key) ?? []), meeting]);
+  }
+  return [...days.values()];
 }
 
 const DAY = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long" });

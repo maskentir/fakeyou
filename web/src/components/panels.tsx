@@ -22,7 +22,7 @@ export function ErrorPanel({ error }: { error: unknown }) {
   const { code, message } = asApiError(error);
   return (
     <div role="alert" className="comic-panel motion-safe:animate-pop border-red bg-paper p-5">
-      <p className="label-tag bg-red text-paper">{code}</p>
+      <p className="label-tag bg-red text-ink">{code}</p>
       <p className="mt-2 font-bold">{message}</p>
     </div>
   );

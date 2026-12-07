@@ -11,16 +11,17 @@ import {
 import type { CalendarMeetingView, CalendarView } from "@/api/types.gen";
 import { ErrorPanel, LoadingPanel, Panel } from "@/components/panels";
 import { Button } from "@/components/ui/button";
+import { useJoinProfile } from "@/features/setup/join-profile-form";
 import { asApiError } from "@/lib/api-error";
 import { RECONNECT_CALENDAR_PATH } from "@/lib/paths";
 import { useCalendar } from "./calendar-queries";
-import { dayKey, dayLabel, meetingStatus, type Tone, timeRange } from "./meeting-status";
+import { byDay, dayLabel, meetingStatus, type Tone, timeRange } from "./meeting-status";
 
 const TONES: Record<Tone, string> = {
   go: "bg-lime text-ink",
   done: "bg-ink text-lime",
   idle: "bg-shade text-ink",
-  warn: "bg-red text-paper",
+  warn: "bg-red text-ink",
 };
 
 export function UpcomingPage() {
@@ -34,37 +35,53 @@ export function UpcomingPage() {
   if (calendar.isError) {
     return <ErrorPanel error={calendar.error} />;
   }
+  return <Agenda calendar={calendar.data} />;
+}
+
+function Agenda({ calendar }: { calendar: CalendarView }) {
+  const me = useQuery(meOptions());
+  const twin = me.data?.twins.find((candidate) => candidate.twin_id === calendar.twin_id);
+  const { profile } = useJoinProfile(twin?.twin_id);
+  const ready = calendar.auto_join && twin !== undefined && profile.isSuccess;
   return (
     <div className="space-y-8">
-      <CalendarStrip calendar={calendar.data} />
-      <MeetingList autoJoin={calendar.data.auto_join} />
+      <CalendarStrip calendar={calendar} twinName={twin?.display_name} ready={ready} />
+      <MeetingList ready={ready} />
     </div>
   );
 }
 
 function ConnectCalendar() {
   return (
-    <Panel tag="Step one" title="Connect your calendar">
-      <p className="mb-4 max-w-prose">
-        FakeYou reads your Google Calendar to know which meetings your twin should join. Grant
-        calendar access once and the twin shows up on time.
-      </p>
-      <Button asChild>
-        <a href={RECONNECT_CALENDAR_PATH}>Connect Google Calendar</a>
-      </Button>
-    </Panel>
+    <div className="space-y-6">
+      <h1 className="text-3xl">Upcoming</h1>
+      <Panel tag="Step one" title="Connect your calendar">
+        <p className="mb-4 max-w-prose">
+          FakeYou reads your Google Calendar to know which meetings your twin should join. Grant
+          calendar access once and the twin shows up on time.
+        </p>
+        <Button asChild>
+          <a href={RECONNECT_CALENDAR_PATH}>Connect Google Calendar</a>
+        </Button>
+      </Panel>
+    </div>
   );
 }
 
-function CalendarStrip({ calendar }: { calendar: CalendarView }) {
-  const me = useQuery(meOptions());
-  const twin = me.data?.twins.find((candidate) => candidate.twin_id === calendar.twin_id);
-  const ready = calendar.auto_join && twin !== undefined;
+function CalendarStrip({
+  calendar,
+  twinName,
+  ready,
+}: {
+  calendar: CalendarView;
+  twinName: string | undefined;
+  ready: boolean;
+}) {
   return (
-    <section className="comic-panel motion-safe:animate-drop flex flex-wrap items-center gap-x-6 gap-y-3 p-4">
+    <section className="comic-panel flex flex-wrap items-center gap-x-6 gap-y-3 p-4 motion-safe:animate-drop">
       <h1 className="text-3xl">Upcoming</h1>
-      <span className={`label-tag ${ready ? "" : "bg-red text-paper"}`}>
-        {ready ? `Auto-join on · ${twin.display_name}` : "Auto-join is not ready"}
+      <span className={`label-tag ${ready ? "" : "bg-red text-ink"}`}>
+        {ready ? `Auto-join on · ${twinName}` : "Auto-join is not ready"}
       </span>
       {calendar.last_synced_at ? (
         <span className="font-mono text-xs">
@@ -75,7 +92,7 @@ function CalendarStrip({ calendar }: { calendar: CalendarView }) {
         <Link to="/setup">{ready ? "Change setup" : "Finish setup"}</Link>
       </Button>
       {calendar.last_error ? (
-        <p role="alert" className="w-full rounded-sm bg-red px-3 py-2 font-bold text-paper">
+        <p role="alert" className="w-full rounded-sm bg-red px-3 py-2 font-bold text-ink">
           The last calendar sync failed: {calendar.last_error}
         </p>
       ) : null}
@@ -83,7 +100,7 @@ function CalendarStrip({ calendar }: { calendar: CalendarView }) {
   );
 }
 
-function MeetingList({ autoJoin }: { autoJoin: boolean }) {
+export function MeetingList({ ready }: { ready: boolean }) {
   const meetings = useQuery(listCalendarMeetingsOptions());
   if (meetings.isPending) {
     return <LoadingPanel label="Lining up meetings" />;
@@ -98,47 +115,43 @@ function MeetingList({ autoJoin }: { autoJoin: boolean }) {
       </Panel>
     );
   }
-  const days = Map.groupBy(meetings.data, (meeting) => dayKey(meeting.starts_at));
   return (
     <div className="space-y-6">
-      {[...days.values()].map((day) => (
-        <section key={dayKey(day[0]?.starts_at ?? "")} className="space-y-3">
-          <h2 className="text-lg">{dayLabel(day[0]?.starts_at ?? "")}</h2>
-          <ul className="space-y-3">
-            {day.map((meeting, index) => (
-              <MeetingRow
-                key={meeting.event_id}
-                meeting={meeting}
-                autoJoin={autoJoin}
-                index={index}
-              />
-            ))}
-          </ul>
-        </section>
-      ))}
+      {byDay(meetings.data).map(([first, ...rest]) =>
+        first ? (
+          <section key={first.starts_at} className="space-y-3">
+            <h2 className="text-lg">{dayLabel(first.starts_at)}</h2>
+            <ul className="space-y-3">
+              {[first, ...rest].map((meeting, index) => (
+                <MeetingRow key={meeting.event_id} meeting={meeting} ready={ready} index={index} />
+              ))}
+            </ul>
+          </section>
+        ) : null,
+      )}
     </div>
   );
 }
 
 export function MeetingRow({
   meeting,
-  autoJoin,
+  ready,
   index,
 }: {
   meeting: CalendarMeetingView;
-  autoJoin: boolean;
+  ready: boolean;
   index: number;
 }) {
   const queryClient = useQueryClient();
   const refresh = () => queryClient.invalidateQueries({ queryKey: listCalendarMeetingsQueryKey() });
   const skip = useMutation({ ...skipCalendarMeetingMutation(), onSuccess: refresh });
   const unskip = useMutation({ ...unskipCalendarMeetingMutation(), onSuccess: refresh });
-  const status = meetingStatus(meeting, autoJoin);
+  const status = meetingStatus(meeting, ready);
   const path = { path: { event_id: meeting.event_id } };
   const failed = skip.error ?? unskip.error;
   return (
     <li
-      className="comic-panel motion-safe:animate-slide flex flex-wrap items-center gap-x-4 gap-y-2 p-4"
+      className="comic-panel flex flex-wrap items-center gap-x-4 gap-y-2 p-4 motion-safe:animate-slide"
       style={{ animationDelay: `${index * 0.06}s` }}
     >
       <span className="w-32 font-mono text-sm font-bold">
@@ -148,7 +161,7 @@ export function MeetingRow({
         <p className="font-bold">{meeting.title}</p>
         {status.detail ? <p className="text-sm text-muted-foreground">{status.detail}</p> : null}
         {failed ? (
-          <p role="alert" className="text-sm font-bold text-red">
+          <p role="alert" className="text-sm font-bold text-red-text">
             {asApiError(failed).message}
           </p>
         ) : null}

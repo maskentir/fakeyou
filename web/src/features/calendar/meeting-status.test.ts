@@ -31,10 +31,11 @@ describe("meetingStatus", () => {
   });
 
   it("explains why a meeting needs setup", () => {
-    expect(meetingStatus({ ...MEETING, outcome: "no_join_profile" }, true)).toMatchObject({
+    expect(meetingStatus({ ...MEETING, outcome: "no_join_profile" }, false)).toMatchObject({
       label: "Needs setup",
       detail: "The twin has no join profile yet.",
     });
+    expect(meetingStatus({ ...MEETING, outcome: "no_join_profile" }, true).label).toBe("Will join");
   });
 
   it("cannot skip a meeting the twin is already in", () => {

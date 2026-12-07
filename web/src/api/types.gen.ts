@@ -1182,6 +1182,10 @@ export type LineageSuggestionView = {
 export type MeView = {
     account: AccountView;
     /**
+     * Meeting Language
+     */
+    meeting_language: 'id' | 'en';
+    /**
      * Twins
      */
     twins: Array<TwinView>;

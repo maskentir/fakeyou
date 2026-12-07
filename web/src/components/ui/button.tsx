@@ -4,7 +4,7 @@ import { cn } from "cn"
 import { Slot } from "radix-ui"
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-md border-[3px] border-ink font-display text-sm tracking-wide whitespace-nowrap uppercase shadow-comic-sm transition-[transform,box-shadow] duration-150 motion-reduce:transition-none ease-(--ease-kinetic) outline-none select-none hover:-translate-x-px hover:-translate-y-px hover:shadow-comic focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-x-[3px] active:translate-y-[3px] active:shadow-none disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-md border-[3px] border-ink font-display text-sm tracking-wide whitespace-nowrap uppercase shadow-comic-sm transition-[transform,box-shadow] duration-150 motion-reduce:transition-none ease-(--ease-kinetic) outline-none select-none hover:-translate-x-px hover:-translate-y-px hover:shadow-comic focus-visible:ring-3 focus-visible:ring-ring active:translate-x-[3px] active:translate-y-[3px] active:shadow-none disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -13,7 +13,7 @@ const buttonVariants = cva(
         secondary: "bg-ink text-lime",
         ghost:
           "border-transparent bg-transparent shadow-none hover:translate-0 hover:bg-shade hover:shadow-none active:translate-0",
-        destructive: "bg-red text-paper",
+        destructive: "bg-red text-ink",
         link: "border-transparent bg-transparent text-ink underline-offset-4 shadow-none hover:translate-0 hover:underline hover:shadow-none active:translate-0",
       },
       size: {
