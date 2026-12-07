@@ -17,7 +17,7 @@ from fakeyou.config.identifiers import parse_session_id
 from fakeyou.config.settings import Settings
 from fakeyou.db.jobs import JobQueue
 from fakeyou.debrief.debrief import DebriefStatus, debrief_report_status, read_debrief
-from fakeyou.debrief.debrief_schema import DebriefValidationError
+from fakeyou.debrief.debrief_schema import DebriefReport, DebriefValidationError
 from fakeyou.observability.journal import journal_path
 from fakeyou.observability.report import build_session_report, read_journal_with_corrupt
 from fakeyou.observability.scorecard import score_session
@@ -52,7 +52,9 @@ class DebriefView(BaseModel):
     status: DebriefStatus
     review_status: Literal["unreviewed"]
     cached: bool
-    report: dict[str, Any] | None
+    report: DebriefReport | None
+    record_available: bool
+    writing: bool
 
 
 def _settings(request: Request) -> Settings:
@@ -79,9 +81,15 @@ async def _owned_snapshot(
     return snapshot
 
 
-def _served_report(record_path: Path) -> dict[str, Any] | None:
+def _record_path(request: Request, meeting_id: str) -> Path:
+    return meeting_record_path(
+        _settings(request).paths.record_dir, parse_session_id(meeting_id, field="meeting_id")
+    )
+
+
+def _served_report(record_path: Path) -> DebriefReport | None:
     try:
-        return read_debrief(record_path).model_dump(mode="json")
+        return read_debrief(record_path)
     except DebriefValidationError:
         return None
 
@@ -109,6 +117,10 @@ async def submit_debrief(
     queue: Annotated[JobQueue | None, Depends(queued_jobs)],
 ) -> DebriefQueued:
     jobs = require_jobs(queue)
+    if not _record_path(request, meeting_id).is_file():
+        raise FakeYouError(ErrorCode.DEBRIEF_RECORD_MISSING)
+    if await jobs.debrief_in_flight(meeting_id):
+        return DebriefQueued(meeting_id=meeting_id, status="queued")
     await spender.spend("debrief")
     await stage_overrides(_overrides(request), meeting_id, request.headers)
     await jobs.defer_debrief(meeting_id=meeting_id, force=payload.force)
@@ -120,17 +132,17 @@ async def read_debrief_artifact(
     meeting_id: str,
     request: Request,
     _snapshot: _Owned,
+    queue: Annotated[JobQueue | None, Depends(queued_jobs)],
 ) -> DebriefView:
-    record_path = meeting_record_path(
-        _settings(request).paths.record_dir,
-        parse_session_id(meeting_id, field="meeting_id"),
-    )
+    record_path = _record_path(request, meeting_id)
     report = _served_report(record_path)
     return DebriefView(
         status=debrief_report_status(record_path),
         review_status="unreviewed",
         cached=report is not None,
         report=report,
+        record_available=record_path.is_file(),
+        writing=queue is not None and await queue.debrief_in_flight(meeting_id),
     )
 
 

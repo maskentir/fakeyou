@@ -158,7 +158,17 @@ export function MeetingRow({
         {timeRange(meeting.starts_at, meeting.ends_at)}
       </span>
       <div className="min-w-48 flex-1">
-        <p className="font-bold">{meeting.title}</p>
+        {meeting.meeting_id ? (
+          <Link
+            to="/meetings/$meetingId"
+            params={{ meetingId: meeting.meeting_id }}
+            className="font-bold underline underline-offset-4"
+          >
+            {meeting.title}
+          </Link>
+        ) : (
+          <p className="font-bold">{meeting.title}</p>
+        )}
         {status.detail ? <p className="text-sm text-muted-foreground">{status.detail}</p> : null}
         {status.code ? (
           <p className="font-mono text-xs text-muted-foreground">Code: {status.code}</p>

@@ -416,6 +416,7 @@ async def test_session_responses_carry_no_paths_or_settings(api: ApiHarness) -> 
     body = created.json()
     assert set(body) == {
         "meeting_id",
+        "title",
         "phase",
         "desired_state",
         "snapshot_sha256",

@@ -2,7 +2,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
+  createRoute,
   createRouter,
+  Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
 import { render } from "@testing-library/react";
@@ -44,9 +46,18 @@ export function renderWithQueries(ui: ReactNode, queryClient = testQueryClient()
   return render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>);
 }
 
+export const MEETINGS_MARKER = "meetings list";
+
 export async function renderInRouter(ui: ReactNode, queryClient = testQueryClient()) {
+  const root = createRootRoute({ component: Outlet });
+  const page = createRoute({ getParentRoute: () => root, path: "/", component: () => ui });
+  const meetings = createRoute({
+    getParentRoute: () => root,
+    path: "/meetings",
+    component: () => <p>{MEETINGS_MARKER}</p>,
+  });
   const router = createRouter({
-    routeTree: createRootRoute({ component: () => ui }),
+    routeTree: root.addChildren([page, meetings]),
     history: createMemoryHistory(),
   });
   await router.load();

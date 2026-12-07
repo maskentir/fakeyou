@@ -74,6 +74,18 @@ email (`gmail.com`, or a Workspace domain equal to the email's). An admin accoun
 needs a Google-managed email, on every sign-in, so a consumer Google account opened on a
 company address cannot act as an admin. The last admin cannot lose the admin flag.
 
+## Sessions, live events and debriefs
+
+A session may carry a `title`; calendar sessions take the event's title (blank and
+"Untitled" events have none). `GET /v1/sessions/{id}/events` streams a `phase_changed`
+event each time the worker stores a phase (joining, lobby, admitted, active, leaving and
+the terminal phase), then `session_ended`. `GET /v1/sessions/{id}/debrief` reports
+whether the meeting record still exists (`record_available`) and whether a debrief job is
+queued or running (`writing`). `POST /v1/sessions/{id}/debriefs` answers
+`debrief.record_missing` without spending the daily debrief allowance when no record was
+kept, and returns `queued` without queueing or charging again while a debrief for that
+meeting is already queued or running, such as the one a finished meeting queues itself.
+
 ## Decision register and decision lineage
 
 The decision register lists what meeting debriefs recorded: decision claims,

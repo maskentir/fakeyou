@@ -7,6 +7,7 @@ from pydantic import (
     ConfigDict,
     Field,
     PlainSerializer,
+    StringConstraints,
     ValidationError,
     model_validator,
 )
@@ -67,11 +68,18 @@ class BriefDocument(BaseModel):
         return MeetingBrief.model_validate({**self.model_dump(), "meeting_id": meeting_id})
 
 
+MEETING_TITLE_LENGTH = 300
+MeetingTitle = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MEETING_TITLE_LENGTH)
+]
+
+
 class SessionCreate(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
     link: str
     meeting_id: str | None = None
+    title: MeetingTitle | None = None
     owner_id: str
     twin_id: str
     twin_name: str | None = None
@@ -142,9 +150,20 @@ class JoinProfile(BaseModel):
             raise FakeYouError(ErrorCode.TWIN_JOIN_PROFILE_STALE, twin_id=twin_id) from None
 
     def request_for(
-        self, *, link: str, meeting_id: str | None, owner_id: str, twin_id: str
+        self,
+        *,
+        link: str,
+        meeting_id: str | None,
+        owner_id: str,
+        twin_id: str,
+        title: str | None = None,
     ) -> SessionCreate:
-        fields = {**self.model_dump(mode="json"), "link": link, "meeting_id": meeting_id}
+        fields = {
+            **self.model_dump(mode="json"),
+            "link": link,
+            "meeting_id": meeting_id,
+            "title": title,
+        }
         return SessionCreate.model_validate({**fields, "owner_id": owner_id, "twin_id": twin_id})
 
 
@@ -153,6 +172,7 @@ class SessionSnapshot(BaseModel):
 
     link: str
     meeting_id: str
+    title: MeetingTitle | None = None
     owner_id: str
     twin_id: str
     twin_name: str | None = None
@@ -210,6 +230,7 @@ class SessionView(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
     meeting_id: str
+    title: str | None = None
     phase: PublicPhase
     desired_state: DesiredState
     snapshot_sha256: str

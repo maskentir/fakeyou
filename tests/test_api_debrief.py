@@ -16,7 +16,14 @@ from tests._debrief_support import AT as RECORD_AT
 from tests._debrief_support import report_for
 from tests.test_api_memory import MemoryHarness
 
-NO_REPORT = {"status": "missing", "review_status": "unreviewed", "cached": False, "report": None}
+NO_REPORT = {
+    "status": "missing",
+    "review_status": "unreviewed",
+    "cached": False,
+    "report": None,
+    "record_available": False,
+    "writing": False,
+}
 
 
 @pytest.fixture
@@ -68,11 +75,40 @@ async def test_submit_debrief_defers_the_job_in_postgres(
     api: MemoryHarness, *, force: bool
 ) -> None:
     api.seed_session("m-1")
+    _seed_record(api, "m-1")
     response = await api.post("/v1/sessions/m-1/debriefs", json={"force": force})
     assert response.status_code == 202
     assert response.json() == {"meeting_id": "m-1", "status": "queued"}
     [queued] = await api.jobs.jobs_for("debrief_meeting")
     assert queued.args == {"meeting_id": "m-1", "force": force}
+
+
+async def test_a_meeting_without_a_record_is_refused_before_any_quota_is_spent(
+    api: MemoryHarness,
+) -> None:
+    api.seed_session("m-1")
+
+    response = await api.post("/v1/sessions/m-1/debriefs", json={"force": False})
+
+    assert response.json()["error"]["code"] == "debrief.record_missing"
+    assert await api.jobs.jobs_for("debrief_meeting") == []
+    assert api.accounts.usage == {}
+
+
+async def test_a_debrief_already_being_written_is_not_queued_or_charged_twice(
+    api: MemoryHarness,
+) -> None:
+    api.seed_session("m-1")
+    _seed_record(api, "m-1")
+
+    first = await api.post("/v1/sessions/m-1/debriefs", json={"force": False})
+    second = await api.post("/v1/sessions/m-1/debriefs", json={"force": False})
+    view = (await api.get("/v1/sessions/m-1/debrief")).json()
+
+    assert (first.status_code, second.status_code) == (202, 202)
+    assert len(await api.jobs.jobs_for("debrief_meeting")) == 1
+    assert sum(api.accounts.usage.values()) == 1
+    assert (view["writing"], view["record_available"]) == (True, True)
 
 
 async def test_submit_debrief_requires_the_force_flag(api: MemoryHarness) -> None:
@@ -117,6 +153,8 @@ async def test_unparseable_debrief_artifact_serves_a_null_report(api: MemoryHarn
         "review_status": "unreviewed",
         "cached": False,
         "report": None,
+        "record_available": True,
+        "writing": False,
     }
 
 

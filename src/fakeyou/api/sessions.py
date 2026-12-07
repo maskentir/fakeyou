@@ -110,6 +110,7 @@ async def _owned_session(
 def _view(snapshot: SessionSnapshot, status: SessionStatus) -> SessionView:
     return SessionView(
         meeting_id=snapshot.meeting_id,
+        title=snapshot.title,
         phase=status.phase,
         desired_state=status.desired_state,
         snapshot_sha256=snapshot.snapshot_sha256,

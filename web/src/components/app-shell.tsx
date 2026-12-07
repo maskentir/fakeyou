@@ -9,6 +9,7 @@ import { Wordmark } from "./wordmark";
 
 const NAVIGATION = [
   { to: "/", label: "Upcoming" },
+  { to: "/meetings", label: "Meetings" },
   { to: "/setup", label: "Setup" },
 ] as const;
 
@@ -30,7 +31,7 @@ export function AppShell({ me, children }: { me: MeView; children: ReactNode }) 
               <Link
                 key={item.to}
                 to={item.to}
-                activeOptions={{ exact: true, includeSearch: false }}
+                activeOptions={{ exact: item.to === "/", includeSearch: false }}
                 className="rounded-sm px-2.5 py-1 font-mono text-sm font-bold tracking-wider uppercase hover:bg-shade data-[status=active]:bg-ink data-[status=active]:text-lime"
               >
                 {item.label}

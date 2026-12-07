@@ -28,6 +28,9 @@ class QueuedJob:
     args: dict[str, Any]
 
 
+IN_FLIGHT = ("todo", "doing")
+
+
 class JobQueue:
     def __init__(self, app: App) -> None:
         self._app = app
@@ -70,6 +73,16 @@ class JobQueue:
             DEBRIEF_TASK, queue=DEBRIEF_QUEUE, lock=f"debrief:{meeting_id}"
         )
         return await task.defer_async(meeting_id=meeting_id, force=force)
+
+    async def debrief_in_flight(self, meeting_id: str) -> bool:
+        await self.open()
+        for status in IN_FLIGHT:
+            jobs = await self._app.job_manager.list_jobs_async(
+                task=DEBRIEF_TASK, lock=f"debrief:{meeting_id}", status=status
+            )
+            if any(True for _job in jobs):
+                return True
+        return False
 
     async def defer_lineage(self, *, meeting_id: str) -> int:
         await self.open()

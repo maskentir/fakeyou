@@ -295,6 +295,40 @@ export type CuratedComparison = {
 };
 
 /**
+ * DebriefItem
+ */
+export type DebriefItem = {
+    /**
+     * Approval Claim
+     */
+    approval_claim?: boolean | null;
+    /**
+     * Assignee Claim
+     */
+    assignee_claim?: string | null;
+    /**
+     * Due Text
+     */
+    due_text?: string | null;
+    /**
+     * Evidence
+     */
+    evidence: Array<EvidenceRef>;
+    /**
+     * Kind
+     */
+    kind: 'decision_claim' | 'proposal' | 'action_item' | 'open_question' | 'owner_decision';
+    /**
+     * Status
+     */
+    status: 'stated' | 'proposed' | 'needs_owner' | 'uncertain';
+    /**
+     * Text
+     */
+    text: string;
+};
+
+/**
  * DebriefQueued
  */
 export type DebriefQueued = {
@@ -306,6 +340,88 @@ export type DebriefQueued = {
      * Status
      */
     status: 'queued';
+};
+
+/**
+ * DebriefReport
+ */
+export type DebriefReport = {
+    /**
+     * Chunk Count
+     */
+    chunk_count: number;
+    /**
+     * Context Sha256
+     */
+    context_sha256: string | null;
+    /**
+     * Correction Sha256
+     */
+    correction_sha256?: string | null;
+    /**
+     * Evidence Sources
+     */
+    evidence_sources: Array<EvidenceSource>;
+    /**
+     * Findings
+     */
+    findings: Array<ObjectiveFinding>;
+    /**
+     * Generated At
+     */
+    generated_at: string;
+    /**
+     * Items
+     */
+    items: Array<DebriefItem>;
+    /**
+     * Meeting Id
+     */
+    meeting_id: string;
+    /**
+     * Model
+     */
+    model: string;
+    /**
+     * Owner Id
+     */
+    owner_id: string;
+    /**
+     * Owner Model Proposals
+     */
+    owner_model_proposals?: Array<OwnerModelProposal>;
+    /**
+     * Provider
+     */
+    provider: string;
+    /**
+     * Record Sha256
+     */
+    record_sha256: string;
+    /**
+     * Review Status
+     */
+    review_status: 'unreviewed';
+    /**
+     * Schema Version
+     */
+    schema_version: 'meeting_debrief/v1';
+    /**
+     * Source Count
+     */
+    source_count: number;
+    /**
+     * Source Limitations
+     */
+    source_limitations: Array<string>;
+    /**
+     * Status
+     */
+    status: 'completed';
+    /**
+     * Twin Id
+     */
+    twin_id: string;
 };
 
 /**
@@ -327,11 +443,10 @@ export type DebriefView = {
      */
     cached: boolean;
     /**
-     * Report
+     * Record Available
      */
-    report: {
-        [key: string]: unknown;
-    } | null;
+    record_available: boolean;
+    report: DebriefReport | null;
     /**
      * Review Status
      */
@@ -340,6 +455,10 @@ export type DebriefView = {
      * Status
      */
     status: 'available' | 'source_expired' | 'stale' | 'missing' | 'invalid';
+    /**
+     * Writing
+     */
+    writing: boolean;
 };
 
 /**
@@ -591,6 +710,46 @@ export type DigestRelationView = {
      * Source
      */
     source: 'owner_curated' | 'owner_accepted' | 'machine_suggested';
+};
+
+/**
+ * EvidenceRef
+ */
+export type EvidenceRef = {
+    /**
+     * Entry Id
+     */
+    entry_id: string;
+    /**
+     * Quote
+     */
+    quote: string;
+};
+
+/**
+ * EvidenceSource
+ */
+export type EvidenceSource = {
+    /**
+     * At
+     */
+    at: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Kind
+     */
+    kind: 'participant' | 'twin' | 'screen' | 'chat';
+    /**
+     * Participant Id
+     */
+    participant_id: string;
+    /**
+     * Text
+     */
+    text: string;
 };
 
 /**
@@ -1232,6 +1391,24 @@ export type MemoryInitView = {
 };
 
 /**
+ * ObjectiveFinding
+ */
+export type ObjectiveFinding = {
+    /**
+     * Evidence
+     */
+    evidence: Array<EvidenceRef>;
+    /**
+     * Objective Id
+     */
+    objective_id: string;
+    /**
+     * Status
+     */
+    status: 'addressed' | 'open' | 'uncertain';
+};
+
+/**
  * OwnerModelImportBody
  */
 export type OwnerModelImportBody = {
@@ -1291,6 +1468,28 @@ export type OwnerModelItemBody = {
      * Valid At
      */
     valid_at?: string | null;
+};
+
+/**
+ * OwnerModelProposal
+ */
+export type OwnerModelProposal = {
+    /**
+     * Evidence
+     */
+    evidence: Array<EvidenceRef>;
+    /**
+     * Kind
+     */
+    kind: 'position' | 'preference' | 'decision_rule' | 'style_example' | 'fact';
+    /**
+     * Statement
+     */
+    statement: string;
+    /**
+     * Topic
+     */
+    topic: string;
 };
 
 /**
@@ -1652,6 +1851,10 @@ export type SessionCreate = {
      */
     profile_name?: string | null;
     /**
+     * Title
+     */
+    title?: string | null;
+    /**
      * Twin Id
      */
     twin_id: string;
@@ -1701,6 +1904,10 @@ export type SessionView = {
      * Terminal Reason
      */
     terminal_reason?: 'infra_failure' | 'browser_failure' | 'audio_failure' | 'conversation_failure' | 'stopped_by_owner' | 'left_by_owner' | 'denied_by_host' | 'removed_by_host' | 'ended_by_host' | 'blocked_by_platform' | 'lobby_timeout_reached' | 'duration_limit_reached' | 'alone_limit_reached' | 'left_by_participant' | null;
+    /**
+     * Title
+     */
+    title?: string | null;
     /**
      * Trace Id
      */

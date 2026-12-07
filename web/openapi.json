@@ -523,6 +523,88 @@
         "title": "CuratedComparison",
         "type": "object"
       },
+      "DebriefItem": {
+        "additionalProperties": false,
+        "properties": {
+          "approval_claim": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Claim"
+          },
+          "assignee_claim": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Claim"
+          },
+          "due_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Text"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceRef"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Evidence",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "decision_claim",
+              "proposal",
+              "action_item",
+              "open_question",
+              "owner_decision"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "stated",
+              "proposed",
+              "needs_owner",
+              "uncertain"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "status",
+          "evidence"
+        ],
+        "title": "DebriefItem",
+        "type": "object"
+      },
       "DebriefQueued": {
         "additionalProperties": false,
         "properties": {
@@ -541,6 +623,156 @@
           "status"
         ],
         "title": "DebriefQueued",
+        "type": "object"
+      },
+      "DebriefReport": {
+        "additionalProperties": false,
+        "properties": {
+          "chunk_count": {
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Chunk Count",
+            "type": "integer"
+          },
+          "context_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Sha256"
+          },
+          "correction_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correction Sha256"
+          },
+          "evidence_sources": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceSource"
+            },
+            "title": "Evidence Sources",
+            "type": "array"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/ObjectiveFinding"
+            },
+            "maxItems": 40,
+            "title": "Findings",
+            "type": "array"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DebriefItem"
+            },
+            "maxItems": 100,
+            "title": "Items",
+            "type": "array"
+          },
+          "meeting_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "model": {
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "owner_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "owner_model_proposals": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/OwnerModelProposal"
+            },
+            "maxItems": 20,
+            "title": "Owner Model Proposals",
+            "type": "array"
+          },
+          "provider": {
+            "minLength": 1,
+            "title": "Provider",
+            "type": "string"
+          },
+          "record_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Record Sha256",
+            "type": "string"
+          },
+          "review_status": {
+            "const": "unreviewed",
+            "title": "Review Status",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": "meeting_debrief/v1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "source_count": {
+            "minimum": 0.0,
+            "title": "Source Count",
+            "type": "integer"
+          },
+          "source_limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Limitations",
+            "type": "array"
+          },
+          "status": {
+            "const": "completed",
+            "title": "Status",
+            "type": "string"
+          },
+          "twin_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+            "title": "Twin Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "owner_id",
+          "twin_id",
+          "meeting_id",
+          "record_sha256",
+          "context_sha256",
+          "generated_at",
+          "provider",
+          "model",
+          "source_count",
+          "chunk_count",
+          "status",
+          "review_status",
+          "items",
+          "findings",
+          "evidence_sources",
+          "source_limitations"
+        ],
+        "title": "DebriefReport",
         "type": "object"
       },
       "DebriefSubmit": {
@@ -564,17 +796,19 @@
             "title": "Cached",
             "type": "boolean"
           },
+          "record_available": {
+            "title": "Record Available",
+            "type": "boolean"
+          },
           "report": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/DebriefReport"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Report"
+            ]
           },
           "review_status": {
             "const": "unreviewed",
@@ -591,13 +825,19 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "writing": {
+            "title": "Writing",
+            "type": "boolean"
           }
         },
         "required": [
           "status",
           "review_status",
           "cached",
-          "report"
+          "report",
+          "record_available",
+          "writing"
         ],
         "title": "DebriefView",
         "type": "object"
@@ -1060,6 +1300,70 @@
           "later"
         ],
         "title": "DigestRelationView",
+        "type": "object"
+      },
+      "EvidenceRef": {
+        "additionalProperties": false,
+        "properties": {
+          "entry_id": {
+            "minLength": 1,
+            "title": "Entry Id",
+            "type": "string"
+          },
+          "quote": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Quote",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry_id",
+          "quote"
+        ],
+        "title": "EvidenceRef",
+        "type": "object"
+      },
+      "EvidenceSource": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "id": {
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "participant",
+              "twin",
+              "screen",
+              "chat"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "participant_id": {
+            "title": "Participant Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "kind",
+          "participant_id",
+          "at"
+        ],
+        "title": "EvidenceSource",
         "type": "object"
       },
       "ForgetMeeting": {
@@ -2151,6 +2455,40 @@
         "title": "MemoryInitView",
         "type": "object"
       },
+      "ObjectiveFinding": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceRef"
+            },
+            "maxItems": 10,
+            "title": "Evidence",
+            "type": "array"
+          },
+          "objective_id": {
+            "pattern": "^(objective|question):[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+            "title": "Objective Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "addressed",
+              "open",
+              "uncertain"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "objective_id",
+          "status",
+          "evidence"
+        ],
+        "title": "ObjectiveFinding",
+        "type": "object"
+      },
       "OwnerModelImportBody": {
         "additionalProperties": false,
         "properties": {
@@ -2286,6 +2624,51 @@
           "statement"
         ],
         "title": "OwnerModelItemBody",
+        "type": "object"
+      },
+      "OwnerModelProposal": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceRef"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Evidence",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "position",
+              "preference",
+              "decision_rule",
+              "style_example",
+              "fact"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "statement": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Statement",
+            "type": "string"
+          },
+          "topic": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "topic",
+          "statement",
+          "evidence"
+        ],
+        "title": "OwnerModelProposal",
         "type": "object"
       },
       "OwnerModelRevisionView": {
@@ -2957,6 +3340,19 @@
             ],
             "title": "Profile Name"
           },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
           "twin_id": {
             "title": "Twin Id",
             "type": "string"
@@ -3071,6 +3467,17 @@
               }
             ],
             "title": "Terminal Reason"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           },
           "trace_id": {
             "anyOf": [
