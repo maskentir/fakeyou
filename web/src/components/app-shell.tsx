@@ -27,7 +27,10 @@ export function AppShell({ me, children }: { me: MeView; children: ReactNode }) 
           <Link to="/" aria-label="FakeYou home">
             <Wordmark />
           </Link>
-          <nav className="order-last flex w-full flex-wrap gap-1 sm:order-none sm:w-auto" aria-label="Main">
+          <nav
+            className="order-last flex w-full flex-wrap gap-1 sm:order-none sm:w-auto"
+            aria-label="Main"
+          >
             {NAVIGATION.map((item) => (
               <Link
                 key={item.to}
