@@ -115,8 +115,10 @@ with a personal token are not checked.
 
 Every account except an admin works within `FAKEYOU_LIMITS__*`: at most
 `TWINS_PER_ACCOUNT` active twins, `LIVE_MEETINGS_PER_ACCOUNT` meetings joined at once and
-`LIVE_MINUTES_PER_DAY` minutes in meetings per UTC day (a new session is refused under one
-minute left and otherwise ends when the day's minutes run out),
+`LIVE_MINUTES_PER_DAY` minutes in meetings per UTC day. Joining reserves time: a meeting
+that ended counts from admission to its end, one in progress or still waiting counts for
+its whole duration, and a join with under a minute left is refused; otherwise the session
+is capped to what is left, also when a crashed session is recovered,
 and per UTC day at most `MEETINGS_PER_DAY` new sessions, `DEBRIEFS_PER_DAY` debriefs,
 `ANSWERS_PER_DAY` decision answers, `LINEAGE_RUNS_PER_DAY` lineage and approval-flag runs,
 `INGESTIONS_PER_DAY` memory ingestions and `REEMBEDS_PER_DAY` re-embeddings. The daily

@@ -1,6 +1,5 @@
 import asyncio
 from collections.abc import AsyncIterator
-from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -10,7 +9,8 @@ from fakeyou.api.ratelimit import FailedSignIns
 from fakeyou.catalog.errors import FakeYouError
 from fakeyou.config.settings import Settings
 from fakeyou.db.accounts import AccountStore, NewAccount
-from fakeyou.db.session_status import PhaseUpdate, SessionStatusStore
+from fakeyou.db.session_status import LiveWindow, PhaseUpdate, SessionStatusStore
+from tests._session_status_fakes import generous_limits
 from tests.test_api_sessions import SESSION_PAYLOAD, ApiHarness
 
 TODAY = datetime(2026, 12, 7, tzinfo=UTC).date()
@@ -156,26 +156,45 @@ async def test_a_daily_allowance_is_spent_atomically_per_day_and_kind(
     assert (other_kind, tomorrow) == (True, True)
 
 
-async def test_live_minutes_cap_new_sessions_and_their_length(api: ApiHarness) -> None:
+async def test_live_minutes_are_reserved_at_join_and_refused_once_spent(
+    api: ApiHarness,
+) -> None:
     api.settings.limits.live_minutes_per_day = 10
     now = datetime.now(UTC)
     await api.status.create("earlier", "demo_owner", now, payload={})
     await api.status.desire("earlier", "joined", now)
     await api.status.record_phase("earlier", PhaseUpdate("admitted", now - timedelta(minutes=8)))
-
-    capped = await api.post("/v1/sessions", json=_meeting("m-1"))
-    stored = await api.store.load("m-1")
-    await api.status.record_phase("earlier", PhaseUpdate("active", now))
-    api.status.rows["earlier"] = replace(
-        api.status.rows["earlier"], admitted_at=now - timedelta(minutes=9, seconds=30)
+    await api.status.record_phase(
+        "earlier", PhaseUpdate("ended", now, terminal_reason="ended_by_host")
     )
+
+    first = (await api.post("/v1/sessions", json=_meeting("m-1"))).json()["meeting_id"]
+    joined = await api.post(f"/v1/sessions/{first}/join")
+    capped = await api.status.get(first)
     refused = await api.post("/v1/sessions", json=_meeting("m-2"))
 
-    assert capped.status_code == 201
-    assert stored is not None
-    assert stored.duration is not None
-    assert 115 <= stored.duration <= 120
+    assert joined.status_code == 202
+    assert capped is not None
+    assert capped.live_seconds_cap is not None
+    assert 115 <= capped.live_seconds_cap <= 120
     assert refused.json()["error"]["message"] == "account limit reached: 10 live minutes per day"
+
+
+async def test_sessions_created_early_cannot_all_join_past_the_daily_minutes(
+    api: ApiHarness,
+) -> None:
+    api.settings.limits.live_minutes_per_day = 3
+    api.settings.limits.live_meetings_per_account = 5
+    created = [
+        (await api.post("/v1/sessions", json=_meeting(f"m-{index}"))).json()["meeting_id"]
+        for index in range(2)
+    ]
+
+    first = await api.post(f"/v1/sessions/{created[0]}/join")
+    second = await api.post(f"/v1/sessions/{created[1]}/join")
+
+    assert first.status_code == 202
+    assert second.json()["error"]["message"] == "account limit reached: 3 live minutes per day"
 
 
 async def test_an_admin_has_no_live_minutes_cap(api: ApiHarness) -> None:
@@ -199,14 +218,15 @@ async def test_an_admin_has_no_live_minutes_cap(api: ApiHarness) -> None:
     assert stored.duration is None
 
 
-async def test_live_seconds_count_today_only_in_postgresql(
+async def test_committed_seconds_count_today_spent_and_reserved_in_postgresql(
     migrated_async_engine: AsyncEngine,
 ) -> None:
     sessions = SessionStatusStore(migrated_async_engine)
     midnight = datetime(2026, 12, 8, tzinfo=UTC)
     now = midnight + timedelta(hours=2)
-    for meeting_id in ("overnight", "ended", "live", "never"):
-        await sessions.create(meeting_id, "rani", midnight - timedelta(hours=2))
+    window = LiveWindow(since=midnight, now=now, default_duration=7200.0)
+    for meeting_id in ("overnight", "ended", "yesterday", "live", "waiting", "never"):
+        await sessions.create(meeting_id, "rani", midnight - timedelta(hours=3))
     await sessions.record_phase("overnight", PhaseUpdate("admitted", midnight - timedelta(hours=1)))
     await sessions.record_phase(
         "overnight",
@@ -219,11 +239,18 @@ async def test_live_seconds_count_today_only_in_postgresql(
             "ended", midnight + timedelta(hours=1, minutes=10), terminal_reason="ended_by_host"
         ),
     )
+    await sessions.record_phase("yesterday", PhaseUpdate("admitted", midnight - timedelta(hours=2)))
+    await sessions.record_phase(
+        "yesterday",
+        PhaseUpdate("ended", midnight - timedelta(hours=1), terminal_reason="ended_by_host"),
+    )
+    await sessions.join_within("live", "rani", generous_limits(5, now), now)
     await sessions.record_phase("live", PhaseUpdate("active", now - timedelta(minutes=5)))
+    await sessions.join_within("waiting", "rani", generous_limits(5, now), now)
 
-    seconds = await sessions.live_seconds("rani", midnight, now)
+    seconds = await sessions.committed_seconds("rani", window)
 
-    assert seconds == pytest.approx((30 + 10 + 5) * 60)
+    assert seconds == pytest.approx((30 + 10) * 60 + 7200 + 7200)
 
 
 async def test_parallel_twin_creates_stop_at_the_cap_in_postgresql(

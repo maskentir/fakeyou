@@ -4,7 +4,7 @@ import logging
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from typing import Protocol
 from uuid import uuid4
@@ -274,7 +274,21 @@ class WorkerConsumer:
         if snapshot is None:
             await self._close(claim, "failed", "infra_failure", "the session snapshot is missing")
             return None
-        return await self._start_join(claim, status, snapshot)
+        duration = self._granted_seconds(status, snapshot)
+        if duration <= 0:
+            detail = "the session's time ran out before it could be recovered"
+            await self._close(claim, "ended", "duration_limit_reached", detail)
+            return None
+        return await self._start_join(claim, status, snapshot, duration)
+
+    def _granted_seconds(self, status: SessionStatus, snapshot: Snapshot) -> float:
+        granted = float(snapshot.duration or self._settings.meeting.session_duration_seconds)
+        if status.live_seconds_cap is not None:
+            granted = min(granted, status.live_seconds_cap)
+        if status.admitted_at is None:
+            return granted
+        ends = status.admitted_at + timedelta(seconds=granted)
+        return (ends - datetime.now(UTC)).total_seconds()
 
     async def _shutdown_session(self) -> None:
         task = self._session_task
@@ -325,7 +339,7 @@ class WorkerConsumer:
             )
 
     async def _start_join(
-        self, claim: _Claim, status: SessionStatus, snapshot: Snapshot
+        self, claim: _Claim, status: SessionStatus, snapshot: Snapshot, duration: float
     ) -> str | None:
         meeting_id = claim.meeting_id
         writer = StatusWriter(self._status, meeting_id, attempt_id=claim.attempt_id)
@@ -346,6 +360,7 @@ class WorkerConsumer:
             join_request_for(snapshot, session_settings, resume=status.phase != "created"),
             on_phase=partial(self._record_live_phase, meeting_id),
             attempt_id=claim.attempt_id,
+            duration=duration,
         )
         task = asyncio.create_task(self._run_session(claim, request))
         self._session_task = task
