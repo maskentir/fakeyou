@@ -24,6 +24,7 @@ from fakeyou.api.google_calendar import GoogleCalendar
 from fakeyou.api.memory import router as memory_router
 from fakeyou.api.owner_model import router as owner_model_router
 from fakeyou.api.ratelimit import FailedSignIns, RateLimiter
+from fakeyou.api.reliability import router as reliability_router
 from fakeyou.api.sessions import router as sessions_router
 from fakeyou.api.sign_in import (
     GOOGLE_PATH,
@@ -204,6 +205,7 @@ def create_app(settings: Settings, deps: ApiDeps | None = None) -> FastAPI:
     app.include_router(sign_in_router)
     app.include_router(accounts_router)
     app.include_router(calendar_router)
+    app.include_router(reliability_router)
 
     if resolved_deps.test_routes:
 

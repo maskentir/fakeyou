@@ -105,6 +105,9 @@ class ApiClient:
         documents: list[dict[str, Any]] = (await self._send(method, path)).json()
         return documents
 
+    async def join_reliability(self, *, days: int) -> dict[str, Any]:
+        return await self._json("GET", "/v1/reliability/joins", params={"days": days})
+
     async def health(self) -> dict[str, Any]:
         return await self._json("GET", "/v1/health")
 

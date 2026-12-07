@@ -175,6 +175,7 @@ The running api serves interactive documentation at `http://127.0.0.1:8000/docs`
 | `GET` `PUT` `DELETE` | `/v1/calendar` | The Google Calendar connection: auto-join and its twin, or forget it |
 | `GET` | `/v1/calendar/meetings` | Upcoming calendar meetings and what auto-join did with each |
 | `POST` | `/v1/calendar/meetings/{event}/skip` | Leave one meeting out, or `/unskip` |
+| `GET` | `/v1/reliability/joins?days=7` | How often and how fast the twin got into meetings |
 | `POST` | `/v1/sessions` | Register a meeting and its persona |
 | `POST` | `/v1/sessions/{id}/join` | Send the twin in |
 | `POST` | `/v1/sessions/{id}/stop` | Stop the twin |
@@ -219,6 +220,7 @@ fakeyou check
 fakeyou memory-init
 fakeyou join https://meet.google.com/abc-defg-hij --meeting-id standup-1 --owner-id local_owner --twin-id local_twin --audio --converse
 fakeyou report --meeting-id standup-1
+fakeyou reliability --days 7
 fakeyou debrief --meeting-id standup-1
 fakeyou brief standup-1 --persona .runtime/audio/persona.json
 fakeyou memory-ingest --meeting-id standup-1

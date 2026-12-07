@@ -288,6 +288,7 @@ modules = [
     "fakeyou.cli.diarize",
     "fakeyou.cli.memory",
     "fakeyou.cli.owner_model",
+    "fakeyou.cli.reliability",
     "fakeyou.cli.replay",
     "fakeyou.cli.sessions",
     "fakeyou.cli.storage",

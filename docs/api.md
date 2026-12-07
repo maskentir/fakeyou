@@ -32,6 +32,18 @@ it for joining. A failed sync is shown as `last_error` on `GET /v1/calendar` and
 after `FAKEYOU_CALENDAR__POLL_SECONDS`. One api replica at a time runs the scheduler (a
 PostgreSQL advisory lock decides which).
 
+## Join reliability
+
+Every session records when a join was first asked for and when the twin was first
+admitted (the `admitted` or `active` phase). `GET /v1/reliability/joins?days=7` (`fakeyou
+reliability --days 7`) reports the account's sessions whose join was asked for in that
+window: `attempts`, `admitted`, `waiting` (not ended, not yet admitted), `withdrawn` (the
+owner stopped or left before admission), `not_admitted` counted by terminal reason (for
+example `lobby_timeout_reached`, `denied_by_host`, `browser_failure`), the
+`admission_rate` (admitted over admitted plus not admitted), and p50/p95 seconds from the
+join request to admission and, for calendar meetings, from the scheduled start to
+admission.
+
 ## Join profiles
 
 `PUT /v1/twins/{id}/join-profile` stores how a twin joins a meeting nobody starts by hand:

@@ -5,7 +5,13 @@ from typing import Any
 
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.db.owner_model import OwnerModelSnapshot, TwinScope
-from fakeyou.db.session_status import DesiredState, PhaseUpdate, SessionStatus
+from fakeyou.db.session_status import (
+    ADMITTED_PHASES,
+    DesiredState,
+    JoinRecord,
+    PhaseUpdate,
+    SessionStatus,
+)
 from fakeyou.foundation.taxonomy import TERMINAL_PHASES
 
 
@@ -25,6 +31,7 @@ class MemorySessionStatus:
         self.payloads: dict[str, dict[str, Any]] = {}
         self.leases: dict[str, str] = {}
         self.expired: set[str] = set()
+        self.scheduled: dict[str, datetime] = {}
         self.renewals = 0
 
     async def create(
@@ -93,7 +100,10 @@ class MemorySessionStatus:
         current = self.rows.get(meeting_id)
         if current is None or current.desired_state == state or current.phase in TERMINAL_PHASES:
             return None
-        updated = replace(current, desired_state=state, updated_at=at)
+        requested = current.join_requested_at
+        if state == "joined" and requested is None:
+            requested = at
+        updated = replace(current, desired_state=state, updated_at=at, join_requested_at=requested)
         self.rows[meeting_id] = updated
         return updated
 
@@ -135,6 +145,8 @@ class MemorySessionStatus:
             detail=change.detail,
             updated_at=change.at,
             attempts=0 if change.phase == "active" else current.attempts,
+            admitted_at=current.admitted_at
+            or (change.at if change.phase in ADMITTED_PHASES else None),
         )
         self.rows[meeting_id] = updated
         return updated
@@ -142,6 +154,25 @@ class MemorySessionStatus:
     async def discard(self, meeting_id: str) -> None:
         self.rows.pop(meeting_id, None)
         self.payloads.pop(meeting_id, None)
+
+    async def join_records(self, owner_id: str, since: datetime) -> list[JoinRecord]:
+        return sorted(
+            (
+                JoinRecord(
+                    meeting_id=status.meeting_id,
+                    join_requested_at=status.join_requested_at,
+                    admitted_at=status.admitted_at,
+                    phase=status.phase,
+                    terminal_reason=status.terminal_reason,
+                    scheduled_at=self.scheduled.get(status.meeting_id),
+                )
+                for status in self.rows.values()
+                if status.owner_id == owner_id
+                and status.join_requested_at is not None
+                and status.join_requested_at >= since
+            ),
+            key=lambda record: record.join_requested_at,
+        )
 
     async def claim(
         self,
