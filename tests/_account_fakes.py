@@ -1,7 +1,7 @@
 import uuid
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.db.accounts import (
@@ -239,6 +239,13 @@ class MemoryAccounts:
             return False
         self.usage[key] = self.usage.get(key, 0) + 1
         return True
+
+    async def usage_on(self, account_id: str, day: date) -> dict[UsageKind, int]:
+        return {
+            cast(UsageKind, kind): count
+            for (owner, spent_on, kind), count in self.usage.items()
+            if owner == account_id and spent_on == day
+        }
 
     async def connect_calendar(
         self, account_id: str, refresh_token: bytes, scopes: str, at: datetime

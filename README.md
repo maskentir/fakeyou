@@ -166,6 +166,7 @@ The running api serves interactive documentation at `http://127.0.0.1:8000/docs`
 | `GET` | `/v1/auth/google/start` | Sign in with Google; `/callback` sets the session cookie |
 | `POST` | `/v1/auth/logout` | End the browser session |
 | `GET` | `/v1/me` | The signed-in account and its twins |
+| `GET` | `/v1/me/usage` | What the account spent today against each daily limit |
 | `GET` `POST` | `/v1/twins` | List or create twins |
 | `DELETE` | `/v1/twins/{id}` | Retire a twin |
 | `GET` `PUT` `DELETE` | `/v1/twins/{id}/join-profile` | How the twin joins meetings it is sent to on its own |

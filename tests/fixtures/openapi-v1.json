@@ -79,6 +79,9 @@
     "/v1/me/credentials": [
       "delete"
     ],
+    "/v1/me/usage": [
+      "get"
+    ],
     "/v1/reliability/joins": [
       "get"
     ],
@@ -248,6 +251,8 @@
     "TwinCreate",
     "TwinView",
     "TypedAssertionView",
+    "UsageItemView",
+    "UsageView",
     "ValidationError"
   ]
 }

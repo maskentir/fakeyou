@@ -64,7 +64,9 @@ exported and forgotten. Retiring a twin stops every session it has not finished,
 re-embedding jobs already queued for it are skipped.
 `POST /v1/twins` mints the twin id. `POST /v1/tokens` returns the token secret once; lists
 show only names and dates. `DELETE /v1/me/credentials` revokes every token and browser
-session of the account, for when a token leaks.
+session of the account, for when a token leaks. `GET /v1/me/usage` reports what the
+account spent today (UTC) against each daily limit; admin accounts are not metered, and
+the view says so.
 
 An admin invites people with `POST /v1/admin/accounts`, which returns a one-time
 `invite_url` valid for seven days; send it to the person. Opening it and signing in with
