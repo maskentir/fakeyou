@@ -21,11 +21,13 @@ describe("DebriefSection", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Write the debrief" }));
 
     expect(await screen.findByText("Move billing to Postgres 19")).toBeTruthy();
-    expect(exchanges).toContainEqual({
-      method: "POST",
-      path: "/v1/sessions/cal_1/debriefs",
-      body: { force: false },
-    });
+    expect(exchanges).toContainEqual(
+      expect.objectContaining({
+        method: "POST",
+        path: "/v1/sessions/cal_1/debriefs",
+        body: { force: false },
+      }),
+    );
     expect(screen.queryByRole("button", { name: "Write the debrief" })).toBeNull();
   });
 

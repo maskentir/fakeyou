@@ -59,11 +59,13 @@ describe("MeetingPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Forget for good" }));
 
     expect(await screen.findByText(MEETINGS_MARKER)).toBeTruthy();
-    expect(exchanges).toContainEqual({
-      method: "POST",
-      path: "/v1/sessions/cal_1/forget",
-      body: { keep_record: false },
-    });
+    expect(exchanges).toContainEqual(
+      expect.objectContaining({
+        method: "POST",
+        path: "/v1/sessions/cal_1/forget",
+        body: { keep_record: false },
+      }),
+    );
   });
 
   it("stays and says what could not be erased", async () => {

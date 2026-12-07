@@ -10,6 +10,7 @@ import { Wordmark } from "./wordmark";
 const NAVIGATION = [
   { to: "/", label: "Upcoming" },
   { to: "/meetings", label: "Meetings" },
+  { to: "/decisions", label: "Decisions" },
   { to: "/setup", label: "Setup" },
 ] as const;
 
@@ -26,13 +27,16 @@ export function AppShell({ me, children }: { me: MeView; children: ReactNode }) 
           <Link to="/" aria-label="FakeYou home">
             <Wordmark />
           </Link>
-          <nav className="order-last flex w-full gap-1 sm:order-none sm:w-auto" aria-label="Main">
+          <nav
+            className="order-last flex w-full flex-wrap gap-1 sm:order-none sm:w-auto"
+            aria-label="Main"
+          >
             {NAVIGATION.map((item) => (
               <Link
                 key={item.to}
                 to={item.to}
                 activeOptions={{ exact: item.to === "/", includeSearch: false }}
-                className="rounded-sm px-2.5 py-1 font-mono text-sm font-bold tracking-wider uppercase hover:bg-shade data-[status=active]:bg-ink data-[status=active]:text-lime"
+                className="rounded-sm px-2 py-1 font-mono text-sm font-bold tracking-wider uppercase hover:bg-shade data-[status=active]:bg-ink data-[status=active]:text-lime"
               >
                 {item.label}
               </Link>
