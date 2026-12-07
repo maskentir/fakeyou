@@ -9,16 +9,21 @@ This page describes the behaviour behind the endpoints.
 ## Accounts, twins and tokens
 
 Every twin belongs to one account. A route that names a twin (`/v1/twins/{id}/...`, a
-session's `twin_id`, chat memory) answers `twin.unknown` (404) when the twin belongs to
-another account, is retired, or does not exist. `POST /v1/twins` mints the twin id;
-retiring a twin keeps its records. `POST /v1/tokens` returns the token secret once;
-lists show only names and dates.
+session's `twin_id`, joining a session, chat memory) answers `twin.unknown` (404) when the
+twin belongs to another account or does not exist. A retired twin refuses new work
+(sessions, joins, owner-model writes, re-embedding) but its owner model can still be read,
+exported and forgotten. Sessions already running when a twin is retired run to their end.
+`POST /v1/twins` mints the twin id. `POST /v1/tokens` returns the token secret once; lists
+show only names and dates. `DELETE /v1/me/credentials` revokes every token and browser
+session of the account, for when a token leaks.
 
-An admin invites people with `POST /v1/admin/accounts`. An invited account binds to the
-first verified Google account that signs in with its email. An admin account binds only
-to a Google-managed email (`gmail.com`, or a Workspace domain equal to the email's), so a
-consumer Google account opened on a company address cannot claim it. An admin cannot
-withdraw their own admin flag.
+An admin invites people with `POST /v1/admin/accounts`, which returns a one-time
+`invite_url` valid for seven days; send it to the person. Opening it and signing in with
+a verified Google account whose email matches the invite binds the account and spends the
+code. Without the code, an existing account binds by email only when Google manages that
+email (`gmail.com`, or a Workspace domain equal to the email's). An admin account always
+needs a Google-managed email, on every sign-in, so a consumer Google account opened on a
+company address cannot act as an admin. The last admin cannot lose the admin flag.
 
 ## Decision register and decision lineage
 

@@ -1,6 +1,6 @@
 import time
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, override
 from urllib.parse import parse_qs, urlsplit
 
@@ -14,7 +14,13 @@ from pydantic import SecretStr, ValidationError
 
 from fakeyou.api.app import ApiDeps, create_app
 from fakeyou.api.auth import SESSION_COOKIE, account_store
-from fakeyou.api.sign_in import SIGN_IN_COOKIE, GoogleIdentity, signed_in_account
+from fakeyou.api.sign_in import (
+    INVITE_COOKIE,
+    SIGN_IN_COOKIE,
+    GoogleIdentity,
+    SignInAttempt,
+    signed_in_account,
+)
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.settings import Settings, SignInSettings
 from fakeyou.db.accounts import Account, NewAccount
@@ -58,8 +64,8 @@ class FakeGoogle:
 async def test_a_first_sign_in_creates_an_account_with_one_twin() -> None:
     accounts = MemoryAccounts()
 
-    account = await signed_in_account(accounts, RANI, AT, open_sign_up=True)
-    again = await signed_in_account(accounts, RANI, AT, open_sign_up=True)
+    account = await signed_in_account(accounts, SignInAttempt(RANI, AT), open_sign_up=True)
+    again = await signed_in_account(accounts, SignInAttempt(RANI, AT), open_sign_up=True)
 
     assert (account.email, account.display_name, account.google_subject) == (
         "rani@example.com",
@@ -75,7 +81,7 @@ async def test_a_closed_sign_up_refuses_an_unknown_google_account() -> None:
     accounts = MemoryAccounts()
 
     with pytest.raises(FakeYouError, match=message_pattern(ErrorCode.AUTH_SIGN_UP_CLOSED)):
-        await signed_in_account(accounts, RANI, AT, open_sign_up=False)
+        await signed_in_account(accounts, SignInAttempt(RANI, AT), open_sign_up=False)
 
     assert await accounts.accounts() == []
 
@@ -101,10 +107,10 @@ class LateAccounts(MemoryAccounts):
 async def test_a_concurrent_first_sign_in_lands_on_the_account_that_won() -> None:
     accounts = LateAccounts()
     accounts.stale_reads = 0
-    winner = await signed_in_account(accounts, RANI, AT, open_sign_up=True)
+    winner = await signed_in_account(accounts, SignInAttempt(RANI, AT), open_sign_up=True)
     accounts.stale_reads = 1
 
-    account = await signed_in_account(accounts, RANI, AT, open_sign_up=True)
+    account = await signed_in_account(accounts, SignInAttempt(RANI, AT), open_sign_up=True)
 
     assert account.account_id == winner.account_id
     assert len(await accounts.accounts()) == 1
@@ -122,7 +128,7 @@ async def test_a_bootstrapped_account_binds_when_google_manages_its_email(
     accounts.seed(NewAccount("hard_owner", email, "Hard Owner", is_admin=True), SEEDED_AT)
     identity = RANI.model_copy(update={"email": email, "hosted_domain": hosted_domain})
 
-    account = await signed_in_account(accounts, identity, AT, open_sign_up=False)
+    account = await signed_in_account(accounts, SignInAttempt(identity, AT), open_sign_up=False)
 
     assert (account.account_id, account.is_admin, account.google_subject) == (
         "hard_owner",
@@ -141,21 +147,77 @@ async def test_an_email_google_does_not_manage_never_claims_an_admin_account() -
     with pytest.raises(
         FakeYouError, match=message_pattern(ErrorCode.AUTH_EMAIL_NOT_GOOGLE_MANAGED)
     ):
-        await signed_in_account(accounts, consumer, AT, open_sign_up=True)
+        await signed_in_account(accounts, SignInAttempt(consumer, AT), open_sign_up=True)
 
     hard_owner = await accounts.account("hard_owner")
     assert hard_owner is not None
     assert hard_owner.google_subject is None
 
 
-async def test_an_invited_account_binds_to_any_verified_google_account_with_its_email() -> None:
+CONSUMER = RANI.model_copy(update={"hosted_domain": None})
+INVITE_DAYS = timedelta(days=7)
+
+
+async def test_an_invite_link_binds_a_google_account_google_does_not_manage() -> None:
     accounts = MemoryAccounts()
-    accounts.seed(NewAccount("partner", "rani@example.com", "Partner"), SEEDED_AT)
-    consumer = RANI.model_copy(update={"hosted_domain": None})
+    invited, secret = await accounts.invite_account(
+        NewAccount("partner", "rani@example.com", "Partner"), SEEDED_AT, INVITE_DAYS
+    )
 
-    account = await signed_in_account(accounts, consumer, AT, open_sign_up=False)
+    account = await signed_in_account(
+        accounts, SignInAttempt(CONSUMER, SEEDED_AT, secret), open_sign_up=False
+    )
 
-    assert (account.account_id, account.google_subject) == ("partner", "google-rani")
+    assert (account.account_id, account.google_subject) == (invited.account_id, "google-rani")
+    assert await accounts.invited_account(secret, SEEDED_AT) is None
+
+
+@pytest.mark.parametrize(
+    ("invite", "at"),
+    [(None, SEEDED_AT), ("fyi_forged", SEEDED_AT), ("real", SEEDED_AT + timedelta(days=8))],
+    ids=["no-invite", "forged-invite", "expired-invite"],
+)
+async def test_an_unproven_claim_on_an_existing_account_is_refused(
+    invite: str | None, at: datetime
+) -> None:
+    accounts = MemoryAccounts()
+    _invited, secret = await accounts.invite_account(
+        NewAccount("partner", "rani@example.com", "Partner"), SEEDED_AT, INVITE_DAYS
+    )
+    presented = secret if invite == "real" else invite
+
+    with pytest.raises(
+        FakeYouError, match=message_pattern(ErrorCode.AUTH_EMAIL_NOT_GOOGLE_MANAGED)
+    ):
+        await signed_in_account(accounts, SignInAttempt(CONSUMER, at, presented), open_sign_up=True)
+
+
+async def test_an_invite_for_another_email_does_not_bind() -> None:
+    accounts = MemoryAccounts()
+    _invited, secret = await accounts.invite_account(
+        NewAccount("partner", "someone@example.com", "Partner"), SEEDED_AT, INVITE_DAYS
+    )
+
+    with pytest.raises(FakeYouError, match=message_pattern(ErrorCode.AUTH_SIGN_UP_CLOSED)):
+        await signed_in_account(
+            accounts, SignInAttempt(CONSUMER, SEEDED_AT, secret), open_sign_up=False
+        )
+
+
+async def test_an_account_promoted_after_binding_cannot_sign_in_without_a_managed_email() -> None:
+    accounts = MemoryAccounts()
+    _invited, secret = await accounts.invite_account(
+        NewAccount("partner", "rani@example.com", "Partner"), SEEDED_AT, INVITE_DAYS
+    )
+    await signed_in_account(
+        accounts, SignInAttempt(CONSUMER, SEEDED_AT, secret), open_sign_up=False
+    )
+    await accounts.set_admin("partner", is_admin=True)
+
+    with pytest.raises(
+        FakeYouError, match=message_pattern(ErrorCode.AUTH_EMAIL_NOT_GOOGLE_MANAGED)
+    ):
+        await signed_in_account(accounts, SignInAttempt(CONSUMER, AT), open_sign_up=False)
 
 
 async def test_an_unverified_email_never_signs_in() -> None:
@@ -163,18 +225,18 @@ async def test_an_unverified_email_never_signs_in() -> None:
     unverified = RANI.model_copy(update={"email_verified": False})
 
     with pytest.raises(FakeYouError, match=message_pattern(ErrorCode.AUTH_EMAIL_UNVERIFIED)):
-        await signed_in_account(accounts, unverified, AT, open_sign_up=True)
+        await signed_in_account(accounts, SignInAttempt(unverified, AT), open_sign_up=True)
 
     assert await accounts.accounts() == []
 
 
 async def test_another_google_identity_cannot_take_over_a_bound_email() -> None:
     accounts = MemoryAccounts()
-    await signed_in_account(accounts, RANI, AT, open_sign_up=True)
+    await signed_in_account(accounts, SignInAttempt(RANI, AT), open_sign_up=True)
     impostor = RANI.model_copy(update={"subject": "google-impostor"})
 
     with pytest.raises(FakeYouError, match=message_pattern(ErrorCode.ACCOUNT_SUBJECT_MISMATCH)):
-        await signed_in_account(accounts, impostor, AT, open_sign_up=True)
+        await signed_in_account(accounts, SignInAttempt(impostor, AT), open_sign_up=True)
 
 
 @pytest.mark.parametrize(
@@ -219,7 +281,7 @@ async def test_the_callback_sets_a_host_only_session_cookie_and_returns_to_the_w
 
     assert response.status_code == 303
     assert response.headers["location"] == WEB_ORIGIN
-    cookie = response.headers["set-cookie"]
+    cookie = response.headers.get_list("set-cookie")[0]
     assert cookie.startswith("__Host-fakeyou_session=fys_")
     for attribute in ("HttpOnly", "Secure", "SameSite=lax", "Max-Age=1209600", "Path=/"):
         assert attribute in cookie
@@ -424,3 +486,30 @@ async def test_a_callback_without_the_sign_in_state_is_refused(settings: Setting
     assert response.status_code == 401
     assert response.json()["error"]["message"] == "Google sign-in failed"
     assert SESSION_COOKIE not in response.headers.get("set-cookie", "")
+
+
+async def test_an_invite_link_carries_its_code_through_google_and_is_spent(
+    settings: Settings,
+) -> None:
+    accounts = MemoryAccounts()
+    invited, secret = await accounts.invite_account(
+        NewAccount("partner", "rani@example.com", "Partner"), datetime.now(UTC), INVITE_DAYS
+    )
+    app = create_app(settings)
+    app.state.google = FakeGoogle(CONSUMER)
+    app.dependency_overrides[account_store] = lambda: accounts
+    async with httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=app), base_url="https://testserver"
+    ) as http:
+        started = await http.get(f"/v1/auth/google/start?invite={secret}")
+        invite_cookie = started.headers["set-cookie"].split(";")[0]
+        callback = await http.get("/v1/auth/google/callback", headers={"Cookie": invite_cookie})
+
+    assert invite_cookie == f"{INVITE_COOKIE}={secret}"
+    assert "path=/v1/auth/google" in started.headers["set-cookie"].lower()
+    assert callback.status_code == 303
+    cookies = callback.headers.get_list("set-cookie")
+    assert any(cookie.startswith(f'{INVITE_COOKIE}=""') for cookie in cookies)
+    bound = await accounts.account(invited.account_id)
+    assert bound is not None
+    assert bound.google_subject == "google-rani"

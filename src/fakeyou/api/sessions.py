@@ -188,13 +188,14 @@ async def start_session(
 @router.post("/{meeting_id}/join", status_code=202, response_model=SessionView)
 async def join_session(
     meeting_id: str,
-    principal: _Owner,
+    owner: Annotated[OwnerContext, Depends(owner_context)],
     repository: _Repository,
     store: _Snapshots,
 ) -> SessionView:
-    snapshot, status = await _owned_session(repository, store, meeting_id, principal)
+    snapshot, status = await _owned_session(repository, store, meeting_id, owner.principal)
     if status.terminal or status.desired_state == "joined":
         raise _refuse_existing(status, meeting_id)
+    await owner.require_twin(snapshot.twin_id)
     wanted = await _desire(repository, meeting_id, "joined")
     return _view(snapshot, wanted)
 

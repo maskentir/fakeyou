@@ -22,6 +22,7 @@ from fakeyou.api.owner_model import router as owner_model_router
 from fakeyou.api.ratelimit import RateLimiter
 from fakeyou.api.sessions import router as sessions_router
 from fakeyou.api.sign_in import (
+    GOOGLE_PATH,
     SIGN_IN_COOKIE,
     SIGN_IN_SECONDS,
     AuthlibGoogle,
@@ -148,7 +149,7 @@ def create_app(settings: Settings, deps: ApiDeps | None = None) -> FastAPI:
             ),
             session_cookie=SIGN_IN_COOKIE,
             max_age=SIGN_IN_SECONDS,
-            path="/v1/auth/google",
+            path=GOOGLE_PATH,
             same_site="lax",
             https_only=True,
         )

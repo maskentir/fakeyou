@@ -1,9 +1,14 @@
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from fakeyou.api.owner_model import owner_model
 from fakeyou.config.settings import Settings
-from tests.test_api_sessions import ACCOUNTS_AT, ApiHarness
+from fakeyou.db.owner_model import OwnerModelSnapshot, TwinScope
+from tests.test_api_sessions import ACCOUNTS_AT, SESSION_PAYLOAD, ApiHarness
+
+AT = datetime.now(UTC)
 
 
 @pytest.fixture
@@ -54,21 +59,60 @@ async def test_another_accounts_twin_cannot_be_retired(api: ApiHarness) -> None:
     assert rival.retired_at is None
 
 
-@pytest.mark.parametrize("twin_id", ["rival_twin", "retired_twin", "missing_twin"])
-async def test_the_owner_model_answers_only_for_an_owned_active_twin(
+ITEM = {"kind": "fact", "topic": "vendor", "statement": "Orchid hosts us."}
+
+
+@pytest.mark.parametrize("twin_id", ["rival_twin", "missing_twin"])
+async def test_the_owner_model_answers_only_for_an_owned_twin(
     api: ApiHarness, twin_id: str
 ) -> None:
-    api.accounts.seed_twin("demo_owner", "retired_twin", ACCOUNTS_AT)
-    await api.accounts.retire_twin("demo_owner", "retired_twin", ACCOUNTS_AT)
-
     read = await api.get(f"/v1/twins/{twin_id}/owner-model")
-    write = await api.post(
-        f"/v1/twins/{twin_id}/owner-model",
-        json={"kind": "fact", "topic": "vendor", "statement": "Orchid hosts us."},
-    )
+    write = await api.post(f"/v1/twins/{twin_id}/owner-model", json=ITEM)
 
-    assert (read.status_code, write.status_code) == (404, 404)
+    assert [read.json()["error"]["code"], write.json()["error"]["code"]] == [
+        "twin.unknown",
+        "twin.unknown",
+    ]
+
+
+class ForgettingOwnerModel:
+    def __init__(self) -> None:
+        self.forgotten: list[tuple[TwinScope, str]] = []
+
+    async def snapshot(self, scope: TwinScope, version: int | None = None) -> OwnerModelSnapshot:
+        del scope, version
+        return OwnerModelSnapshot(version=0, items=())
+
+    async def forget(self, scope: TwinScope, item_id: str, at: datetime) -> None:
+        del at
+        self.forgotten.append((scope, item_id))
+
+
+async def test_a_retired_twin_keeps_its_owner_model_readable_and_erasable(
+    api: ApiHarness,
+) -> None:
+    owner_model_store = ForgettingOwnerModel()
+    api.app.dependency_overrides[owner_model] = lambda: owner_model_store
+    await api.delete("/v1/twins/demo_twin")
+
+    read = await api.get("/v1/twins/demo_twin/owner-model")
+    write = await api.post("/v1/twins/demo_twin/owner-model", json=ITEM)
+    forgotten = await api.delete("/v1/twins/demo_twin/owner-model/items/item-1")
+
+    assert read.status_code == 200
     assert write.json()["error"]["code"] == "twin.unknown"
+    assert forgotten.status_code == 204
+    assert owner_model_store.forgotten == [(TwinScope("demo_owner", "demo_twin"), "item-1")]
+
+
+async def test_a_session_of_a_retired_twin_cannot_join(api: ApiHarness) -> None:
+    created = await api.post("/v1/sessions", json=SESSION_PAYLOAD)
+    await api.delete("/v1/twins/demo_twin")
+
+    response = await api.post(f"/v1/sessions/{created.json()['meeting_id']}/join")
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "twin.unknown"
 
 
 async def test_a_personal_token_is_shown_once_and_can_be_revoked(api: ApiHarness) -> None:
@@ -119,30 +163,53 @@ async def test_account_administration_needs_the_admin_flag(
     assert response.json()["error"]["code"] == "api.forbidden"
 
 
-async def test_an_admin_invites_lists_and_promotes_accounts(api: ApiHarness) -> None:
+async def test_an_admin_invites_with_a_one_time_link_and_promotes(api: ApiHarness) -> None:
     invited = await api.post(
         "/v1/admin/accounts",
         principal="admin",
         json={"email": "Partner@Example.com", "display_name": "Partner"},
     )
-    account_id = invited.json()["account_id"]
+    body = invited.json()
+    account_id = body["account"]["account_id"]
     promoted = await api.put(
         f"/v1/admin/accounts/{account_id}/admin", principal="admin", json={"is_admin": True}
     )
     listed = await api.get("/v1/admin/accounts", principal="admin")
 
     assert invited.status_code == 201
-    assert (invited.json()["email"], invited.json()["is_admin"]) == ("partner@example.com", False)
+    assert body["account"]["email"] == "partner@example.com"
+    assert (body["account"]["is_admin"], body["account"]["signed_in"]) == (False, False)
+    assert body["invite_url"].startswith(f"{api.base_url}/v1/auth/google/start?invite=fyi_")
     assert promoted.json()["is_admin"] is True
     assert account_id in [account["account_id"] for account in listed.json()]
+    assert "fyi_" not in listed.text
 
 
-async def test_an_admin_cannot_drop_their_own_flag(api: ApiHarness) -> None:
-    response = await api.put(
+async def test_the_last_admin_keeps_the_flag(api: ApiHarness) -> None:
+    alone = await api.put(
+        "/v1/admin/accounts/demo_admin/admin", principal="admin", json={"is_admin": False}
+    )
+    await api.accounts.set_admin("demo_owner", is_admin=True)
+    handed_over = await api.put(
         "/v1/admin/accounts/demo_admin/admin", principal="admin", json={"is_admin": False}
     )
 
-    assert response.status_code == 400
-    admin = await api.accounts.account("demo_admin")
-    assert admin is not None
-    assert admin.is_admin is True
+    assert alone.status_code == 400
+    assert handed_over.json()["is_admin"] is False
+
+
+async def test_revoking_every_credential_locks_out_each_token_and_session(
+    api: ApiHarness,
+) -> None:
+    minted = (await api.post("/v1/tokens", json={"name": "leaked"})).json()["secret"]
+    session = await api.accounts.open_session("demo_owner", AT, timedelta(days=1))
+
+    response = await api.delete("/v1/me/credentials")
+
+    assert response.status_code == 204
+    assert (await api.get("/v1/me")).status_code == 401
+    assert (
+        await api.get("/v1/me", headers={"Authorization": f"Bearer {minted}"})
+    ).status_code == 401
+    assert await api.accounts.session_account(session, AT) is None
+    assert (await api.get("/v1/me", principal="admin")).status_code == 200

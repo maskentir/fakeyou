@@ -170,6 +170,7 @@ The running api serves interactive documentation at `http://127.0.0.1:8000/docs`
 | `DELETE` | `/v1/twins/{id}` | Retire a twin |
 | `GET` `POST` | `/v1/tokens` | List or issue personal tokens; the secret is shown once |
 | `DELETE` | `/v1/tokens/{id}` | Revoke a token |
+| `DELETE` | `/v1/me/credentials` | Revoke every token and browser session of the account |
 | `POST` | `/v1/sessions` | Register a meeting and its persona |
 | `POST` | `/v1/sessions/{id}/join` | Send the twin in |
 | `POST` | `/v1/sessions/{id}/stop` | Stop the twin |
@@ -197,7 +198,7 @@ The running api serves interactive documentation at `http://127.0.0.1:8000/docs`
 | `POST` | `/v1/sessions/{id}/forget` | Erase a meeting; `keep_record: true` erases derived memory only |
 | `POST` | `/v1/admin/memory-init` | Create Graphiti indexes |
 | `GET` | `/v1/admin/check` | Effective configuration, with secrets masked |
-| `GET` `POST` | `/v1/admin/accounts` | List accounts, or invite one by email |
+| `GET` `POST` | `/v1/admin/accounts` | List accounts, or invite one and get its one-time sign-in link |
 | `PUT` | `/v1/admin/accounts/{id}/admin` | Grant or withdraw the admin flag |
 
 </details>

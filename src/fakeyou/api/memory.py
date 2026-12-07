@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict
 
 from fakeyou.api.auth import Principal, require_owner
 from fakeyou.api.overrides import stage_overrides
-from fakeyou.api.owner_model import owned_twin
+from fakeyou.api.owner_model import active_twin
 from fakeyou.api.schemas import (
     ForgetMeeting,
     ForgetStageView,
@@ -277,7 +277,7 @@ async def forget_meeting(
 
 @router.post("/v1/twins/{twin_id}/reembeddings", status_code=202, response_model=JobView)
 async def submit_reembedding(
-    scope: Annotated[TwinScope, Depends(owned_twin)],
+    scope: Annotated[TwinScope, Depends(active_twin)],
     request: Request,
     store: _Snapshots,
     queue: Annotated[JobQueue | None, Depends(queued_jobs)],

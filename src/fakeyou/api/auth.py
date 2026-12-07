@@ -94,12 +94,12 @@ class OwnerContext:
     principal: Principal
     accounts: AccountRepository
 
-    async def require_twin(self, twin_id: str) -> None:
+    async def require_twin(self, twin_id: str, *, allow_retired: bool = False) -> None:
         twin = await self.accounts.twin(twin_id)
         if (
             twin is None
             or twin.account_id != self.principal.owner_id
-            or twin.retired_at is not None
+            or (twin.retired_at is not None and not allow_retired)
         ):
             raise FakeYouError(ErrorCode.TWIN_UNKNOWN, twin_id=twin_id)
 

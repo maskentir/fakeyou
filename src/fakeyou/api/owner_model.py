@@ -216,16 +216,24 @@ async def owner_model(request: Request) -> OwnerModelRepository:
 _TwinId = Annotated[str, Path(pattern=_IDENTIFIER)]
 
 
-async def owned_twin(
+async def active_twin(
     twin_id: _TwinId, owner: Annotated[OwnerContext, Depends(owner_context)]
 ) -> TwinScope:
     await owner.require_twin(twin_id)
     return TwinScope(owner.principal.owner_id, twin_id)
 
 
+async def owned_twin(
+    twin_id: _TwinId, owner: Annotated[OwnerContext, Depends(owner_context)]
+) -> TwinScope:
+    await owner.require_twin(twin_id, allow_retired=True)
+    return TwinScope(owner.principal.owner_id, twin_id)
+
+
 router = APIRouter(prefix="/v1/twins/{twin_id}/owner-model", tags=["owner-model"])
 
-_Scope = Annotated[TwinScope, Depends(owned_twin)]
+_Scope = Annotated[TwinScope, Depends(active_twin)]
+_Owned = Annotated[TwinScope, Depends(owned_twin)]
 _Repository = Annotated[OwnerModelRepository, Depends(owner_model)]
 _ItemId = Annotated[str, Path(pattern=_IDENTIFIER)]
 _RevisionId = Annotated[str, Path(pattern=_IDENTIFIER)]
@@ -233,7 +241,7 @@ _RevisionId = Annotated[str, Path(pattern=_IDENTIFIER)]
 
 @router.get("", response_model=OwnerModelView)
 async def read_owner_model(
-    scope: _Scope,
+    scope: _Owned,
     repository: _Repository,
     version: Annotated[int | None, Query(ge=0)] = None,
 ) -> OwnerModelView:
@@ -264,7 +272,7 @@ async def import_owner_model(
 
 @router.get("/proposals", response_model=list[OwnerModelRevisionView])
 async def list_owner_model_proposals(
-    scope: _Scope, repository: _Repository
+    scope: _Owned, repository: _Repository
 ) -> list[OwnerModelRevisionView]:
     proposals = await repository.proposals(scope)
     return [OwnerModelRevisionView.of(revision) for revision in proposals]
@@ -272,7 +280,7 @@ async def list_owner_model_proposals(
 
 @router.get("/proposals/{revision_id}/evidence", response_model=ProposalEvidenceView)
 async def read_proposal_evidence(
-    scope: _Scope,
+    scope: _Owned,
     revision_id: _RevisionId,
     repository: _Repository,
     request: Request,
@@ -319,7 +327,7 @@ async def reject_owner_model_proposal(
 
 @router.get("/items/{item_id}", response_model=list[OwnerModelRevisionView])
 async def owner_model_item_history(
-    scope: _Scope, item_id: _ItemId, repository: _Repository
+    scope: _Owned, item_id: _ItemId, repository: _Repository
 ) -> list[OwnerModelRevisionView]:
     history = await repository.history(scope, item_id)
     return [OwnerModelRevisionView.of(revision) for revision in history]
@@ -346,7 +354,7 @@ async def retire_owner_model_item(
 
 @router.delete("/items/{item_id}", status_code=204)
 async def forget_owner_model_item(
-    scope: _Scope, item_id: _ItemId, repository: _Repository
+    scope: _Owned, item_id: _ItemId, repository: _Repository
 ) -> Response:
     await repository.forget(scope, item_id, status_now())
     return Response(status_code=204)

@@ -165,3 +165,53 @@ async def test_a_padded_email_is_the_same_address(migrated_async_engine: AsyncEn
     found = await store.account_by_email(" RANI@example.com")
     assert found is not None
     assert found.display_name == "Rani"
+
+
+async def test_an_invite_code_finds_its_account_until_it_expires_or_is_used(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    store = AccountStore(migrated_async_engine)
+    invited, secret = await store.invite_account(RANI, NOW, timedelta(days=7))
+
+    found = await store.invited_account(secret, LATER)
+    expired = await store.invited_account(secret, NOW + timedelta(days=8))
+    forged = await store.invited_account("fyi_forged", LATER)
+    await store.record_sign_in("rani", "google-123", LATER)
+    spent = await store.invited_account(secret, LATER)
+
+    assert secret.startswith("fyi_")
+    assert found == invited
+    assert (expired, forged, spent) == (None, None, None)
+
+
+async def test_revoking_credentials_ends_every_token_and_session_of_one_account(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    store = AccountStore(migrated_async_engine)
+    await store.create_account(RANI, NOW)
+    await store.create_account(ADI, NOW)
+    _token, rani_token = await store.issue_token("rani", "cli", NOW)
+    rani_session = await store.open_session("rani", NOW, timedelta(days=1))
+    _other, adi_token = await store.issue_token("adi", "cli", NOW)
+
+    await store.revoke_credentials("rani", LATER)
+
+    assert await store.token_account(rani_token, LATER) is None
+    assert await store.session_account(rani_session, LATER) is None
+    adi = await store.token_account(adi_token, LATER)
+    assert adi is not None
+    assert adi.account_id == "adi"
+
+
+async def test_the_last_admin_cannot_lose_the_flag(migrated_async_engine: AsyncEngine) -> None:
+    store = AccountStore(migrated_async_engine)
+    await store.create_account(NewAccount("rani", "rani@example.com", "Rani", is_admin=True), NOW)
+    await store.create_account(ADI, NOW)
+
+    with pytest.raises(FakeYouError, match="the last admin keeps the flag"):
+        await store.set_admin("rani", is_admin=False)
+    await store.set_admin("adi", is_admin=True)
+    demoted = await store.set_admin("rani", is_admin=False)
+    plain = await store.set_admin("rani", is_admin=False)
+
+    assert (demoted.is_admin, plain.is_admin) == (False, False)

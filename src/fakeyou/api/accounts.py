@@ -1,11 +1,12 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, Path
+from fastapi import APIRouter, Depends, Path, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from fakeyou.api.auth import (
+    SESSION_COOKIE,
     OwnerContext,
     Principal,
     account_store,
@@ -18,6 +19,7 @@ from fakeyou.config.identifiers import IDENTIFIER_BODY
 from fakeyou.db.accounts import Account, AccountRepository, NewAccount
 
 _IDENTIFIER = rf"^{IDENTIFIER_BODY}$"
+INVITE_LIFETIME = timedelta(days=7)
 _Name = Annotated[str, Field(min_length=1, max_length=120)]
 
 
@@ -30,8 +32,21 @@ class AccountView(_View):
     email: str
     display_name: str
     is_admin: bool
+    signed_in: bool
     created_at: datetime
     last_login_at: datetime | None
+
+    @classmethod
+    def of(cls, account: Account) -> "AccountView":
+        return cls(
+            account_id=account.account_id,
+            email=account.email,
+            display_name=account.display_name,
+            is_admin=account.is_admin,
+            signed_in=account.google_subject is not None,
+            created_at=account.created_at,
+            last_login_at=account.last_login_at,
+        )
 
 
 class TwinView(_View):
@@ -51,6 +66,12 @@ class TokenView(_View):
 class IssuedTokenView(_View):
     token: TokenView
     secret: str
+
+
+class InvitationView(_View):
+    account: AccountView
+    invite_url: str
+    expires_at: datetime
 
 
 class MeView(_View):
@@ -106,9 +127,17 @@ async def me(principal: _Owner, accounts: _Accounts) -> MeView:
     account = await _account(accounts, principal.owner_id)
     twins = await accounts.twins(principal.owner_id)
     return MeView(
-        account=AccountView.model_validate(account),
+        account=AccountView.of(account),
         twins=[TwinView.model_validate(twin) for twin in twins],
     )
+
+
+@router.delete("/v1/me/credentials", status_code=204)
+async def revoke_credentials(principal: _Owner, accounts: _Accounts) -> Response:
+    await accounts.revoke_credentials(principal.owner_id, _now())
+    response = Response(status_code=204)
+    response.delete_cookie(SESSION_COOKIE, httponly=True, secure=True, samesite="lax")
+    return response
 
 
 @router.get("/v1/twins", response_model=list[TwinView])
@@ -151,21 +180,29 @@ async def revoke_token(token_id: _TokenId, principal: _Owner, accounts: _Account
 
 @router.get("/v1/admin/accounts", response_model=list[AccountView])
 async def list_accounts(_admin: _Admin, accounts: _Accounts) -> list[AccountView]:
-    return [AccountView.model_validate(account) for account in await accounts.accounts()]
+    return [AccountView.of(account) for account in await accounts.accounts()]
 
 
-@router.post("/v1/admin/accounts", status_code=201, response_model=AccountView)
-async def invite_account(body: AccountCreate, _admin: _Admin, accounts: _Accounts) -> AccountView:
-    account = NewAccount(
-        f"acct_{uuid4().hex[:16]}", body.email, body.display_name, is_admin=body.is_admin
+@router.post("/v1/admin/accounts", status_code=201, response_model=InvitationView)
+async def invite_account(
+    body: AccountCreate, request: Request, _admin: _Admin, accounts: _Accounts
+) -> InvitationView:
+    now = _now()
+    account, secret = await accounts.invite_account(
+        NewAccount(f"acct_{uuid4().hex[:16]}", body.email, body.display_name, body.is_admin),
+        now,
+        INVITE_LIFETIME,
     )
-    return AccountView.model_validate(await accounts.create_account(account, _now()))
+    invite_url = request.url_for("google_start").include_query_params(invite=secret)
+    return InvitationView(
+        account=AccountView.of(account),
+        invite_url=str(invite_url),
+        expires_at=now + INVITE_LIFETIME,
+    )
 
 
 @router.put("/v1/admin/accounts/{account_id}/admin", response_model=AccountView)
 async def set_account_admin(
-    account_id: _AccountId, body: AdminFlag, admin: _Admin, accounts: _Accounts
+    account_id: _AccountId, body: AdminFlag, _admin: _Admin, accounts: _Accounts
 ) -> AccountView:
-    if account_id == admin.owner_id and not body.is_admin:
-        raise FakeYouError(ErrorCode.ACCOUNT_INVALID, reason="an admin cannot drop their own flag")
-    return AccountView.model_validate(await accounts.set_admin(account_id, is_admin=body.is_admin))
+    return AccountView.of(await accounts.set_admin(account_id, is_admin=body.is_admin))

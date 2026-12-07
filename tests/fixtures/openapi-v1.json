@@ -62,6 +62,9 @@
     "/v1/me": [
       "get"
     ],
+    "/v1/me/credentials": [
+      "delete"
+    ],
     "/v1/sessions": [
       "get",
       "post"
@@ -175,6 +178,7 @@
     "HTTPValidationError",
     "IngestionSubmit",
     "IngestionView",
+    "InvitationView",
     "IssuedTokenView",
     "JobView",
     "LineageAccountingView",

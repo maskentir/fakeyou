@@ -10,10 +10,11 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Protocol
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import exists, or_, select, update
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import DisconnectionError, IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.orm import aliased
 
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.settings import Settings
@@ -23,6 +24,7 @@ from fakeyou.db.tables import accounts, api_tokens, twins, web_sessions
 
 TOKEN_PREFIX = "fyt_"
 SESSION_PREFIX = "fys_"
+INVITE_PREFIX = "fyi_"
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,6 +142,14 @@ class AccountRepository(Protocol):
 
     async def revoke_session(self, secret: str, at: datetime) -> None: ...
 
+    async def invite_account(
+        self, account: NewAccount, at: datetime, lifetime: timedelta
+    ) -> tuple[Account, str]: ...
+
+    async def invited_account(self, secret: str, at: datetime) -> Account | None: ...
+
+    async def revoke_credentials(self, account_id: str, at: datetime) -> None: ...
+
 
 def _account(row: RowMapping) -> Account:
     return Account(
@@ -255,7 +265,12 @@ class AccountStore:
                 accounts.c.account_id == account_id,
                 or_(accounts.c.google_subject.is_(None), accounts.c.google_subject == subject),
             )
-            .values(google_subject=subject, last_login_at=at)
+            .values(
+                google_subject=subject,
+                last_login_at=at,
+                invite_sha256=None,
+                invite_expires_at=None,
+            )
             .returning(accounts)
         )
         try:
@@ -302,7 +317,24 @@ class AccountStore:
         return _account(row)
 
     async def set_admin(self, account_id: str, *, is_admin: bool) -> Account:
-        return await self._update_account(account_id, is_admin=is_admin)
+        if is_admin:
+            return await self._update_account(account_id, is_admin=True)
+        others = aliased(accounts)
+        another_admin = exists().where(others.c.is_admin, others.c.account_id != account_id)
+        statement = (
+            update(accounts)
+            .where(accounts.c.account_id == account_id, or_(~accounts.c.is_admin, another_admin))
+            .values(is_admin=False)
+            .returning(accounts)
+        )
+        with _reachable():
+            async with self._engine.begin() as connection:
+                row = (await connection.execute(statement)).mappings().first()
+        if row is not None:
+            return _account(row)
+        if await self.account(account_id) is None:
+            raise FakeYouError(ErrorCode.ACCOUNT_UNKNOWN, account_id=account_id)
+        raise FakeYouError(ErrorCode.ACCOUNT_INVALID, reason="the last admin keeps the flag")
 
     async def accounts(self) -> list[Account]:
         statement = select(accounts).order_by(accounts.c.created_at, accounts.c.account_id)
@@ -474,6 +506,58 @@ class AccountStore:
         with _reachable():
             async with self._engine.begin() as connection:
                 await connection.execute(statement)
+
+    async def invite_account(
+        self, account: NewAccount, at: datetime, lifetime: timedelta
+    ) -> tuple[Account, str]:
+        secret = fresh_secret(INVITE_PREFIX)
+        statement = (
+            accounts.insert()
+            .values(
+                account_id=account.account_id,
+                email=account.email,
+                display_name=account.display_name,
+                is_admin=account.is_admin,
+                created_at=at,
+                invite_sha256=secret_digest(secret),
+                invite_expires_at=at + lifetime,
+            )
+            .returning(accounts)
+        )
+        try:
+            with _reachable():
+                async with self._engine.begin() as connection:
+                    row = (await connection.execute(statement)).mappings().one()
+        except IntegrityError:
+            raise FakeYouError(ErrorCode.ACCOUNT_EXISTS) from None
+        return _account(row), secret
+
+    async def invited_account(self, secret: str, at: datetime) -> Account | None:
+        statement = select(accounts).where(
+            accounts.c.invite_sha256 == secret_digest(secret),
+            accounts.c.invite_expires_at > at,
+            accounts.c.google_subject.is_(None),
+        )
+        with _reachable():
+            async with self._engine.connect() as connection:
+                row = (await connection.execute(statement)).mappings().first()
+        return _account(row) if row is not None else None
+
+    async def revoke_credentials(self, account_id: str, at: datetime) -> None:
+        tokens = (
+            update(api_tokens)
+            .where(api_tokens.c.account_id == account_id, api_tokens.c.revoked_at.is_(None))
+            .values(revoked_at=at)
+        )
+        sessions = (
+            update(web_sessions)
+            .where(web_sessions.c.account_id == account_id, web_sessions.c.revoked_at.is_(None))
+            .values(revoked_at=at)
+        )
+        with _reachable():
+            async with self._engine.begin() as connection:
+                await connection.execute(tokens)
+                await connection.execute(sessions)
 
 
 def create_account_store(settings: Settings) -> AccountStore:
