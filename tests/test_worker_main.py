@@ -16,6 +16,7 @@ from fakeyou.worker.debrief import DebriefWorker
 from fakeyou.worker.ingestion import IngestionWorker
 from fakeyou.worker.lineage import LineageWorker
 from fakeyou.worker.reembed import ReembedWorker
+from tests._account_fakes import MemoryAccounts
 from tests._session_status_fakes import MemorySessionStatus
 
 
@@ -33,6 +34,11 @@ class _ClosableStatus(MemorySessionStatus):
 
 def _models_ok(_role: str, _settings: Settings) -> None:
     return None
+
+
+class _ClosableAccounts(MemoryAccounts):
+    async def close(self) -> None:
+        return None
 
 
 async def _started_roles(
@@ -57,6 +63,7 @@ async def _started_roles(
 
     monkeypatch.setattr(worker_main, "verify_session_schema", schema_is_current)
     monkeypatch.setattr(worker_main, "create_session_status", lambda _settings: _ClosableStatus())
+    monkeypatch.setattr(worker_main, "create_account_store", lambda _settings: _ClosableAccounts())
     monkeypatch.setattr(StreamTransport, "from_settings", lambda _settings: _ClosableTransport())
     monkeypatch.setattr(
         worker_main, "create_job_queue", lambda _settings: build_job_queue(InMemoryConnector())
