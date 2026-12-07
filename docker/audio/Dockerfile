@@ -4,6 +4,14 @@ FROM ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa
 FROM cloakhq/cloakbrowser@sha256:aed89b504a57fdba0173d4e4cd81100206c3426c759acfe3786dfc861185eb35 AS browser-binary
 FROM cloakhq/cloakbrowser@sha256:77bdb67e5c139ed8e08982f45128d83490bbb83128fe0d1e7bc6054d0f43cf5c AS base
 
+FROM node:22-alpine@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694 AS web
+WORKDIR /workspace
+COPY package.json package-lock.json ./
+COPY web/package.json web/
+RUN npm ci --ignore-scripts --workspace web --include-workspace-root=false
+COPY web/ web/
+RUN npm run build --workspace web
+
 FROM base AS builder
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -41,6 +49,7 @@ COPY --from=builder /workspace/.venv /workspace/.venv
 COPY --from=builder /workspace/src /workspace/src
 COPY --from=builder /workspace/models /workspace/models
 COPY --from=builder /workspace/tiktoken /opt/tiktoken
+COPY --from=web /workspace/web/dist /workspace/web/dist
 RUN mkdir -p /workspace/.runtime && chown twin:twin /workspace/.runtime
 COPY docker/audio/default.pa /etc/fakeyou/default.pa
 COPY docker/audio/daemon.conf /etc/pulse/daemon.conf

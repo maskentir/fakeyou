@@ -1,13 +1,14 @@
 import uvicorn
 
-from fakeyou.api.app import create_app
+from fakeyou.api.app import ApiDeps, create_app
+from fakeyou.api.web import WEB_BUILD
 from fakeyou.config.settings import Settings
 
 
 def main() -> None:
     settings = Settings()
     uvicorn.run(
-        create_app(settings),
+        create_app(settings, ApiDeps(web_build=WEB_BUILD)),
         host=settings.api.host,
         port=settings.api.port,
         proxy_headers=True,

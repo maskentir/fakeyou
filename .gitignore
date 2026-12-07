@@ -13,6 +13,8 @@ __pycache__/
 htmlcov/
 dist/
 node_modules/
+.playwright-mcp/
+*.tsbuildinfo
 /.runtime
 .DS_Store
 

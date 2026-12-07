@@ -1,11 +1,14 @@
 {
-  "name": "fakeyou-browser-tools",
+  "name": "fakeyou",
   "private": true,
   "version": "0.1.0",
-  "description": "Official Playwright MCP server for the Python digital twin",
+  "description": "Node side of FakeYou: the web UI workspace and the Playwright MCP server the twin's browser tools run",
   "engines": {
     "node": ">=22"
   },
+  "workspaces": [
+    "web"
+  ],
   "dependencies": {
     "@playwright/mcp": "0.0.86"
   }

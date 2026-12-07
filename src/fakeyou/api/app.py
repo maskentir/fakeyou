@@ -3,6 +3,7 @@ import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AsyncExitStack, asynccontextmanager, suppress
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Annotated, cast
 
 from fastapi import Depends, FastAPI, Request
@@ -36,6 +37,7 @@ from fakeyou.api.sign_in import (
     token_cipher,
 )
 from fakeyou.api.sign_in import router as sign_in_router
+from fakeyou.api.web import mount_web, operation_id
 from fakeyou.catalog.config import ConfigKey
 from fakeyou.catalog.errors import ErrorCode, FakeYouError, render_error
 from fakeyou.config.settings import Settings, require_secret
@@ -66,6 +68,7 @@ class ApiDeps:
     chat_turn: Callable[..., Awaitable[str]] | None = None
     test_routes: bool = False
     event_keepalive_seconds: float | None = None
+    web_build: Path | None = None
 
 
 def _framework_code(status: int) -> ErrorCode:
@@ -161,7 +164,11 @@ async def _close_stream_transport(app: FastAPI) -> None:
 
 
 def create_app(settings: Settings, deps: ApiDeps | None = None) -> FastAPI:
-    app = FastAPI(openapi_url="/openapi.json", lifespan=_lifespan)
+    app = FastAPI(
+        openapi_url="/openapi.json",
+        lifespan=_lifespan,
+        generate_unique_id_function=operation_id,
+    )
     resolved_deps = deps if deps is not None else ApiDeps()
     app.state.settings = settings
     app.state.deps = resolved_deps
@@ -222,4 +229,5 @@ def create_app(settings: Settings, deps: ApiDeps | None = None) -> FastAPI:
             return {"owner_id": principal.owner_id, "is_admin": principal.is_admin}
 
     _install_error_handlers(app)
+    mount_web(app, resolved_deps.web_build)
     return app

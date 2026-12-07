@@ -1,0 +1,6149 @@
+{
+  "components": {
+    "schemas": {
+      "AccountCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "display_name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "is_admin": {
+            "default": false,
+            "title": "Is Admin",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "email",
+          "display_name"
+        ],
+        "title": "AccountCreate",
+        "type": "object"
+      },
+      "AccountView": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "is_admin": {
+            "title": "Is Admin",
+            "type": "boolean"
+          },
+          "last_login_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Login At"
+          },
+          "signed_in": {
+            "title": "Signed In",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "account_id",
+          "email",
+          "display_name",
+          "is_admin",
+          "signed_in",
+          "created_at",
+          "last_login_at"
+        ],
+        "title": "AccountView",
+        "type": "object"
+      },
+      "AdminFlag": {
+        "additionalProperties": false,
+        "properties": {
+          "is_admin": {
+            "title": "Is Admin",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "is_admin"
+        ],
+        "title": "AdminFlag",
+        "type": "object"
+      },
+      "AnswerStatementView": {
+        "additionalProperties": false,
+        "properties": {
+          "record_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Record Ids",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "record_ids"
+        ],
+        "title": "AnswerStatementView",
+        "type": "object"
+      },
+      "BriefDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "agenda": {
+            "default": [],
+            "items": {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Agenda",
+            "type": "array"
+          },
+          "approved_facts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BriefItem"
+            },
+            "maxItems": 30,
+            "title": "Approved Facts",
+            "type": "array"
+          },
+          "knowledge_scope": {
+            "default": "brief_only",
+            "enum": [
+              "brief_only",
+              "persona_memory"
+            ],
+            "title": "Knowledge Scope",
+            "type": "string"
+          },
+          "objectives": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BriefItem"
+            },
+            "maxItems": 20,
+            "title": "Objectives",
+            "type": "array"
+          },
+          "owner_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "permissions": {
+            "default": [],
+            "items": {
+              "enum": [
+                "explain_facts",
+                "discuss_options",
+                "ask_brief_questions",
+                "meet_act",
+                "meet_chat",
+                "meet_leave"
+              ],
+              "type": "string"
+            },
+            "title": "Permissions",
+            "type": "array",
+            "uniqueItems": true
+          },
+          "questions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BriefItem"
+            },
+            "maxItems": 20,
+            "title": "Questions",
+            "type": "array"
+          },
+          "roster_hint": {
+            "default": [],
+            "items": {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Roster Hint",
+            "type": "array"
+          },
+          "schema_version": {
+            "enum": [
+              "meeting_brief/v1",
+              "meeting_brief/v2"
+            ],
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "twin_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+            "title": "Twin Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "owner_id",
+          "twin_id"
+        ],
+        "title": "BriefDocument",
+        "type": "object"
+      },
+      "BriefItem": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "BriefItem",
+        "type": "object"
+      },
+      "CalendarMeetingView": {
+        "additionalProperties": false,
+        "properties": {
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "meet_link": {
+            "title": "Meet Link",
+            "type": "string"
+          },
+          "meeting_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Id"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "boolean"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "title",
+          "meet_link",
+          "starts_at",
+          "ends_at",
+          "skipped",
+          "meeting_id",
+          "outcome"
+        ],
+        "title": "CalendarMeetingView",
+        "type": "object"
+      },
+      "CalendarPreferences": {
+        "additionalProperties": false,
+        "properties": {
+          "auto_join": {
+            "title": "Auto Join",
+            "type": "boolean"
+          },
+          "twin_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Twin Id"
+          }
+        },
+        "required": [
+          "auto_join"
+        ],
+        "title": "CalendarPreferences",
+        "type": "object"
+      },
+      "CalendarView": {
+        "additionalProperties": false,
+        "properties": {
+          "auto_join": {
+            "title": "Auto Join",
+            "type": "boolean"
+          },
+          "connected_at": {
+            "format": "date-time",
+            "title": "Connected At",
+            "type": "string"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_synced_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Synced At"
+          },
+          "scopes": {
+            "title": "Scopes",
+            "type": "string"
+          },
+          "twin_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Twin Id"
+          }
+        },
+        "required": [
+          "scopes",
+          "connected_at",
+          "auto_join",
+          "twin_id",
+          "last_synced_at",
+          "last_error"
+        ],
+        "title": "CalendarView",
+        "type": "object"
+      },
+      "ChatTurn": {
+        "additionalProperties": false,
+        "properties": {
+          "memory_twin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Twin"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "thread_id": {
+            "title": "Thread Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "thread_id",
+          "message"
+        ],
+        "title": "ChatTurn",
+        "type": "object"
+      },
+      "ChatTurnView": {
+        "additionalProperties": false,
+        "properties": {
+          "reply": {
+            "title": "Reply",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reply"
+        ],
+        "title": "ChatTurnView",
+        "type": "object"
+      },
+      "ClassifierIdentity": {
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "prompt_version": {
+            "enum": [
+              "lineage-classifier/v1",
+              "lineage-classifier/v2",
+              "lineage-classifier/v3"
+            ],
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "provider": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Provider",
+            "type": "string"
+          },
+          "retrieval": {
+            "enum": [
+              "lexical",
+              "embedding"
+            ],
+            "title": "Retrieval",
+            "type": "string"
+          },
+          "validator_version": {
+            "enum": [
+              "v1",
+              "v2",
+              "v3"
+            ],
+            "title": "Validator Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "model",
+          "prompt_version",
+          "validator_version",
+          "retrieval"
+        ],
+        "title": "ClassifierIdentity",
+        "type": "object"
+      },
+      "CuratedComparison": {
+        "additionalProperties": false,
+        "properties": {
+          "earlier_record_id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Earlier Record Id",
+            "type": "string"
+          },
+          "later_record_id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Later Record Id",
+            "type": "string"
+          },
+          "relationship": {
+            "enum": [
+              "related_discussion",
+              "potential_contradiction",
+              "potential_supersession",
+              "no_established_relationship"
+            ],
+            "title": "Relationship",
+            "type": "string"
+          }
+        },
+        "required": [
+          "earlier_record_id",
+          "later_record_id",
+          "relationship"
+        ],
+        "title": "CuratedComparison",
+        "type": "object"
+      },
+      "DebriefQueued": {
+        "additionalProperties": false,
+        "properties": {
+          "meeting_id": {
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "status": {
+            "const": "queued",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "meeting_id",
+          "status"
+        ],
+        "title": "DebriefQueued",
+        "type": "object"
+      },
+      "DebriefSubmit": {
+        "additionalProperties": false,
+        "properties": {
+          "force": {
+            "title": "Force",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "force"
+        ],
+        "title": "DebriefSubmit",
+        "type": "object"
+      },
+      "DebriefView": {
+        "additionalProperties": false,
+        "properties": {
+          "cached": {
+            "title": "Cached",
+            "type": "boolean"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report"
+          },
+          "review_status": {
+            "const": "unreviewed",
+            "title": "Review Status",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "available",
+              "source_expired",
+              "stale",
+              "missing",
+              "invalid"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "review_status",
+          "cached",
+          "report"
+        ],
+        "title": "DebriefView",
+        "type": "object"
+      },
+      "DecisionAnswerView": {
+        "additionalProperties": false,
+        "properties": {
+          "owner_approved": {
+            "const": false,
+            "title": "Owner Approved",
+            "type": "boolean"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionRecordView"
+            },
+            "title": "Records",
+            "type": "array"
+          },
+          "statements": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerStatementView"
+            },
+            "title": "Statements",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "answered",
+              "no_evidence"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "status",
+          "statements",
+          "records",
+          "owner_approved"
+        ],
+        "title": "DecisionAnswerView",
+        "type": "object"
+      },
+      "DecisionDigestView": {
+        "additionalProperties": false,
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/DigestRelationView"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/DigestRelationView"
+            },
+            "title": "Conflicts",
+            "type": "array"
+          },
+          "meetings": {
+            "items": {
+              "$ref": "#/components/schemas/DigestMeetingView"
+            },
+            "title": "Meetings",
+            "type": "array"
+          },
+          "needs_owner": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionRecordView"
+            },
+            "title": "Needs Owner",
+            "type": "array"
+          },
+          "owner_approved": {
+            "const": false,
+            "title": "Owner Approved",
+            "type": "boolean"
+          },
+          "pending_review": {
+            "items": {
+              "$ref": "#/components/schemas/DigestRelationView"
+            },
+            "title": "Pending Review",
+            "type": "array"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionRecordView"
+            },
+            "title": "Records",
+            "type": "array"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "until": {
+            "format": "date-time",
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "since",
+          "until",
+          "meetings",
+          "records",
+          "changes",
+          "conflicts",
+          "needs_owner",
+          "pending_review",
+          "owner_approved"
+        ],
+        "title": "DecisionDigestView",
+        "type": "object"
+      },
+      "DecisionEvidenceView": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "attribution": {
+            "enum": [
+              "recorded_label",
+              "unattributed"
+            ],
+            "title": "Attribution",
+            "type": "string"
+          },
+          "entry_id": {
+            "title": "Entry Id",
+            "type": "string"
+          },
+          "participant_id": {
+            "title": "Participant Id",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "source_kind": {
+            "enum": [
+              "participant",
+              "twin",
+              "screen",
+              "chat"
+            ],
+            "title": "Source Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry_id",
+          "quote",
+          "source_kind",
+          "participant_id",
+          "attribution",
+          "at"
+        ],
+        "title": "DecisionEvidenceView",
+        "type": "object"
+      },
+      "DecisionLineageView": {
+        "additionalProperties": false,
+        "properties": {
+          "accounting": {
+            "$ref": "#/components/schemas/LineageAccountingView"
+          },
+          "comparisons": {
+            "items": {
+              "$ref": "#/components/schemas/LineageComparisonView"
+            },
+            "title": "Comparisons",
+            "type": "array"
+          },
+          "meetings": {
+            "items": {
+              "$ref": "#/components/schemas/LineageMeetingView"
+            },
+            "title": "Meetings",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "record": {
+            "$ref": "#/components/schemas/DecisionRecordView"
+          },
+          "suggestion_accounting": {
+            "$ref": "#/components/schemas/SuggestionAccountingView"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/LineageSuggestionView"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "record",
+          "comparisons",
+          "accounting",
+          "suggestions",
+          "suggestion_accounting",
+          "meetings",
+          "next_cursor"
+        ],
+        "title": "DecisionLineageView",
+        "type": "object"
+      },
+      "DecisionQuestion": {
+        "additionalProperties": false,
+        "properties": {
+          "question": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "DecisionQuestion",
+        "type": "object"
+      },
+      "DecisionRecordView": {
+        "additionalProperties": false,
+        "properties": {
+          "assignee_claim": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Claim"
+          },
+          "authority": {
+            "const": "meeting_claim",
+            "title": "Authority",
+            "type": "string"
+          },
+          "due_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Text"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionEvidenceView"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "decision_claim",
+              "proposal",
+              "action_item",
+              "open_question",
+              "owner_decision"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "meeting_created_at": {
+            "title": "Meeting Created At",
+            "type": "string"
+          },
+          "meeting_id": {
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "owner_approved": {
+            "const": false,
+            "title": "Owner Approved",
+            "type": "boolean"
+          },
+          "owner_id": {
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "record_id": {
+            "title": "Record Id",
+            "type": "string"
+          },
+          "review_status": {
+            "const": "unreviewed",
+            "title": "Review Status",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "stated",
+              "proposed",
+              "needs_owner",
+              "uncertain"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "twin_id": {
+            "title": "Twin Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "owner_id",
+          "twin_id",
+          "meeting_id",
+          "meeting_created_at",
+          "kind",
+          "status",
+          "text",
+          "assignee_claim",
+          "due_text",
+          "authority",
+          "owner_approved",
+          "review_status",
+          "generated_at",
+          "evidence"
+        ],
+        "title": "DecisionRecordView",
+        "type": "object"
+      },
+      "DecisionRegisterView": {
+        "additionalProperties": false,
+        "properties": {
+          "meetings": {
+            "items": {
+              "$ref": "#/components/schemas/MeetingCoverageView"
+            },
+            "title": "Meetings",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionRecordView"
+            },
+            "title": "Records",
+            "type": "array"
+          }
+        },
+        "required": [
+          "records",
+          "meetings",
+          "next_cursor"
+        ],
+        "title": "DecisionRegisterView",
+        "type": "object"
+      },
+      "DigestMeetingView": {
+        "additionalProperties": false,
+        "properties": {
+          "meeting_created_at": {
+            "title": "Meeting Created At",
+            "type": "string"
+          },
+          "meeting_id": {
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "twin_id": {
+            "title": "Twin Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "meeting_id",
+          "twin_id",
+          "meeting_created_at"
+        ],
+        "title": "DigestMeetingView",
+        "type": "object"
+      },
+      "DigestRelationView": {
+        "additionalProperties": false,
+        "properties": {
+          "earlier": {
+            "$ref": "#/components/schemas/DecisionRecordView"
+          },
+          "later": {
+            "$ref": "#/components/schemas/DecisionRecordView"
+          },
+          "relationship": {
+            "enum": [
+              "related_discussion",
+              "potential_contradiction",
+              "potential_supersession",
+              "no_established_relationship"
+            ],
+            "title": "Relationship",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "owner_curated",
+              "owner_accepted",
+              "machine_suggested"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "relationship",
+          "source",
+          "earlier",
+          "later"
+        ],
+        "title": "DigestRelationView",
+        "type": "object"
+      },
+      "ForgetMeeting": {
+        "additionalProperties": false,
+        "properties": {
+          "keep_record": {
+            "default": false,
+            "title": "Keep Record",
+            "type": "boolean"
+          }
+        },
+        "title": "ForgetMeeting",
+        "type": "object"
+      },
+      "ForgetStageView": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "status"
+        ],
+        "title": "ForgetStageView",
+        "type": "object"
+      },
+      "ForgetView": {
+        "additionalProperties": false,
+        "properties": {
+          "browser_profile_removed": {
+            "title": "Browser Profile Removed",
+            "type": "boolean"
+          },
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "journal_files_removed": {
+            "title": "Journal Files Removed",
+            "type": "integer"
+          },
+          "record_removed": {
+            "title": "Record Removed",
+            "type": "boolean"
+          },
+          "removed_episodes": {
+            "title": "Removed Episodes",
+            "type": "integer"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/ForgetStageView"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "status_removed": {
+            "title": "Status Removed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "removed_episodes",
+          "record_removed",
+          "journal_files_removed",
+          "status_removed",
+          "browser_profile_removed",
+          "stages",
+          "complete"
+        ],
+        "title": "ForgetView",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "IngestionSubmit": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "ingest",
+              "correct"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "IngestionSubmit",
+        "type": "object"
+      },
+      "IngestionView": {
+        "additionalProperties": false,
+        "properties": {
+          "completed": {
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "not_requested",
+              "pending",
+              "completed",
+              "interrupted",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "succeeded": {
+            "title": "Succeeded",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "status",
+          "completed",
+          "succeeded"
+        ],
+        "title": "IngestionView",
+        "type": "object"
+      },
+      "InvitationView": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/AccountView"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "invite_url": {
+            "title": "Invite Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "invite_url",
+          "expires_at"
+        ],
+        "title": "InvitationView",
+        "type": "object"
+      },
+      "IssuedTokenView": {
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "title": "Secret",
+            "type": "string"
+          },
+          "token": {
+            "$ref": "#/components/schemas/TokenView"
+          }
+        },
+        "required": [
+          "token",
+          "secret"
+        ],
+        "title": "IssuedTokenView",
+        "type": "object"
+      },
+      "JobView": {
+        "additionalProperties": false,
+        "properties": {
+          "completed": {
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "meeting_id": {
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "succeeded": {
+            "title": "Succeeded",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "job_id",
+          "kind",
+          "meeting_id",
+          "status",
+          "completed",
+          "succeeded"
+        ],
+        "title": "JobView",
+        "type": "object"
+      },
+      "JoinProfile-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "audio": {
+            "default": true,
+            "title": "Audio",
+            "type": "boolean"
+          },
+          "barge_in": {
+            "default": false,
+            "title": "Barge In",
+            "type": "boolean"
+          },
+          "conversation": {
+            "default": false,
+            "title": "Conversation",
+            "type": "boolean"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "initial_speech": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial Speech"
+          },
+          "lobby_timeout": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lobby Timeout"
+          },
+          "memory": {
+            "default": false,
+            "title": "Memory",
+            "type": "boolean"
+          },
+          "participant_evidence_enabled": {
+            "default": false,
+            "title": "Participant Evidence Enabled",
+            "type": "boolean"
+          },
+          "participant_policy_enabled": {
+            "default": true,
+            "title": "Participant Policy Enabled",
+            "type": "boolean"
+          },
+          "persona": {
+            "$ref": "#/components/schemas/PersonaProfile-Input"
+          },
+          "twin_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Twin Name"
+          },
+          "wake_phrase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wake Phrase"
+          }
+        },
+        "required": [
+          "persona"
+        ],
+        "title": "JoinProfile",
+        "type": "object"
+      },
+      "JoinProfile-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "audio": {
+            "default": true,
+            "title": "Audio",
+            "type": "boolean"
+          },
+          "barge_in": {
+            "default": false,
+            "title": "Barge In",
+            "type": "boolean"
+          },
+          "conversation": {
+            "default": false,
+            "title": "Conversation",
+            "type": "boolean"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "initial_speech": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial Speech"
+          },
+          "lobby_timeout": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lobby Timeout"
+          },
+          "memory": {
+            "default": false,
+            "title": "Memory",
+            "type": "boolean"
+          },
+          "participant_evidence_enabled": {
+            "default": false,
+            "title": "Participant Evidence Enabled",
+            "type": "boolean"
+          },
+          "participant_policy_enabled": {
+            "default": true,
+            "title": "Participant Policy Enabled",
+            "type": "boolean"
+          },
+          "persona": {
+            "$ref": "#/components/schemas/PersonaProfile-Output"
+          },
+          "twin_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Twin Name"
+          },
+          "wake_phrase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wake Phrase"
+          }
+        },
+        "required": [
+          "persona"
+        ],
+        "title": "JoinProfile",
+        "type": "object"
+      },
+      "JoinReport": {
+        "additionalProperties": false,
+        "properties": {
+          "admission_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admission Rate"
+          },
+          "admitted": {
+            "title": "Admitted",
+            "type": "integer"
+          },
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "lateness_after_scheduled_start": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Percentiles"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "not_admitted": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Not Admitted",
+            "type": "object"
+          },
+          "time_to_admission": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Percentiles"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          },
+          "withdrawn": {
+            "title": "Withdrawn",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days",
+          "attempts",
+          "admitted",
+          "waiting",
+          "withdrawn",
+          "not_admitted",
+          "admission_rate",
+          "time_to_admission",
+          "lateness_after_scheduled_start"
+        ],
+        "title": "JoinReport",
+        "type": "object"
+      },
+      "LineageAccountingView": {
+        "additionalProperties": false,
+        "properties": {
+          "invalidated": {
+            "title": "Invalidated",
+            "type": "integer"
+          },
+          "no_established_relationship": {
+            "title": "No Established Relationship",
+            "type": "integer"
+          },
+          "not_compared": {
+            "title": "Not Compared",
+            "type": "integer"
+          },
+          "potential_contradiction": {
+            "title": "Potential Contradiction",
+            "type": "integer"
+          },
+          "potential_supersession": {
+            "title": "Potential Supersession",
+            "type": "integer"
+          },
+          "related_discussion": {
+            "title": "Related Discussion",
+            "type": "integer"
+          },
+          "unresolved": {
+            "title": "Unresolved",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "related_discussion",
+          "potential_contradiction",
+          "potential_supersession",
+          "no_established_relationship",
+          "unresolved",
+          "invalidated",
+          "not_compared"
+        ],
+        "title": "LineageAccountingView",
+        "type": "object"
+      },
+      "LineageComparisonView": {
+        "additionalProperties": false,
+        "properties": {
+          "authority": {
+            "const": "derived_candidate",
+            "title": "Authority",
+            "type": "string"
+          },
+          "direction": {
+            "enum": [
+              "incoming",
+              "outgoing"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "earlier_record_id": {
+            "title": "Earlier Record Id",
+            "type": "string"
+          },
+          "imported_at": {
+            "format": "date-time",
+            "title": "Imported At",
+            "type": "string"
+          },
+          "later_record_id": {
+            "title": "Later Record Id",
+            "type": "string"
+          },
+          "method": {
+            "const": "manual_curated",
+            "title": "Method",
+            "type": "string"
+          },
+          "other": {
+            "$ref": "#/components/schemas/DecisionRecordView"
+          },
+          "owner_approved": {
+            "const": false,
+            "title": "Owner Approved",
+            "type": "boolean"
+          },
+          "relation_id": {
+            "title": "Relation Id",
+            "type": "string"
+          },
+          "relationship": {
+            "enum": [
+              "related_discussion",
+              "potential_contradiction",
+              "potential_supersession",
+              "no_established_relationship"
+            ],
+            "title": "Relationship",
+            "type": "string"
+          },
+          "review_status": {
+            "const": "unreviewed",
+            "title": "Review Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "relation_id",
+          "relationship",
+          "direction",
+          "earlier_record_id",
+          "later_record_id",
+          "other",
+          "method",
+          "imported_at",
+          "authority",
+          "review_status",
+          "owner_approved"
+        ],
+        "title": "LineageComparisonView",
+        "type": "object"
+      },
+      "LineageImport": {
+        "additionalProperties": false,
+        "properties": {
+          "comparisons": {
+            "items": {
+              "$ref": "#/components/schemas/CuratedComparison"
+            },
+            "maxItems": 2000,
+            "minItems": 1,
+            "title": "Comparisons",
+            "type": "array"
+          },
+          "meeting_id": {
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "method": {
+            "const": "manual_curated",
+            "title": "Method",
+            "type": "string"
+          },
+          "owner_id": {
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces"
+          },
+          "schema_version": {
+            "const": "decision_lineage/v1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "twin_id": {
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+            "title": "Twin Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "owner_id",
+          "twin_id",
+          "meeting_id",
+          "method",
+          "comparisons"
+        ],
+        "title": "LineageImport",
+        "type": "object"
+      },
+      "LineageImported": {
+        "additionalProperties": false,
+        "properties": {
+          "comparisons": {
+            "title": "Comparisons",
+            "type": "integer"
+          },
+          "imported_at": {
+            "format": "date-time",
+            "title": "Imported At",
+            "type": "string"
+          },
+          "meeting_id": {
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "method": {
+            "const": "manual_curated",
+            "title": "Method",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "created",
+              "unchanged",
+              "replaced"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "twin_id": {
+            "title": "Twin Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "meeting_id",
+          "twin_id",
+          "method",
+          "imported_at",
+          "comparisons",
+          "revision",
+          "outcome"
+        ],
+        "title": "LineageImported",
+        "type": "object"
+      },
+      "LineageMeetingView": {
+        "additionalProperties": false,
+        "properties": {
+          "debrief": {
+            "enum": [
+              "available",
+              "source_expired",
+              "stale",
+              "missing",
+              "invalid"
+            ],
+            "title": "Debrief",
+            "type": "string"
+          },
+          "lineage": {
+            "enum": [
+              "available",
+              "missing",
+              "invalid"
+            ],
+            "title": "Lineage",
+            "type": "string"
+          },
+          "lineage_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lineage Revision"
+          },
+          "meeting_created_at": {
+            "title": "Meeting Created At",
+            "type": "string"
+          },
+          "meeting_id": {
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "source_limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Limitations",
+            "type": "array"
+          },
+          "suggestions": {
+            "enum": [
+              "available",
+              "missing",
+              "invalid"
+            ],
+            "title": "Suggestions",
+            "type": "string"
+          },
+          "suggestions_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggestions Revision"
+          }
+        },
+        "required": [
+          "meeting_id",
+          "meeting_created_at",
+          "debrief",
+          "lineage",
+          "lineage_revision",
+          "suggestions",
+          "suggestions_revision",
+          "source_limitations"
+        ],
+        "title": "LineageMeetingView",
+        "type": "object"
+      },
+      "LineageQueued": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "integer"
+          },
+          "meeting_id": {
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "status": {
+            "const": "queued",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "meeting_id",
+          "status",
+          "job_id"
+        ],
+        "title": "LineageQueued",
+        "type": "object"
+      },
+      "LineageReviewStatistics": {
+        "additionalProperties": false,
+        "properties": {
+          "meetings_with_suggestions": {
+            "title": "Meetings With Suggestions",
+            "type": "integer"
+          },
+          "tallies": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewTallyView"
+            },
+            "title": "Tallies",
+            "type": "array"
+          },
+          "unreadable_suggestion_files": {
+            "title": "Unreadable Suggestion Files",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "meetings_with_suggestions",
+          "unreadable_suggestion_files",
+          "tallies"
+        ],
+        "title": "LineageReviewStatistics",
+        "type": "object"
+      },
+      "LineageSuggestionView": {
+        "additionalProperties": false,
+        "properties": {
+          "authority": {
+            "const": "derived_candidate",
+            "title": "Authority",
+            "type": "string"
+          },
+          "classifier": {
+            "$ref": "#/components/schemas/ClassifierIdentity"
+          },
+          "direction": {
+            "enum": [
+              "incoming",
+              "outgoing"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "earlier_evidence": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Earlier Evidence",
+            "type": "array"
+          },
+          "earlier_record_id": {
+            "title": "Earlier Record Id",
+            "type": "string"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "later_evidence": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Later Evidence",
+            "type": "array"
+          },
+          "later_record_id": {
+            "title": "Later Record Id",
+            "type": "string"
+          },
+          "method": {
+            "const": "machine_suggested",
+            "title": "Method",
+            "type": "string"
+          },
+          "other": {
+            "$ref": "#/components/schemas/DecisionRecordView"
+          },
+          "owner_approved": {
+            "const": false,
+            "title": "Owner Approved",
+            "type": "boolean"
+          },
+          "relationship": {
+            "enum": [
+              "related_discussion",
+              "potential_contradiction",
+              "potential_supersession",
+              "no_established_relationship"
+            ],
+            "title": "Relationship",
+            "type": "string"
+          },
+          "review_status": {
+            "enum": [
+              "pending",
+              "accepted",
+              "rejected"
+            ],
+            "title": "Review Status",
+            "type": "string"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "suggestion_id": {
+            "title": "Suggestion Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "suggestion_id",
+          "relationship",
+          "direction",
+          "earlier_record_id",
+          "later_record_id",
+          "other",
+          "earlier_evidence",
+          "later_evidence",
+          "method",
+          "classifier",
+          "generated_at",
+          "revision",
+          "review_status",
+          "reviewed_at",
+          "authority",
+          "owner_approved"
+        ],
+        "title": "LineageSuggestionView",
+        "type": "object"
+      },
+      "MeView": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/AccountView"
+          },
+          "twins": {
+            "items": {
+              "$ref": "#/components/schemas/TwinView"
+            },
+            "title": "Twins",
+            "type": "array"
+          }
+        },
+        "required": [
+          "account",
+          "twins"
+        ],
+        "title": "MeView",
+        "type": "object"
+      },
+      "MeetingCoverageView": {
+        "additionalProperties": false,
+        "properties": {
+          "debrief": {
+            "enum": [
+              "available",
+              "source_expired",
+              "stale",
+              "missing",
+              "invalid"
+            ],
+            "title": "Debrief",
+            "type": "string"
+          },
+          "meeting_created_at": {
+            "title": "Meeting Created At",
+            "type": "string"
+          },
+          "meeting_id": {
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "record_count": {
+            "title": "Record Count",
+            "type": "integer"
+          },
+          "source_limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Limitations",
+            "type": "array"
+          },
+          "twin_id": {
+            "title": "Twin Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "meeting_id",
+          "twin_id",
+          "meeting_created_at",
+          "debrief",
+          "record_count",
+          "source_limitations"
+        ],
+        "title": "MeetingCoverageView",
+        "type": "object"
+      },
+      "MemoryInitView": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "MemoryInitView",
+        "type": "object"
+      },
+      "OwnerModelImportBody": {
+        "additionalProperties": false,
+        "properties": {
+          "facts": {
+            "default": [],
+            "items": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "pattern": "^[^\\x00]*$",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Facts",
+            "type": "array"
+          },
+          "preferences": {
+            "default": [],
+            "items": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "pattern": "^[^\\x00]*$",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Preferences",
+            "type": "array"
+          }
+        },
+        "title": "OwnerModelImportBody",
+        "type": "object"
+      },
+      "OwnerModelImportView": {
+        "additionalProperties": false,
+        "properties": {
+          "added": {
+            "items": {
+              "$ref": "#/components/schemas/OwnerModelRevisionView"
+            },
+            "title": "Added",
+            "type": "array"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedImportView"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "added",
+          "skipped"
+        ],
+        "title": "OwnerModelImportView",
+        "type": "object"
+      },
+      "OwnerModelItemBody": {
+        "additionalProperties": false,
+        "properties": {
+          "confidence": {
+            "default": "firm",
+            "enum": [
+              "firm",
+              "leaning"
+            ],
+            "title": "Confidence",
+            "type": "string"
+          },
+          "disclosure": {
+            "default": "room_speakable",
+            "enum": [
+              "room_speakable",
+              "owner_only"
+            ],
+            "title": "Disclosure",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "position",
+              "preference",
+              "decision_rule",
+              "style_example",
+              "fact"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "statement": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Statement",
+            "type": "string"
+          },
+          "topic": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Topic",
+            "type": "string"
+          },
+          "valid_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid At"
+          }
+        },
+        "required": [
+          "kind",
+          "topic",
+          "statement"
+        ],
+        "title": "OwnerModelItemBody",
+        "type": "object"
+      },
+      "OwnerModelRevisionView": {
+        "additionalProperties": false,
+        "properties": {
+          "confidence": {
+            "enum": [
+              "firm",
+              "leaning"
+            ],
+            "title": "Confidence",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "disclosure": {
+            "enum": [
+              "room_speakable",
+              "owner_only"
+            ],
+            "title": "Disclosure",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/RevisionEvidenceView"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "position",
+              "preference",
+              "decision_rule",
+              "style_example",
+              "fact"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "meeting_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Id"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "revision_id": {
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "owner",
+              "import",
+              "debrief"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "statement": {
+            "title": "Statement",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "approved",
+              "rejected",
+              "retired",
+              "forgotten"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "topic": {
+            "title": "Topic",
+            "type": "string"
+          },
+          "valid_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid At"
+          }
+        },
+        "required": [
+          "revision_id",
+          "item_id",
+          "revision",
+          "kind",
+          "topic",
+          "statement",
+          "reason",
+          "confidence",
+          "disclosure",
+          "valid_at",
+          "meeting_id",
+          "evidence",
+          "source",
+          "status",
+          "model_version",
+          "created_at",
+          "decided_at"
+        ],
+        "title": "OwnerModelRevisionView",
+        "type": "object"
+      },
+      "OwnerModelView": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OwnerModelRevisionView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "twin_id": {
+            "title": "Twin Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "twin_id",
+          "version",
+          "items"
+        ],
+        "title": "OwnerModelView",
+        "type": "object"
+      },
+      "Percentiles": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "p50_seconds": {
+            "title": "P50 Seconds",
+            "type": "number"
+          },
+          "p95_seconds": {
+            "title": "P95 Seconds",
+            "type": "number"
+          }
+        },
+        "required": [
+          "count",
+          "p50_seconds",
+          "p95_seconds"
+        ],
+        "title": "Percentiles",
+        "type": "object"
+      },
+      "PersonaProfile-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "ai_disclosure": {
+            "default": "when_asked",
+            "enum": [
+              "when_asked",
+              "upfront"
+            ],
+            "title": "Ai Disclosure",
+            "type": "string"
+          },
+          "allowed_tools": {
+            "default": [],
+            "items": {
+              "const": "recall_meeting_context",
+              "type": "string"
+            },
+            "title": "Allowed Tools",
+            "type": "array",
+            "uniqueItems": true
+          },
+          "display_name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "ingest_transcripts": {
+            "default": false,
+            "title": "Ingest Transcripts",
+            "type": "boolean"
+          },
+          "language": {
+            "default": "id",
+            "enum": [
+              "id",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "owner_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "role": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Role",
+            "type": "string"
+          },
+          "speaking_style": {
+            "default": "concise",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Speaking Style",
+            "type": "string"
+          },
+          "twin_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+            "title": "Twin Id",
+            "type": "string"
+          },
+          "vocabulary": {
+            "default": [],
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Vocabulary",
+            "type": "array"
+          }
+        },
+        "required": [
+          "owner_id",
+          "twin_id",
+          "display_name",
+          "role"
+        ],
+        "title": "PersonaProfile",
+        "type": "object"
+      },
+      "PersonaProfile-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "ai_disclosure": {
+            "default": "when_asked",
+            "enum": [
+              "when_asked",
+              "upfront"
+            ],
+            "title": "Ai Disclosure",
+            "type": "string"
+          },
+          "allowed_tools": {
+            "default": [],
+            "items": {
+              "const": "recall_meeting_context",
+              "type": "string"
+            },
+            "title": "Allowed Tools",
+            "type": "array"
+          },
+          "display_name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "ingest_transcripts": {
+            "default": false,
+            "title": "Ingest Transcripts",
+            "type": "boolean"
+          },
+          "language": {
+            "default": "id",
+            "enum": [
+              "id",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "owner_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "role": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Role",
+            "type": "string"
+          },
+          "speaking_style": {
+            "default": "concise",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Speaking Style",
+            "type": "string"
+          },
+          "twin_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+            "title": "Twin Id",
+            "type": "string"
+          },
+          "vocabulary": {
+            "default": [],
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Vocabulary",
+            "type": "array"
+          }
+        },
+        "required": [
+          "owner_id",
+          "twin_id",
+          "display_name",
+          "role"
+        ],
+        "title": "PersonaProfile",
+        "type": "object"
+      },
+      "ProposalEvidenceView": {
+        "additionalProperties": false,
+        "properties": {
+          "assertions": {
+            "items": {
+              "$ref": "#/components/schemas/TypedAssertionView"
+            },
+            "title": "Assertions",
+            "type": "array"
+          },
+          "meeting_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Id"
+          },
+          "quotes": {
+            "items": {
+              "$ref": "#/components/schemas/RevisionEvidenceView"
+            },
+            "title": "Quotes",
+            "type": "array"
+          },
+          "revision_id": {
+            "title": "Revision Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision_id",
+          "meeting_id",
+          "quotes",
+          "assertions"
+        ],
+        "title": "ProposalEvidenceView",
+        "type": "object"
+      },
+      "ReviewTallyView": {
+        "additionalProperties": false,
+        "properties": {
+          "acceptance_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acceptance Rate"
+          },
+          "accepted": {
+            "title": "Accepted",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "rejected": {
+            "title": "Rejected",
+            "type": "integer"
+          },
+          "relationship": {
+            "title": "Relationship",
+            "type": "string"
+          },
+          "retrieval": {
+            "title": "Retrieval",
+            "type": "string"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "integer"
+          },
+          "validator_version": {
+            "title": "Validator Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "model",
+          "prompt_version",
+          "validator_version",
+          "retrieval",
+          "relationship",
+          "accepted",
+          "rejected",
+          "pending",
+          "stale",
+          "acceptance_rate"
+        ],
+        "title": "ReviewTallyView",
+        "type": "object"
+      },
+      "RevisionEvidenceView": {
+        "additionalProperties": false,
+        "properties": {
+          "entry_id": {
+            "title": "Entry Id",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry_id",
+          "quote"
+        ],
+        "title": "RevisionEvidenceView",
+        "type": "object"
+      },
+      "SessionCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "audio": {
+            "default": false,
+            "title": "Audio",
+            "type": "boolean"
+          },
+          "barge_in": {
+            "default": false,
+            "title": "Barge In",
+            "type": "boolean"
+          },
+          "brief": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BriefDocument"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "conversation": {
+            "default": false,
+            "title": "Conversation",
+            "type": "boolean"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "headless": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headless"
+          },
+          "initial_speech": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial Speech"
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          },
+          "lobby_timeout": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lobby Timeout"
+          },
+          "meeting_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Id"
+          },
+          "memory": {
+            "default": false,
+            "title": "Memory",
+            "type": "boolean"
+          },
+          "owner_id": {
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "participant_evidence_enabled": {
+            "default": false,
+            "title": "Participant Evidence Enabled",
+            "type": "boolean"
+          },
+          "participant_policy_enabled": {
+            "default": true,
+            "title": "Participant Policy Enabled",
+            "type": "boolean"
+          },
+          "persona": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonaProfile-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Name"
+          },
+          "twin_id": {
+            "title": "Twin Id",
+            "type": "string"
+          },
+          "twin_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Twin Name"
+          },
+          "wake_phrase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wake Phrase"
+          }
+        },
+        "required": [
+          "link",
+          "owner_id",
+          "twin_id"
+        ],
+        "title": "SessionCreate",
+        "type": "object"
+      },
+      "SessionView": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "desired_state": {
+            "enum": [
+              "created",
+              "joined",
+              "stopped"
+            ],
+            "title": "Desired State",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "meeting_id": {
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "owner_id": {
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "phase": {
+            "enum": [
+              "created",
+              "joining",
+              "lobby",
+              "admitted",
+              "active",
+              "leaving",
+              "ended",
+              "failed"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "snapshot_sha256": {
+            "title": "Snapshot Sha256",
+            "type": "string"
+          },
+          "terminal_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "infra_failure",
+                  "browser_failure",
+                  "audio_failure",
+                  "conversation_failure",
+                  "stopped_by_owner",
+                  "left_by_owner",
+                  "denied_by_host",
+                  "removed_by_host",
+                  "ended_by_host",
+                  "blocked_by_platform",
+                  "lobby_timeout_reached",
+                  "duration_limit_reached",
+                  "alone_limit_reached",
+                  "left_by_participant"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terminal Reason"
+          },
+          "trace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trace Id"
+          },
+          "twin_id": {
+            "title": "Twin Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "meeting_id",
+          "phase",
+          "desired_state",
+          "snapshot_sha256",
+          "owner_id",
+          "twin_id",
+          "created_at"
+        ],
+        "title": "SessionView",
+        "type": "object"
+      },
+      "SkippedImportView": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "position",
+              "preference",
+              "decision_rule",
+              "style_example",
+              "fact"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "statement": {
+            "title": "Statement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "statement"
+        ],
+        "title": "SkippedImportView",
+        "type": "object"
+      },
+      "SuggestionAccountingView": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "integer"
+          },
+          "invalidated": {
+            "title": "Invalidated",
+            "type": "integer"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "rejected": {
+            "title": "Rejected",
+            "type": "integer"
+          },
+          "unresolved": {
+            "title": "Unresolved",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pending",
+          "accepted",
+          "rejected",
+          "invalidated",
+          "unresolved"
+        ],
+        "title": "SuggestionAccountingView",
+        "type": "object"
+      },
+      "SuggestionReviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "replaces": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Replaces",
+            "type": "string"
+          },
+          "review": {
+            "enum": [
+              "accepted",
+              "rejected"
+            ],
+            "title": "Review",
+            "type": "string"
+          }
+        },
+        "required": [
+          "review",
+          "replaces"
+        ],
+        "title": "SuggestionReviewRequest",
+        "type": "object"
+      },
+      "SuggestionReviewed": {
+        "additionalProperties": false,
+        "properties": {
+          "meeting_id": {
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "reviewed",
+              "unchanged"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "owner_approved": {
+            "const": false,
+            "title": "Owner Approved",
+            "type": "boolean"
+          },
+          "review_status": {
+            "enum": [
+              "pending",
+              "accepted",
+              "rejected"
+            ],
+            "title": "Review Status",
+            "type": "string"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "suggestion_id": {
+            "title": "Suggestion Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "meeting_id",
+          "suggestion_id",
+          "review_status",
+          "reviewed_at",
+          "revision",
+          "outcome",
+          "owner_approved"
+        ],
+        "title": "SuggestionReviewed",
+        "type": "object"
+      },
+      "TokenCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "TokenCreate",
+        "type": "object"
+      },
+      "TokenView": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "token_id": {
+            "title": "Token Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token_id",
+          "name",
+          "created_at",
+          "last_used_at",
+          "revoked_at"
+        ],
+        "title": "TokenView",
+        "type": "object"
+      },
+      "TwinCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "display_name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Display Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "display_name"
+        ],
+        "title": "TwinCreate",
+        "type": "object"
+      },
+      "TwinView": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "twin_id": {
+            "title": "Twin Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "twin_id",
+          "display_name",
+          "created_at"
+        ],
+        "title": "TwinView",
+        "type": "object"
+      },
+      "TypedAssertionView": {
+        "additionalProperties": false,
+        "properties": {
+          "assignee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee"
+          },
+          "due_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Text"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/RevisionEvidenceView"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "decision_claim",
+              "proposal",
+              "action_item",
+              "open_question",
+              "owner_decision"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "status",
+          "evidence",
+          "assignee",
+          "due_text"
+        ],
+        "title": "TypedAssertionView",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "FastAPI",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/v1/admin/accounts": {
+      "get": {
+        "operationId": "list_accounts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AccountView"
+                  },
+                  "title": "Response List Accounts",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Accounts",
+        "tags": [
+          "accounts"
+        ]
+      },
+      "post": {
+        "operationId": "invite_account",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Invite Account",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/v1/admin/accounts/{account_id}/admin": {
+      "put": {
+        "operationId": "set_account_admin",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminFlag"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Account Admin",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/v1/admin/chat/turns": {
+      "post": {
+        "operationId": "chat_turn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatTurn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatTurnView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admin deploy surface. It is not a BYOF client surface; owners reach the meeting, memory and debrief routes instead.",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/check": {
+      "get": {
+        "operationId": "admin_check",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Admin Check",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Admin deploy surface. It is not a BYOF client surface; owners reach the meeting, memory and debrief routes instead.",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/memory-init": {
+      "post": {
+        "operationId": "memory_init",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryInitView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Admin deploy surface. It is not a BYOF client surface; owners reach the meeting, memory and debrief routes instead.",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/auth/google/callback": {
+      "get": {
+        "operationId": "google_callback",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Google Callback",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/google/start": {
+      "get": {
+        "operationId": "google_start",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "invite",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Invite"
+            }
+          },
+          {
+            "in": "query",
+            "name": "consent",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Consent",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Google Start",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/logout": {
+      "post": {
+        "operationId": "logout",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/calendar": {
+      "delete": {
+        "operationId": "forget_calendar",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Forget Calendar",
+        "tags": [
+          "calendar"
+        ]
+      },
+      "get": {
+        "operationId": "read_calendar",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Calendar",
+        "tags": [
+          "calendar"
+        ]
+      },
+      "put": {
+        "operationId": "set_calendar",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarPreferences"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Calendar",
+        "tags": [
+          "calendar"
+        ]
+      }
+    },
+    "/v1/calendar/meetings": {
+      "get": {
+        "operationId": "list_calendar_meetings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CalendarMeetingView"
+                  },
+                  "title": "Response List Calendar Meetings",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Calendar Meetings",
+        "tags": [
+          "calendar"
+        ]
+      }
+    },
+    "/v1/calendar/meetings/{event_id}/skip": {
+      "post": {
+        "operationId": "skip_calendar_meeting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,1024}$",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarMeetingView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Skip Calendar Meeting",
+        "tags": [
+          "calendar"
+        ]
+      }
+    },
+    "/v1/calendar/meetings/{event_id}/unskip": {
+      "post": {
+        "operationId": "unskip_calendar_meeting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,1024}$",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarMeetingView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unskip Calendar Meeting",
+        "tags": [
+          "calendar"
+        ]
+      }
+    },
+    "/v1/decisions": {
+      "get": {
+        "operationId": "list_decisions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "meeting_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Meeting Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "twin_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Twin Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "decision_claim",
+                    "proposal",
+                    "action_item",
+                    "open_question",
+                    "owner_decision"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "stated",
+                    "proposed",
+                    "needs_owner",
+                    "uncertain"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionRegisterView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Decisions",
+        "tags": [
+          "decisions"
+        ]
+      }
+    },
+    "/v1/decisions/ask": {
+      "post": {
+        "operationId": "ask_decisions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionQuestion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionAnswerView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask Decisions",
+        "tags": [
+          "decisions"
+        ]
+      }
+    },
+    "/v1/decisions/digest": {
+      "get": {
+        "operationId": "read_decision_digest",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionDigestView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Decision Digest",
+        "tags": [
+          "decisions"
+        ]
+      }
+    },
+    "/v1/decisions/lineage/review-statistics": {
+      "get": {
+        "operationId": "read_lineage_review_statistics",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineageReviewStatistics"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Lineage Review Statistics",
+        "tags": [
+          "decisions"
+        ]
+      }
+    },
+    "/v1/decisions/lineage/{meeting_id}": {
+      "put": {
+        "operationId": "import_decision_lineage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineageImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineageImported"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Decision Lineage",
+        "tags": [
+          "decisions"
+        ]
+      }
+    },
+    "/v1/decisions/lineage/{meeting_id}/approval-flags": {
+      "post": {
+        "operationId": "backfill_decision_approval_flags",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineageQueued"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Backfill Decision Approval Flags",
+        "tags": [
+          "decisions"
+        ]
+      }
+    },
+    "/v1/decisions/lineage/{meeting_id}/suggest": {
+      "post": {
+        "operationId": "suggest_decision_lineage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineageQueued"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suggest Decision Lineage",
+        "tags": [
+          "decisions"
+        ]
+      }
+    },
+    "/v1/decisions/lineage/{meeting_id}/suggestions/{suggestion_id}": {
+      "post": {
+        "operationId": "review_lineage_suggestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "suggestion_id",
+            "required": true,
+            "schema": {
+              "title": "Suggestion Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestionReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionReviewed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Lineage Suggestion",
+        "tags": [
+          "decisions"
+        ]
+      }
+    },
+    "/v1/decisions/{record_id}/lineage": {
+      "get": {
+        "operationId": "read_decision_lineage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "title": "Record Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionLineageView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Decision Lineage",
+        "tags": [
+          "decisions"
+        ]
+      }
+    },
+    "/v1/health": {
+      "get": {
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Health",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health"
+      }
+    },
+    "/v1/jobs/{job_id}": {
+      "get": {
+        "operationId": "read_job",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Job",
+        "tags": [
+          "memory"
+        ]
+      }
+    },
+    "/v1/me": {
+      "get": {
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Me",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/v1/me/credentials": {
+      "delete": {
+        "operationId": "revoke_credentials",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Revoke Credentials",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/v1/reliability/joins": {
+      "get": {
+        "operationId": "read_join_reliability",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "maximum": 90,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Join Reliability",
+        "tags": [
+          "reliability"
+        ]
+      }
+    },
+    "/v1/sessions": {
+      "get": {
+        "operationId": "list_sessions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SessionView"
+                  },
+                  "title": "Response List Sessions",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Sessions",
+        "tags": [
+          "sessions"
+        ]
+      },
+      "post": {
+        "operationId": "start_session",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Session",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/v1/sessions/{meeting_id}": {
+      "get": {
+        "operationId": "read_session",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Session",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/v1/sessions/{meeting_id}/debrief": {
+      "get": {
+        "operationId": "read_debrief_artifact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DebriefView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Debrief Artifact",
+        "tags": [
+          "debrief"
+        ]
+      }
+    },
+    "/v1/sessions/{meeting_id}/debriefs": {
+      "post": {
+        "operationId": "submit_debrief",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DebriefSubmit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DebriefQueued"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Debrief",
+        "tags": [
+          "debrief"
+        ]
+      }
+    },
+    "/v1/sessions/{meeting_id}/events": {
+      "get": {
+        "operationId": "stream_session_events",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stream Session Events",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/v1/sessions/{meeting_id}/forget": {
+      "post": {
+        "operationId": "forget_meeting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgetMeeting"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForgetView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Forget Meeting",
+        "tags": [
+          "memory"
+        ]
+      }
+    },
+    "/v1/sessions/{meeting_id}/ingestion": {
+      "get": {
+        "operationId": "read_ingestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Ingestion",
+        "tags": [
+          "memory"
+        ]
+      }
+    },
+    "/v1/sessions/{meeting_id}/ingestions": {
+      "post": {
+        "operationId": "submit_ingestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IngestionSubmit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Ingestion",
+        "tags": [
+          "memory"
+        ]
+      }
+    },
+    "/v1/sessions/{meeting_id}/join": {
+      "post": {
+        "operationId": "join_session",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Join Session",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/v1/sessions/{meeting_id}/report": {
+      "get": {
+        "operationId": "read_session_report",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Read Session Report",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Session Report",
+        "tags": [
+          "debrief"
+        ]
+      }
+    },
+    "/v1/sessions/{meeting_id}/resume": {
+      "post": {
+        "operationId": "resume_session",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume Session",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/v1/sessions/{meeting_id}/stop": {
+      "post": {
+        "operationId": "stop_session",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Session",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/v1/tokens": {
+      "get": {
+        "operationId": "list_tokens",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TokenView"
+                  },
+                  "title": "Response List Tokens",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Tokens",
+        "tags": [
+          "accounts"
+        ]
+      },
+      "post": {
+        "operationId": "issue_token",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssuedTokenView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Issue Token",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/v1/tokens/{token_id}": {
+      "delete": {
+        "operationId": "revoke_token",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Token Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Token",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/v1/twins": {
+      "get": {
+        "operationId": "list_twins",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TwinView"
+                  },
+                  "title": "Response List Twins",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Twins",
+        "tags": [
+          "accounts"
+        ]
+      },
+      "post": {
+        "operationId": "add_twin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TwinCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwinView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Twin",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/v1/twins/{twin_id}": {
+      "delete": {
+        "operationId": "retire_twin",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "twin_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Twin Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwinView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retire Twin",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/v1/twins/{twin_id}/join-profile": {
+      "delete": {
+        "operationId": "drop_join_profile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "twin_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Twin Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Drop Join Profile",
+        "tags": [
+          "accounts"
+        ]
+      },
+      "get": {
+        "operationId": "read_join_profile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "twin_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Twin Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinProfile-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Join Profile",
+        "tags": [
+          "accounts"
+        ]
+      },
+      "put": {
+        "operationId": "save_join_profile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "twin_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Twin Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinProfile-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinProfile-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Join Profile",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/v1/twins/{twin_id}/owner-model": {
+      "get": {
+        "operationId": "read_owner_model",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "twin_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Twin Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerModelView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Owner Model",
+        "tags": [
+          "owner-model"
+        ]
+      },
+      "post": {
+        "operationId": "add_owner_model_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "twin_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Twin Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerModelItemBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerModelRevisionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Owner Model Item",
+        "tags": [
+          "owner-model"
+        ]
+      }
+    },
+    "/v1/twins/{twin_id}/owner-model/imports": {
+      "post": {
+        "operationId": "import_owner_model",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "twin_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Twin Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerModelImportBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerModelImportView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Owner Model",
+        "tags": [
+          "owner-model"
+        ]
+      }
+    },
+    "/v1/twins/{twin_id}/owner-model/items/{item_id}": {
+      "delete": {
+        "operationId": "forget_owner_model_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "twin_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Twin Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Forget Owner Model Item",
+        "tags": [
+          "owner-model"
+        ]
+      },
+      "get": {
+        "operationId": "owner_model_item_history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "twin_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Twin Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OwnerModelRevisionView"
+                  },
+                  "title": "Response Owner Model Item History",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Owner Model Item History",
+        "tags": [
+          "owner-model"
+        ]
+      }
+    },
+    "/v1/twins/{twin_id}/owner-model/items/{item_id}/retire": {
+      "post": {
+        "operationId": "retire_owner_model_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "twin_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Twin Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerModelRevisionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retire Owner Model Item",
+        "tags": [
+          "owner-model"
+        ]
+      }
+    },
+    "/v1/twins/{twin_id}/owner-model/items/{item_id}/revisions": {
+      "post": {
+        "operationId": "revise_owner_model_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "twin_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Twin Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerModelItemBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerModelRevisionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revise Owner Model Item",
+        "tags": [
+          "owner-model"
+        ]
+      }
+    },
+    "/v1/twins/{twin_id}/owner-model/proposals": {
+      "get": {
+        "operationId": "list_owner_model_proposals",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "twin_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Twin Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OwnerModelRevisionView"
+                  },
+                  "title": "Response List Owner Model Proposals",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Owner Model Proposals",
+        "tags": [
+          "owner-model"
+        ]
+      }
+    },
+    "/v1/twins/{twin_id}/owner-model/proposals/{revision_id}/approve": {
+      "post": {
+        "operationId": "approve_owner_model_proposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "twin_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Twin Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerModelRevisionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Owner Model Proposal",
+        "tags": [
+          "owner-model"
+        ]
+      }
+    },
+    "/v1/twins/{twin_id}/owner-model/proposals/{revision_id}/evidence": {
+      "get": {
+        "operationId": "read_proposal_evidence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "twin_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Twin Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalEvidenceView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Proposal Evidence",
+        "tags": [
+          "owner-model"
+        ]
+      }
+    },
+    "/v1/twins/{twin_id}/owner-model/proposals/{revision_id}/reject": {
+      "post": {
+        "operationId": "reject_owner_model_proposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "twin_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Twin Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerModelRevisionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject Owner Model Proposal",
+        "tags": [
+          "owner-model"
+        ]
+      }
+    },
+    "/v1/twins/{twin_id}/reembeddings": {
+      "post": {
+        "operationId": "submit_reembedding",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "twin_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Twin Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Reembedding",
+        "tags": [
+          "memory"
+        ]
+      }
+    }
+  }
+}
