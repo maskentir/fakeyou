@@ -17,11 +17,11 @@ def rendered_openapi(settings: Settings) -> str:
     return json.dumps(openapi_document(settings), indent=2, sort_keys=True) + "\n"
 
 
-def main(argv: list[str] | None = None) -> None:
+def main(argv: list[str] | None = None, settings: Settings | None = None) -> None:
     parser = argparse.ArgumentParser(prog="fakeyou.api.openapi_export")
     parser.add_argument("output", type=Path, nargs="?", default=WEB_OPENAPI)
     arguments = parser.parse_args(argv)
-    arguments.output.write_text(rendered_openapi(Settings()), encoding="utf-8")
+    arguments.output.write_text(rendered_openapi(settings or Settings()), encoding="utf-8")
 
 
 if __name__ == "__main__":

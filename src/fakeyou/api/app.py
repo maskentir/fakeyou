@@ -9,6 +9,7 @@ from typing import Annotated, cast
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -37,7 +38,7 @@ from fakeyou.api.sign_in import (
     token_cipher,
 )
 from fakeyou.api.sign_in import router as sign_in_router
-from fakeyou.api.web import mount_web, operation_id
+from fakeyou.api.web import mount_web
 from fakeyou.catalog.config import ConfigKey
 from fakeyou.catalog.errors import ErrorCode, FakeYouError, render_error
 from fakeyou.config.settings import Settings, require_secret
@@ -161,6 +162,10 @@ async def _close_stream_transport(app: FastAPI) -> None:
     transport = cast(StreamTransport | None, app.state.stream_transport)
     if transport is not None:
         await transport.aclose()
+
+
+def operation_id(route: APIRoute) -> str:
+    return route.name
 
 
 def create_app(settings: Settings, deps: ApiDeps | None = None) -> FastAPI:

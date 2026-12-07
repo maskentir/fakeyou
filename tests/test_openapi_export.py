@@ -20,7 +20,7 @@ def test_the_export_writes_the_document_where_it_is_asked(
 ) -> None:
     target = tmp_path / "openapi.json"
 
-    main([str(target)])
+    main([str(target)], settings)
 
     assert target.read_text(encoding="utf-8") == rendered_openapi(settings)
 

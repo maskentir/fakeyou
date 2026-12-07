@@ -79,7 +79,7 @@ jobs:
       - name: Regenerate the API client and require no drift
         run: |
           npm run api --workspace web
-          git diff --exit-code -- web/src/api
+          test -z "$(git status --porcelain -- web/src/api)"
       - name: Build the web app
         run: npm run build --workspace web
       - name: Require the generated route tree to be committed
