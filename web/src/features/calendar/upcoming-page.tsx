@@ -160,6 +160,9 @@ export function MeetingRow({
       <div className="min-w-48 flex-1">
         <p className="font-bold">{meeting.title}</p>
         {status.detail ? <p className="text-sm text-muted-foreground">{status.detail}</p> : null}
+        {status.code ? (
+          <p className="font-mono text-xs text-muted-foreground">Code: {status.code}</p>
+        ) : null}
         {failed ? (
           <p role="alert" className="text-sm font-bold text-red-text">
             {asApiError(failed).message}

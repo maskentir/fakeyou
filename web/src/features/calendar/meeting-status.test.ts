@@ -44,13 +44,40 @@ describe("meetingStatus", () => {
     expect(meetingStatus(joined, true)).toMatchObject({ label: "Joined", canSkip: false });
   });
 
-  it("reports quota refusals and unknown errors as warnings", () => {
-    expect(meetingStatus({ ...MEETING, outcome: "account.limit_reached" }, true).label).toBe(
+  it.each([
+    [
+      "account.limit_reached",
       "Quota reached",
-    );
-    expect(meetingStatus({ ...MEETING, outcome: "browser.failed" }, true)).toMatchObject({
-      label: "Could not join",
-      detail: "browser.failed",
+      "Today's meeting or live-minute allowance is used up.",
+    ],
+    ["twin.unknown", "Needs setup", "The calendar's twin was retired. Pick another twin in Setup."],
+    [
+      "meeting.memory_requires_converse",
+      "Needs setup",
+      "The twin's join profile no longer works. Open Setup and save it again.",
+    ],
+    [
+      "persona.identity_mismatch",
+      "Needs setup",
+      "The twin's join profile no longer works. Open Setup and save it again.",
+    ],
+    [
+      "internal: TypeError",
+      "Retrying",
+      "FakeYou hit a problem on its side. It keeps trying until the meeting is under way.",
+    ],
+    [
+      "database.unreachable",
+      "Retrying",
+      "FakeYou hit a problem on its side. It keeps trying until the meeting is under way.",
+    ],
+    ["browser.failed", "Could not join", "The twin could not be sent to this meeting."],
+  ])("explains %s in plain words and keeps the code", (outcome, label, detail) => {
+    expect(meetingStatus({ ...MEETING, outcome }, true)).toMatchObject({
+      label,
+      detail,
+      code: outcome,
+      tone: "warn",
     });
   });
 });

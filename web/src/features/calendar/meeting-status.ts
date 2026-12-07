@@ -6,9 +6,57 @@ export type MeetingStatus = {
   label: string;
   tone: Tone;
   detail?: string;
+  code?: string;
   canSkip: boolean;
   canUnskip: boolean;
 };
+
+type Explanation = { label: string; detail: string };
+
+const RETRYING =
+  "FakeYou hit a problem on its side. It keeps trying until the meeting is under way.";
+const FIX_PROFILE = "The twin's join profile no longer works. Open Setup and save it again.";
+
+const EXPLANATIONS: Record<string, Explanation> = {
+  "account.limit_reached": {
+    label: "Quota reached",
+    detail: "Today's meeting or live-minute allowance is used up.",
+  },
+  "twin.unknown": {
+    label: "Needs setup",
+    detail: "The calendar's twin was retired. Pick another twin in Setup.",
+  },
+  "twin.join_profile_stale": { label: "Needs setup", detail: FIX_PROFILE },
+  "twin.join_profile_missing": {
+    label: "Needs setup",
+    detail: "The twin has no join profile yet.",
+  },
+  "meeting.persona_language_mismatch": {
+    label: "Needs setup",
+    detail: "The twin's language differs from the meetings' language. Save its profile again.",
+  },
+  "meeting.link_invalid": {
+    label: "Could not join",
+    detail: "The event's Google Meet link could not be used.",
+  },
+};
+
+const FAMILIES: [prefix: string, explanation: Explanation][] = [
+  ["meeting.", { label: "Needs setup", detail: FIX_PROFILE }],
+  ["persona.", { label: "Needs setup", detail: FIX_PROFILE }],
+  ["database.", { label: "Retrying", detail: RETRYING }],
+  ["internal", { label: "Retrying", detail: RETRYING }],
+];
+
+export function explainOutcome(outcome: string): Explanation {
+  return (
+    EXPLANATIONS[outcome] ??
+    FAMILIES.find(([prefix]) => outcome.startsWith(prefix))?.[1] ?? {
+      label: "Could not join",
+      detail: "The twin could not be sent to this meeting.",
+    }
+  );
+}
 
 const SETUP_NEEDED: Record<string, string> = {
   auto_join_off: "Auto-join is off.",
@@ -42,19 +90,10 @@ export function meetingStatus(meeting: CalendarMeetingView, ready: boolean): Mee
   if (setup) {
     return { label: "Needs setup", tone: "warn", detail: setup, canSkip: free, canUnskip: false };
   }
-  if (outcome === "account.limit_reached") {
-    return {
-      label: "Quota reached",
-      tone: "warn",
-      detail: "Today's meeting or live-minute allowance is used up.",
-      canSkip: free,
-      canUnskip: false,
-    };
-  }
   return {
-    label: "Could not join",
+    ...explainOutcome(outcome),
     tone: "warn",
-    detail: outcome,
+    code: outcome,
     canSkip: free,
     canUnskip: false,
   };
