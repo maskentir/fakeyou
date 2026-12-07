@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Request, Response
 
-from fakeyou.api.auth import Principal, require_owner
+from fakeyou.api.auth import OwnerContext, Principal, owner_context, require_owner
 from fakeyou.api.overrides import overrides_from_headers, stage_overrides
 from fakeyou.api.owner_model import owner_model
 from fakeyou.api.schemas import (
@@ -90,8 +90,6 @@ def _now(request: Request) -> str:
 
 
 def _owner_id(principal: Principal) -> str:
-    if principal.owner_id is None:
-        raise FakeYouError(ErrorCode.API_NOT_FOUND)
     return principal.owner_id
 
 
@@ -153,13 +151,14 @@ _Snapshots = Annotated[SessionStore, Depends(snapshot_store)]
 @router.post("", status_code=201, response_model=SessionView)
 async def start_session(
     payload: SessionCreate,
-    principal: _Owner,
+    owner: Annotated[OwnerContext, Depends(owner_context)],
     request: Request,
     repository: _Repository,
     owner_models: _OwnerModel,
 ) -> SessionView:
-    owner_id = _owner_id(principal)
+    owner_id = _owner_id(owner.principal)
     _verify_identity(payload, owner_id)
+    await owner.require_twin(payload.twin_id)
     meeting_id = (
         uuid4().hex
         if payload.meeting_id is None
@@ -178,7 +177,9 @@ async def start_session(
         meeting_id, owner_id, status_now(), payload=snapshot.model_dump(mode="json")
     )
     if status is None:
-        raise _refuse_existing(await repository.get(meeting_id), meeting_id)
+        existing = await repository.get(meeting_id)
+        visible = existing if existing is not None and existing.owner_id == owner_id else None
+        raise _refuse_existing(visible, meeting_id)
     if overrides:
         await stage_overrides(_command_transport(request), meeting_id, request.headers)
     return _view(snapshot, status)

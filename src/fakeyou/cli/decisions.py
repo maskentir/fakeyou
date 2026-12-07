@@ -4,7 +4,7 @@ import httpx2
 from pydantic import ValidationError
 
 from fakeyou.catalog.errors import ErrorCode
-from fakeyou.cli.client import ClientSettings, api_failure, owner_client
+from fakeyou.cli.client import ClientSettings, api_client, api_failure
 from fakeyou.cli.output import emit_json
 from fakeyou.debrief.lineage import LineageImport
 
@@ -32,7 +32,7 @@ async def import_decision_lineage(
     transport: httpx2.AsyncBaseTransport | None = None,
 ) -> None:
     document = _curated_document(document_path)
-    async with owner_client(settings, transport=transport) as client:
+    async with api_client(settings, transport=transport) as client:
         emit_json(
             await client.import_decision_lineage(
                 document.meeting_id, document.model_dump(mode="json")
@@ -47,5 +47,5 @@ async def show_decision_lineage(
     cursor: str | None,
     transport: httpx2.AsyncBaseTransport | None = None,
 ) -> None:
-    async with owner_client(settings, transport=transport) as client:
+    async with api_client(settings, transport=transport) as client:
         emit_json(await client.decision_lineage(record_id, cursor=cursor))

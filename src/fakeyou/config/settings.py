@@ -22,10 +22,10 @@ from fakeyou.catalog.config import (
     API_KEY_OF_ROLE,
     COMPOSE_ONLY_KEYS,
     ROLE_ATTRIBUTE_PATH,
+    ClientKey,
     ConfigKey,
 )
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
-from fakeyou.config.identifiers import SessionIdField, parse_session_id
 from fakeyou.foundation.invariants import PLAYBACK_SAMPLE_RATE, PositiveSeconds, TwinName
 from fakeyou.foundation.language import SpokenLanguage
 
@@ -116,8 +116,6 @@ class EndpointSettings(Section):
 
 
 class IdentitySettings(Section):
-    owner_id: SessionIdField = parse_session_id("local_owner", field="owner_id")
-    twin_id: SessionIdField = parse_session_id("local_twin", field="twin_id")
     twin_name: TwinName = "Fakeyou Twin"
     voiceprint_enabled: bool = False
     voiceprint_threshold: float = 0.60
@@ -520,8 +518,6 @@ class PerceptionSettings(Section):
 class ApiSettings(Section):
     host: str = "127.0.0.1"
     port: int = Field(default=8000, ge=1, le=65535)
-    admin_token: SecretStr | None = None
-    owner_token: SecretStr | None = None
     rate_limit_per_minute: int = Field(default=120, gt=0)
 
 
@@ -615,7 +611,7 @@ def _known_env_path(annotation: Any, parts: list[str]) -> bool:
     return any(_known_env_path(option, parts) for option in get_args(annotation))
 
 
-_COMPOSE_ONLY_NAMES = frozenset(key.value for key in COMPOSE_ONLY_KEYS)
+_NAMES_OUTSIDE_SETTINGS = frozenset(key.value for key in (*COMPOSE_ONLY_KEYS, *ClientKey))
 
 
 class Settings(Configuration, BaseSettings):
@@ -652,7 +648,7 @@ class Settings(Configuration, BaseSettings):
             if isinstance(source, EnvSettingsSource):
                 for key in list(source.env_vars):
                     upper = key.upper()
-                    if upper in _COMPOSE_ONLY_NAMES:
+                    if upper in _NAMES_OUTSIDE_SETTINGS:
                         source.env_vars = {
                             name: value for name, value in source.env_vars.items() if name != key
                         }

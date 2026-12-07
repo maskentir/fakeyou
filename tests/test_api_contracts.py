@@ -5,15 +5,19 @@ from typing import Any
 import httpx2
 
 from fakeyou.api.app import create_app
+from fakeyou.api.auth import account_store
 from fakeyou.config.settings import Settings
+from tests._account_fakes import MemoryAccounts
 from tests._sanitize_support import SYNTHETIC_MARKERS, assert_no_synthetic_markers
 
 SNAPSHOT = Path(__file__).resolve().parent / "fixtures" / "openapi-v1.json"
 
 
 def _client(settings: Settings) -> httpx2.AsyncClient:
+    app = create_app(settings)
+    app.dependency_overrides[account_store] = MemoryAccounts
     return httpx2.AsyncClient(
-        transport=httpx2.ASGITransport(app=create_app(settings)),
+        transport=httpx2.ASGITransport(app=app),
         base_url="http://testserver",
     )
 

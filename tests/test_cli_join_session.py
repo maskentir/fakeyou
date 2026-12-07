@@ -27,6 +27,8 @@ from fakeyou.persistence.lease import LeaseError
 from fakeyou.persistence.record import meeting_record_path
 from tests._cli_support import (
     MEET_LINK,
+    TEST_OWNER_ID,
+    TEST_TWIN_ID,
     enable_audio_platform,
     forbid_resources,
     persona_join_arguments,
@@ -253,7 +255,7 @@ async def test_run_join_session_reports_the_outcome_through_its_ports(settings: 
         JoinRequest(
             link="https://meet.google.com/abc-defg-hij",
             settings=settings,
-            identity=OperatorIdentity(None),
+            identity=OperatorIdentity(None, TEST_OWNER_ID, TEST_TWIN_ID),
             audio_enabled=False,
             meeting_id="meeting-port",
         ),

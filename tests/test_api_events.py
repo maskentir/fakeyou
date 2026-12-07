@@ -7,28 +7,26 @@ from typing import Any, cast, override
 import httpx2
 import pytest
 from procrastinate.testing import InMemoryConnector
-from pydantic import SecretStr
 
 from fakeyou.api.app import ApiDeps, create_app
+from fakeyou.api.auth import account_store
 from fakeyou.api.owner_model import owner_model
 from fakeyou.api.schemas import SessionCreate, build_snapshot
 from fakeyou.api.sessions import SessionStore
 from fakeyou.api.status import queued_jobs, session_status
-from fakeyou.config.identifiers import SessionId
 from fakeyou.config.settings import Settings
 from fakeyou.db.jobs import build_job_queue
 from fakeyou.db.session_status import PhaseUpdate
 from fakeyou.foundation.taxonomy import PublicPhase, TerminalReason
 from tests._session_status_fakes import MemoryOwnerModel, MemorySessionStatus
 from tests.test_api_sessions import (
-    ADMIN_TOKEN,
     AT,
     BASE_URL,
-    OWNER_TOKEN,
     SESSION_PAYLOAD,
     STATUS_AT,
     ApiHarness,
     RecordingTransport,
+    seeded_accounts,
 )
 
 KEEPALIVE_SECONDS = 0.05
@@ -210,11 +208,8 @@ def _parse_frame(raw: str) -> EventFrame | None:
 
 class ApiEventsHarness(ApiHarness):
     def __init__(self, settings: Settings, *, keepalive_seconds: float = KEEPALIVE_SECONDS) -> None:
-        settings.api.owner_token = SecretStr(OWNER_TOKEN)
-        settings.api.admin_token = SecretStr(ADMIN_TOKEN)
-        settings.identity.owner_id = SessionId("demo_owner")
-        settings.identity.twin_id = SessionId("demo_twin")
         self.settings = settings
+        self.accounts = seeded_accounts()
         self.seeded = SeededTransport()
         self.transport = self.seeded
         self.status = MemorySessionStatus()
@@ -232,6 +227,7 @@ class ApiEventsHarness(ApiHarness):
         self.jobs = build_job_queue(InMemoryConnector())
         self.app.dependency_overrides[queued_jobs] = lambda: self.jobs
         self.app.dependency_overrides[owner_model] = lambda: MemoryOwnerModel()
+        self.app.dependency_overrides[account_store] = lambda: self.accounts
         self.client = httpx2.AsyncClient(
             transport=httpx2.ASGITransport(app=self.app), base_url=BASE_URL
         )

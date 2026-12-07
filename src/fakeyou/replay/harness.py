@@ -66,8 +66,14 @@ class ReplayInput:
     synced: bool = False
 
 
+REPLAY_OWNER_ID = "replay_owner"
+REPLAY_TWIN_ID = "replay_twin"
+
+
 @dataclass(frozen=True, slots=True)
 class RecordedBehavior:
+    owner_id: str = REPLAY_OWNER_ID
+    twin_id: str = REPLAY_TWIN_ID
     twin_names: tuple[str, ...] = ()
     wake_phrases: tuple[str, ...] = ()
     barge_in: bool = False
@@ -151,6 +157,8 @@ def recorded_behavior(session_path: Path) -> RecordedBehavior:
     name = session.get("twin_name") or persona.get("display_name")
     phrases = str(session.get("wake_phrase") or "")
     return RecordedBehavior(
+        owner_id=str(session.get("owner_id") or REPLAY_OWNER_ID),
+        twin_id=str(session.get("twin_id") or REPLAY_TWIN_ID),
         twin_names=(name,) if isinstance(name, str) and name else (),
         wake_phrases=tuple(phrase.strip() for phrase in phrases.split(",") if phrase.strip()),
         barge_in=bool(session.get("barge_in")),

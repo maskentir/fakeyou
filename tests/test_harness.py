@@ -25,6 +25,7 @@ from fakeyou.replay.harness import (
     schedule,
 )
 from fakeyou.session.facts import Unknown
+from tests._cli_support import TEST_OWNER_ID, TEST_TWIN_ID
 from tests._replay_support import START, recorded_conversation, run_virtual
 
 RUNTIME = Path(".runtime/audio")
@@ -34,10 +35,10 @@ def conversation() -> ReplayFixture:
     return build_fixture(*recorded_conversation())
 
 
-def config(settings: Settings) -> SessionConfig:
+def config() -> SessionConfig:
     return SessionConfig(
-        owner_id=settings.identity.owner_id,
-        twin_id=settings.identity.twin_id,
+        owner_id=TEST_OWNER_ID,
+        twin_id=TEST_TWIN_ID,
         meeting_id=SessionId("replay"),
         link="https://meet.google.com/abc-defg-hij",
         twin_name="Harun",
@@ -50,7 +51,7 @@ def replayed(fixture: ReplayFixture, settings: Settings, tmp_path: Path) -> Repl
         lambda: replay_session(
             fixture,
             settings,
-            config(settings),
+            config(),
             ReplayOptions(
                 tmp_path / "record.jsonl",
                 RecordedBehavior(twin_names=("Harun",), wake_phrases=("Harun",)),
@@ -158,7 +159,7 @@ def test_the_oue_4_session_replays_its_inputs_and_syntheses_exactly(
         lambda: replay_session(
             fixture,
             settings,
-            config(settings),
+            config(),
             ReplayOptions(tmp_path / "record.jsonl", behavior),
         )
     )
@@ -207,7 +208,7 @@ def test_a_slower_reply_model_moves_the_first_audio_by_the_scaled_latency(
             lambda: replay_session(
                 conversation(),
                 settings,
-                config(settings),
+                config(),
                 ReplayOptions(
                     tmp_path / f"record-{scale}.jsonl",
                     RecordedBehavior(twin_names=("Harun",), wake_phrases=("Harun",)),
@@ -259,7 +260,7 @@ def test_the_oue_4_gate_passes_and_fails_when_the_reply_model_halves_its_latency
 
     def gate(scale: float) -> bool:
         options = ReplayOptions(tmp_path / f"record-{scale}.jsonl", behavior, scale)
-        result = run_virtual(lambda: replay_session(fixture, settings, config(settings), options))
+        result = run_virtual(lambda: replay_session(fixture, settings, config(), options))
         return result.comparison.passed
 
     assert gate(1.0)

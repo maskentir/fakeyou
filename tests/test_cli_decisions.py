@@ -16,7 +16,7 @@ from tests.test_lineage import MYSQL, POSTGRES, api, curated, seed_two, sidecar
 
 __all__ = ["api"]
 
-SETTINGS = ClientSettings(base_url=BASE_URL, owner_token=OWNER_TOKEN, admin_token=None)
+SETTINGS = ClientSettings(base_url=BASE_URL, token=OWNER_TOKEN)
 
 
 def printed(capsys: pytest.CaptureFixture[str]) -> dict[str, Any]:

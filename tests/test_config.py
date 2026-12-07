@@ -15,9 +15,11 @@ from fakeyou.catalog.config import (
     PROVIDER_ROLES,
     ROLE_ATTRIBUTE_PATH,
     ROLE_HEADER_SUFFIX,
+    ClientKey,
     ConfigKey,
 )
 from fakeyou.config.settings import Settings
+from tests._fakes_common import env_file_opt
 
 
 def _env_path(key: ConfigKey) -> tuple[str, ...]:
@@ -54,6 +56,15 @@ def test_settings_backed_keys_resolve_to_a_settings_field(key: ConfigKey) -> Non
 @pytest.mark.parametrize("key", sorted(COMPOSE_ONLY_KEYS), ids=lambda key: key.value)
 def test_compose_only_keys_do_not_map_to_settings(key: ConfigKey) -> None:
     assert not _resolves(_env_path(key))
+
+
+@pytest.mark.parametrize("key", list(ClientKey), ids=lambda key: key.value)
+def test_client_keys_in_the_environment_do_not_break_settings(
+    monkeypatch: pytest.MonkeyPatch, key: ClientKey
+) -> None:
+    monkeypatch.setenv(key.value, "http://127.0.0.1:8000")
+
+    assert Settings(**env_file_opt(None)).api.port == 8000
 
 
 def test_compose_only_keys_are_only_true_compose_settings() -> None:
@@ -186,7 +197,7 @@ def test_env_example_documents_every_compose_only_key() -> None:
 
 
 def test_settings_leaf_count_matches_the_frozen_map() -> None:
-    assert len(_setting_env_keys(Settings)) == 211
+    assert len(_setting_env_keys(Settings)) == 207
 
 
 class _MigrationMap(NamedTuple):
@@ -195,7 +206,7 @@ class _MigrationMap(NamedTuple):
     new_keys: tuple[str, ...]
 
 
-EXPECTED_SETTINGS_COUNTS = {"keep": 211}
+EXPECTED_SETTINGS_COUNTS = {"keep": 207}
 EXPECTED_COMPOSE_COUNTS = {"keep": 15, "delete": 5}
 EXPECTED_NEW_COUNT = 0
 

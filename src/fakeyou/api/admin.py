@@ -5,8 +5,8 @@ from typing import TYPE_CHECKING, Annotated, Any, cast
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict
 
-from fakeyou.api.auth import Principal, require_admin
-from fakeyou.api.chat import chat
+from fakeyou.api.auth import OwnerContext, Principal, admin_context, require_admin
+from fakeyou.api.chat import ChatThread, chat
 from fakeyou.config.sanitize import sanitized_settings_dump
 from fakeyou.config.settings import Settings
 from fakeyou.memory.maintenance import initialize_indexes
@@ -31,7 +31,7 @@ class ChatTurn(BaseModel):
 
     thread_id: str
     message: str
-    memory: bool = False
+    memory_twin: str | None = None
 
 
 class MemoryInitView(BaseModel):
@@ -51,13 +51,18 @@ async def _initialize_memory(settings: Settings) -> None:
 
 
 async def _run_chat_turn(
-    *, thread_id: str, message: str, use_browser: bool, use_memory: bool, settings: Settings
+    *,
+    thread: ChatThread,
+    message: str,
+    use_browser: bool,
+    memory_scope: tuple[str, str] | None,
+    settings: Settings,
 ) -> str:
     return await chat(
         message,
-        thread_id,
+        thread,
         use_browser=use_browser,
-        use_memory=use_memory,
+        memory_scope=memory_scope,
         settings=settings,
     )
 
@@ -86,15 +91,23 @@ async def admin_check(_admin: _Admin, request: Request) -> dict[str, Any]:
 
 
 @router.post("/chat/turns", response_model=ChatTurnView, summary=OPENAPI_SUMMARY)
-async def chat_turn(payload: ChatTurn, _admin: _Admin, request: Request) -> ChatTurnView:
+async def chat_turn(
+    payload: ChatTurn,
+    admin: Annotated[OwnerContext, Depends(admin_context)],
+    request: Request,
+) -> ChatTurnView:
     settings = _settings(request)
+    memory_scope: tuple[str, str] | None = None
+    if payload.memory_twin is not None:
+        await admin.require_twin(payload.memory_twin)
+        memory_scope = (admin.principal.owner_id, payload.memory_twin)
     run: Callable[..., Awaitable[str]] = _deps(request).chat_turn or partial(
         _run_chat_turn, settings=settings
     )
     reply = await run(
-        thread_id=payload.thread_id,
+        thread=ChatThread(admin.principal.owner_id, payload.thread_id),
         message=payload.message,
         use_browser=False,
-        use_memory=payload.memory,
+        memory_scope=memory_scope,
     )
     return ChatTurnView(reply=reply)

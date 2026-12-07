@@ -25,6 +25,7 @@ from fakeyou.observability.journal import journal_path
 from fakeyou.orchestration.assembly import SignalHandlers
 from fakeyou.persistence.ingestion_status import IngestionStatus, status_path, write_status
 from fakeyou.persistence.record import TranscriptEntry, meeting_record_path
+from tests._cli_support import TEST_OWNER_ID, TEST_TWIN_ID
 from tests._conversation_fakes import ToolCallingFakeModel
 from tests._error_support import message_pattern
 
@@ -35,10 +36,10 @@ def _quiet_signals(stop: asyncio.Event) -> Iterator[SignalHandlers]:
     yield SignalHandlers(installed=(), unavailable=("SIGINT", "SIGTERM"))
 
 
-def _profile(settings: Settings) -> PersonaProfile:
+def _profile() -> PersonaProfile:
     return PersonaProfile(
-        owner_id=settings.identity.owner_id,
-        twin_id=settings.identity.twin_id,
+        owner_id=TEST_OWNER_ID,
+        twin_id=TEST_TWIN_ID,
         display_name="Demo Twin",
         role="Project coordinator",
     )
@@ -72,7 +73,7 @@ def _seed_meeting(settings: Settings, meeting_id: str, profile: PersonaProfile) 
 async def test_run_debrief_publishes_then_serves_cache_without_building_models(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    profile = _profile(settings)
+    profile = _profile()
     record_path = _seed_meeting(settings, "debrief-service", profile)
 
     async def empty_draft(*_args: Any, **_kwargs: Any) -> DebriefDraft:
@@ -112,7 +113,7 @@ async def test_run_debrief_refuses_missing_record_before_building_models(
 ) -> None:
     request = DebriefRequest(
         meeting_id=SessionId("debrief-absent"),
-        operator=_profile(settings),
+        operator=_profile(),
         settings=settings,
         force=False,
     )
@@ -139,7 +140,7 @@ def test_debrief_total_budget_comes_from_the_debrief_role_and_fallback(settings:
 
 
 async def test_a_failed_debrief_journals_the_error_code(settings: Settings) -> None:
-    profile = _profile(settings)
+    profile = _profile()
     _seed_meeting(settings, "debrief-misconfigured", profile)
     request = DebriefRequest(
         meeting_id=SessionId("debrief-misconfigured"),

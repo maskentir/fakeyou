@@ -27,7 +27,6 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 import fakeyou.db.checkpoint as checkpoint_module
 import tests._join_runner as cli_join
 from conftest import HARNESS_POSTGRES_MODE
-from fakeyou.config.identifiers import SessionId
 from fakeyou.config.settings import (
     BrowserSettings,
     DatabaseSettings,
@@ -46,7 +45,7 @@ from fakeyou.db.schema import upgrade
 from fakeyou.memory.persona import OperatorIdentity
 from fakeyou.orchestration import assembly
 from tests._audio_fakes import FakeAudio, PCMStream
-from tests._cli_support import AudioJoin, join_with_audio
+from tests._cli_support import TEST_OWNER_ID, TEST_TWIN_ID, AudioJoin, join_with_audio
 from tests._container_harness import (
     NEO4J_IMAGE,
     POSTGRES_IMAGE,
@@ -167,11 +166,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
             browser_profile_dir=tmp_path / "profiles",
             browser_output_dir=tmp_path / "browser",
         ),
-        identity=IdentitySettings(
-            owner_id=SessionId("settings-owner"),
-            twin_id=SessionId("settings-twin"),
-            twin_name="Settings Twin",
-        ),
+        identity=IdentitySettings(twin_name="Settings Twin"),
         browser=BrowserSettings(headless=True),
         memory=MemorySettings(
             store=StoreSettings(password=SecretStr("password")),
@@ -431,8 +426,8 @@ def join(settings: Settings) -> Callable[..., Any]:
         if "identity" not in options:
             options["identity"] = OperatorIdentity(
                 options.pop("persona_path", None),
-                options.pop("owner_id", None),
-                options.pop("twin_id", None),
+                options.pop("owner_id", TEST_OWNER_ID),
+                options.pop("twin_id", TEST_TWIN_ID),
             )
         request_settings = options.pop("settings")
         bundled = cli_join.JoinOptions(

@@ -12,12 +12,12 @@ import httpx2
 import pytest
 from procrastinate import RetryStrategy
 from procrastinate.testing import InMemoryConnector
-from pydantic import SecretStr
 from redis.asyncio import Redis
 from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import ResponseError
 
 from fakeyou.api.app import ApiDeps, create_app
+from fakeyou.api.auth import account_store
 from fakeyou.api.schemas import BriefDocument, SessionCreate, SessionSnapshot, build_snapshot
 from fakeyou.api.sessions import SessionStore
 from fakeyou.api.status import session_status
@@ -65,6 +65,7 @@ from fakeyou.worker.ingestion import (
     IngestionDeps,
     IngestionWorker,
 )
+from tests._account_fakes import accounts_for
 from tests._session_status_fakes import MemorySessionStatus
 
 AT = "2026-10-16T09:00:00+00:00"
@@ -553,8 +554,6 @@ async def test_an_unexpected_join_failure_reaches_status_events_journal_and_api_
         if row["event"] == "session_failed"
     ]
     assert (failed["error_type"], failed["detail"]) == ("RuntimeError", expected)
-    settings.api.owner_token = SecretStr("owner-secret")
-    settings.identity.owner_id = SessionId("owner-1")
     app = create_app(
         settings,
         ApiDeps(
@@ -564,6 +563,7 @@ async def test_an_unexpected_join_failure_reaches_status_events_journal_and_api_
         ),
     )
     app.dependency_overrides[session_status] = lambda: harness.status
+    app.dependency_overrides[account_store] = lambda: accounts_for("owner-1", (), "owner-secret")
     async with httpx2.AsyncClient(
         transport=httpx2.ASGITransport(app=app), base_url="http://testserver"
     ) as client:
@@ -580,8 +580,6 @@ CATALOG_SECRET_VALUE = "Rani Wijaya rani.wijaya@example.com xqz-mnop-rst"
 
 
 async def _api_detail(harness: Harness, settings: Settings, meeting_id: str) -> tuple[str, str]:
-    settings.api.owner_token = SecretStr("owner-secret")
-    settings.identity.owner_id = SessionId("owner-1")
     app = create_app(
         settings,
         ApiDeps(
@@ -591,6 +589,7 @@ async def _api_detail(harness: Harness, settings: Settings, meeting_id: str) -> 
         ),
     )
     app.dependency_overrides[session_status] = lambda: harness.status
+    app.dependency_overrides[account_store] = lambda: accounts_for("owner-1", (), "owner-secret")
     async with httpx2.AsyncClient(
         transport=httpx2.ASGITransport(app=app), base_url="http://testserver"
     ) as client:

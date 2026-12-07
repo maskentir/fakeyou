@@ -5,22 +5,22 @@ from pathlib import Path
 
 import httpx2
 import pytest
-from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 import fakeyou.cli.main as cli_main
 from fakeyou.api.app import create_app
+from fakeyou.api.auth import account_store
 from fakeyou.api.owner_model import owner_model
 from fakeyou.catalog.exit_codes import ExitCode
 from fakeyou.cli import owner_model as cli
 from fakeyou.cli.client import ApiFailure, ClientSettings
 from fakeyou.cli.owner_model import OwnerModelItem, OwnerModelTarget
-from fakeyou.config.identifiers import SessionId
 from fakeyou.config.settings import Settings
 from fakeyou.db.owner_model import OwnerModelEntry, OwnerModelStore, TwinScope
+from tests._account_fakes import accounts_for
 from tests._persona_support import profile_data
 
-SETTINGS = ClientSettings(base_url="http://api.test", owner_token="owner-secret", admin_token=None)
+SETTINGS = ClientSettings(base_url="http://api.test", token="owner-secret")
 ITEM = OwnerModelItem("decision_rule", "hiring", "Hire for ownership.", "firm", "owner_only")
 REVISED = OwnerModelItem("decision_rule", "hiring", "Hire slow.", "leaning", "owner_only")
 
@@ -32,10 +32,11 @@ def store(migrated_async_engine: AsyncEngine) -> OwnerModelStore:
 
 @pytest.fixture
 def target(settings: Settings, store: OwnerModelStore) -> OwnerModelTarget:
-    settings.api.owner_token = SecretStr("owner-secret")
-    settings.identity.owner_id = SessionId("demo_owner")
     app = create_app(settings)
     app.dependency_overrides[owner_model] = lambda: store
+    app.dependency_overrides[account_store] = lambda: accounts_for(
+        "demo_owner", ("demo_twin",), "owner-secret"
+    )
     return OwnerModelTarget(SETTINGS, "demo_twin", httpx2.ASGITransport(app=app))
 
 

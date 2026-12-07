@@ -12,6 +12,7 @@ from fakeyou.conversation.conversation import MeetingResponder
 from fakeyou.conversation.session import SessionConfig
 from fakeyou.orchestration.assembly import AgentWiring, TurnBehavior
 from fakeyou.persistence.record import MeetingRecord
+from tests._cli_support import TEST_OWNER_ID, TEST_TWIN_ID
 
 
 def _capture(created: dict[str, Any]) -> Any:
@@ -29,8 +30,8 @@ async def test_assembly_reads_history_from_the_meeting_record(
     created: dict[str, Any] = {}
     monkeypatch.setattr(assembly_module, "create_meeting_agent", _capture(created))
     config = SessionConfig(
-        owner_id=settings.identity.owner_id,
-        twin_id=settings.identity.twin_id,
+        owner_id=TEST_OWNER_ID,
+        twin_id=TEST_TWIN_ID,
         meeting_id=SessionId("history-wiring"),
         link="https://meet.google.com/abc-defg-hij",
         twin_name="History Twin",
@@ -65,8 +66,8 @@ async def test_assembly_teardown_budgets_a_hanging_close(
 
     monkeypatch.setattr(FloorActor, "close", hanging_close)
     config = SessionConfig(
-        owner_id=settings.identity.owner_id,
-        twin_id=settings.identity.twin_id,
+        owner_id=TEST_OWNER_ID,
+        twin_id=TEST_TWIN_ID,
         meeting_id=SessionId("history-teardown"),
         link="https://meet.google.com/abc-defg-hij",
         twin_name="History Twin",

@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 from fakeyou.catalog.errors import ErrorCode
 from fakeyou.catalog.exit_codes import ExitCode
-from fakeyou.cli.client import ClientSettings, admin_client, api_failure, owner_client
+from fakeyou.cli.client import ClientSettings, api_client, api_failure
 from fakeyou.cli.output import emit_json, emit_text
 from fakeyou.config.identifiers import parse_session_id
 from fakeyou.memory.persona import PersonaProfile
@@ -34,7 +34,7 @@ def twin_id_for(persona_path: Path | None, twin_id: str | None) -> str:
 async def initialize_memory(
     settings: ClientSettings, *, transport: httpx2.AsyncBaseTransport | None = None
 ) -> None:
-    async with admin_client(settings, transport=transport) as client:
+    async with api_client(settings, transport=transport) as client:
         await client.memory_init()
     emit_text("Graphiti indexes initialized.")
 
@@ -46,7 +46,7 @@ async def forget_meeting_memory(
     keep_record: bool = False,
     transport: httpx2.AsyncBaseTransport | None = None,
 ) -> None:
-    async with owner_client(settings, transport=transport) as client:
+    async with api_client(settings, transport=transport) as client:
         document = await client.forget_meeting(meeting_id, keep_record=keep_record)
     emit_json(document)
     if not document["complete"]:
@@ -86,7 +86,7 @@ async def reembed_memory(
     limit_seconds: float = JOB_TIMEOUT_SECONDS,
     transport: httpx2.AsyncBaseTransport | None = None,
 ) -> None:
-    async with owner_client(settings, transport=transport) as client:
+    async with api_client(settings, transport=transport) as client:
         job_id = (await client.submit_reembed(twin_id))["job_id"]
         view = await _wait_for_job(
             lambda: client.get_job(job_id),
@@ -106,7 +106,7 @@ async def ingest_recorded_meeting(
     limit_seconds: float = JOB_TIMEOUT_SECONDS,
     transport: httpx2.AsyncBaseTransport | None = None,
 ) -> None:
-    async with owner_client(settings, transport=transport) as client:
+    async with api_client(settings, transport=transport) as client:
         job_id = (await client.submit_ingestion(meeting_id, kind="ingest"))["job_id"]
         view = await _wait_for_job(
             lambda: client.get_job(job_id),

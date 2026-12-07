@@ -16,7 +16,6 @@ from pydantic import (
 
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.identifiers import SessionIdField, parse_session_id
-from fakeyou.config.settings import Settings
 from fakeyou.foundation.digest import canonical_json_digest
 from fakeyou.foundation.invariants import TwinName
 from fakeyou.foundation.language import SpokenLanguage
@@ -194,9 +193,9 @@ def owner_names(profile: "PersonaProfile | None") -> tuple[str, ...]:
     return (profile.owner_name,) if profile is not None and profile.owner_name else ()
 
 
-async def load_persona(path: Path, *, owner_id: str, twin_id: str) -> PersonaProfile:
+async def load_persona(path: Path, *, owner_id: str | None, twin_id: str | None) -> PersonaProfile:
     profile = PersonaProfile.model_validate_json(await asyncio.to_thread(path.read_bytes))
-    if (profile.owner_id, profile.twin_id) != (owner_id, twin_id):
+    if owner_id not in (None, profile.owner_id) or twin_id not in (None, profile.twin_id):
         raise FakeYouError(ErrorCode.PERSONA_IDENTITY_MISMATCH)
     return profile
 
@@ -214,14 +213,12 @@ class OperatorIdentity:
             parse_session_id(self.twin_id, field="--twin-id")
 
 
-async def load_operator_persona(identity: OperatorIdentity, settings: Settings) -> PersonaProfile:
+async def load_operator_persona(identity: OperatorIdentity) -> PersonaProfile:
     if identity.persona_path is None:
         raise FakeYouError(ErrorCode.MEMORY_PERSONA_UNREADABLE, reason="persona path is missing")
     try:
         return await load_persona(
-            identity.persona_path,
-            owner_id=identity.owner_id or settings.identity.owner_id,
-            twin_id=identity.twin_id or settings.identity.twin_id,
+            identity.persona_path, owner_id=identity.owner_id, twin_id=identity.twin_id
         )
     except OSError as error:
         raise FakeYouError(ErrorCode.MEMORY_PERSONA_UNREADABLE, reason=error.strerror) from None

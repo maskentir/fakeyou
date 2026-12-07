@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from fakeyou.api.admin import router as admin_router
-from fakeyou.api.auth import Principal, TokenStore, require_admin, require_owner
+from fakeyou.api.auth import Principal, require_admin, require_owner
 from fakeyou.api.debrief import router as debrief_router
 from fakeyou.api.decisions import router as decisions_router
 from fakeyou.api.errors import error_response, http_status_for
@@ -21,6 +21,7 @@ from fakeyou.api.ratelimit import RateLimiter
 from fakeyou.api.sessions import router as sessions_router
 from fakeyou.catalog.errors import ErrorCode, FakeYouError, render_error
 from fakeyou.config.settings import Settings
+from fakeyou.db.accounts import create_account_store
 from fakeyou.db.jobs import create_job_queue
 from fakeyou.db.owner_model import create_owner_model
 from fakeyou.db.session_status import create_session_status
@@ -101,6 +102,9 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         owner_model = create_owner_model(settings)
         exits.push_async_callback(owner_model.close)
         app.state.owner_model = owner_model
+        accounts = create_account_store(settings)
+        exits.push_async_callback(accounts.close)
+        app.state.accounts = accounts
         jobs = create_job_queue(settings)
         exits.push_async_callback(jobs.close)
         app.state.jobs = jobs
@@ -122,7 +126,7 @@ def create_app(settings: Settings, deps: ApiDeps | None = None) -> FastAPI:
     app.state.session_status = None
     app.state.owner_model = None
     app.state.jobs = None
-    app.state.token_store = TokenStore.from_settings(settings)
+    app.state.accounts = None
     app.state.rate_limiter = RateLimiter(settings.api.rate_limit_per_minute)
 
     @app.get("/v1/health")
@@ -148,8 +152,8 @@ def create_app(settings: Settings, deps: ApiDeps | None = None) -> FastAPI:
         @app.get("/v1/test/admin")
         async def test_admin(
             principal: Annotated[Principal, Depends(require_admin)],
-        ) -> dict[str, str]:
-            return {"role": principal.kind}
+        ) -> dict[str, str | bool]:
+            return {"owner_id": principal.owner_id, "is_admin": principal.is_admin}
 
     _install_error_handlers(app)
     return app

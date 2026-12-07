@@ -751,12 +751,14 @@ async def test_lineage_cursor_is_bound_to_its_record_and_result_set(api: MemoryH
     assert "cursor_stale" in stale.json()["error"]["message"]
 
 
-async def test_lineage_requires_the_owner_token(api: MemoryHarness) -> None:
+async def test_lineage_is_hidden_from_anonymous_callers_and_other_accounts(
+    api: MemoryHarness,
+) -> None:
     ids = await seed_two(api)
     mysql = ids[SECOND, MYSQL]
     document = curated(SECOND, (ids[FIRST, POSTGRES], mysql, "related_discussion"))
 
-    for principal, status in ((None, 401), ("admin", 403)):
+    for principal, status in ((None, 401), ("admin", 404)):
         read = await api.get(f"/v1/decisions/{mysql}/lineage", principal=principal)
         write = await api.put(f"/v1/decisions/lineage/{SECOND}", json=document, principal=principal)
         assert (read.status_code, write.status_code) == (status, status)

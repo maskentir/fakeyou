@@ -61,6 +61,10 @@ class AudioJoin(Protocol):
     def __call__(self, **options: Unpack[AudioJoinOptions]) -> Coroutine[Any, Any, None]: ...
 
 
+TEST_OWNER_ID = SessionId("settings-owner")
+TEST_TWIN_ID = SessionId("settings-twin")
+
+
 async def join_with_audio(
     monkeypatch: pytest.MonkeyPatch,
     *,
@@ -74,8 +78,8 @@ async def join_with_audio(
 
     arguments: dict[str, Any] = {
         "twin_name": None,
-        "owner_id": None,
-        "twin_id": None,
+        "owner_id": TEST_OWNER_ID,
+        "twin_id": TEST_TWIN_ID,
         "meeting_id": "meeting-9",
         "lobby_timeout": None,
         "duration": None,
@@ -109,8 +113,8 @@ def write_persona(tmp_path: Path, **overrides: object) -> Path:
 def persona_join_arguments(settings: Settings, **overrides: Any) -> dict[str, Any]:
     arguments = {
         "twin_name": None,
-        "owner_id": None,
-        "twin_id": None,
+        "owner_id": TEST_OWNER_ID,
+        "twin_id": TEST_TWIN_ID,
         "meeting_id": "meeting-9",
         "lobby_timeout": None,
         "duration": None,

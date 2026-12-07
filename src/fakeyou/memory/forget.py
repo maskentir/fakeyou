@@ -91,7 +91,7 @@ async def run_forget(
     with record_lock(
         meeting_record_path(access.settings.paths.record_dir, meeting_id), purpose="forget"
     ):
-        profile = await load_operator_persona(access.identity, access.settings)
+        profile = await load_operator_persona(access.identity)
         removed, graph = await _forget_graph(access, profile, meeting_id)
         if keep_record:
             kept = tuple(ForgetStageResult(stage, "kept") for stage in FILE_STAGES)

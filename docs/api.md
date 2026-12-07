@@ -1,7 +1,7 @@
 # API reference
 
-All routes are token-authenticated with `Authorization: Bearer <token>`, using the
-owner or the admin token. The endpoint list is in the [README](../README.md#api);
+All routes are authenticated with `Authorization: Bearer <token>`, using a personal
+account token. Admin routes need an account with the admin flag. The endpoint list is in the [README](../README.md#api);
 the running API serves interactive documentation at `http://127.0.0.1:8000/docs`.
 This page describes the behaviour behind the endpoints.
 

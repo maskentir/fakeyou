@@ -2,16 +2,15 @@ import json
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx2
 import pytest
 from procrastinate.testing import InMemoryConnector
-from pydantic import SecretStr
 
 from fakeyou.api.app import ApiDeps, create_app
-from fakeyou.api.auth import Principal, TokenStore, require_owned
+from fakeyou.api.auth import SESSION_COOKIE, Principal, account_store, require_owned
 from fakeyou.api.owner_model import owner_model
 from fakeyou.api.ratelimit import RateLimiter
 from fakeyou.api.schemas import SessionCreate, build_snapshot
@@ -19,8 +18,10 @@ from fakeyou.api.status import queued_jobs, session_status
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.settings import Settings
 from fakeyou.db.jobs import JobQueue, build_job_queue
+from tests._account_fakes import MemoryAccounts
 from tests._sanitize_support import SYNTHETIC_MARKERS, assert_no_synthetic_markers
 from tests._session_status_fakes import MemoryOwnerModel, MemorySessionStatus
+from tests.test_api_sessions import ACCOUNTS_AT, seeded_accounts
 
 AT = "2026-10-03T12:00:00+00:00"
 PERSONA_EXAMPLE = Path(__file__).resolve().parent.parent / "examples" / "persona.example.json"
@@ -58,15 +59,11 @@ SESSION_BODY_POST_OPERATIONS: tuple[tuple[str, str], ...] = (("post", "/v1/sessi
 async def _client(
     settings: Settings,
     *,
-    owner: str | None = None,
-    admin: str | None = None,
+    accounts: MemoryAccounts | None = None,
     jobs: JobQueue | None = None,
     status: MemorySessionStatus | None = None,
 ) -> AsyncIterator[httpx2.AsyncClient]:
-    if owner is not None:
-        settings.api.owner_token = SecretStr(owner)
-    if admin is not None:
-        settings.api.admin_token = SecretStr(admin)
+    seeded = seeded_accounts() if accounts is None else accounts
     if status is None:
         status = MemorySessionStatus()
     app = create_app(
@@ -76,6 +73,7 @@ async def _client(
     app.dependency_overrides[session_status] = lambda: status
     app.dependency_overrides[owner_model] = lambda: MemoryOwnerModel()
     app.dependency_overrides[queued_jobs] = lambda: jobs
+    app.dependency_overrides[account_store] = lambda: seeded
     async with httpx2.AsyncClient(
         transport=httpx2.ASGITransport(app=app), base_url="http://testserver"
     ) as client:
@@ -83,7 +81,7 @@ async def _client(
 
 
 async def test_missing_wrong_and_cross_principal_tokens(settings: Settings) -> None:
-    async with _client(settings, owner="owner-secret", admin="admin-secret") as client:
+    async with _client(settings) as client:
         assert (await client.get("/v1/test/owner")).status_code == 401
         assert (
             await client.get("/v1/test/owner", headers={"Authorization": "Bearer wrong"})
@@ -96,21 +94,44 @@ async def test_missing_wrong_and_cross_principal_tokens(settings: Settings) -> N
             "/v1/test/admin", headers={"Authorization": "Bearer admin-secret"}
         )
     assert ok.status_code == 200
-    assert ok.json()["owner_id"] == settings.identity.owner_id
-    assert admin_ok.status_code == 200
+    assert ok.json()["owner_id"] == "demo_owner"
+    assert admin_ok.json() == {"owner_id": "demo_admin", "is_admin": True}
 
 
-def test_token_store_keeps_only_hashes(settings: Settings) -> None:
-    settings.api.owner_token = SecretStr("owner-secret")
-    settings.api.admin_token = SecretStr("admin-secret")
-    store = TokenStore.from_settings(settings)
-    assert "owner-secret" not in repr(store)
-    assert "admin-secret" not in repr(store)
+async def test_a_web_session_cookie_signs_the_owner_in(settings: Settings) -> None:
+    accounts = seeded_accounts()
+    secret = await accounts.open_session("demo_owner", datetime.now(UTC), timedelta(hours=1))
+    async with _client(settings, accounts=accounts) as client:
+        cookie = {"Cookie": f"{SESSION_COOKIE}={secret}"}
+        signed_in = await client.get("/v1/test/owner", headers=cookie)
+        await accounts.revoke_session(secret, ACCOUNTS_AT)
+        revoked = await client.get("/v1/test/owner", headers=cookie)
+    assert signed_in.json() == {"owner_id": "demo_owner"}
+    assert revoked.status_code == 401
+
+
+@pytest.mark.parametrize("header", ["Bearer", "Bearer ", "Basic secret", "secret", "bearer secret"])
+async def test_malformed_authorization_headers_fail_closed(settings: Settings, header: str) -> None:
+    async with _client(settings) as client:
+        response = await client.get("/v1/test/owner", headers={"Authorization": header})
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "api.unauthorized"
+
+
+async def test_a_revoked_token_no_longer_signs_in(settings: Settings) -> None:
+    accounts = seeded_accounts()
+    [token] = await accounts.tokens("demo_owner")
+    await accounts.revoke_token("demo_owner", token.token_id, ACCOUNTS_AT)
+    async with _client(settings, accounts=accounts) as client:
+        response = await client.get(
+            "/v1/test/owner", headers={"Authorization": "Bearer owner-secret"}
+        )
+    assert response.status_code == 401
 
 
 async def test_rate_limit_returns_429_with_catalog_code(settings: Settings) -> None:
     settings.api.rate_limit_per_minute = 2
-    async with _client(settings, owner="owner-secret") as client:
+    async with _client(settings) as client:
         headers = {"Authorization": "Bearer owner-secret"}
         codes = [
             (await client.get("/v1/test/owner", headers=headers)).status_code for _ in range(3)
@@ -125,7 +146,7 @@ async def test_rejected_marker_token_leaks_nowhere(
 ) -> None:
     marker = SYNTHETIC_MARKERS[0]
     with caplog.at_level(logging.DEBUG):
-        async with _client(settings, owner="owner-secret") as client:
+        async with _client(settings) as client:
             response = await client.get(
                 "/v1/test/owner", headers={"Authorization": f"Bearer {marker}"}
             )
@@ -142,21 +163,8 @@ async def test_test_routes_are_absent_without_the_flag(settings: Settings) -> No
         assert (await client.get("/v1/test/owner")).status_code == 404
 
 
-def test_authenticate_rejects_malformed_schemes_and_fails_closed(settings: Settings) -> None:
-    settings.api.owner_token = SecretStr("owner-secret")
-    store = TokenStore.from_settings(settings)
-    for header in (None, "Bearer", "Bearer ", "Basic owner-secret", "owner-secret"):
-        with pytest.raises(FakeYouError, match="missing or invalid API credentials"):
-            store.authenticate(header)
-    with pytest.raises(FakeYouError, match="missing or invalid API credentials"):
-        store.authenticate("Bearer admin-secret")
-    assert store.authenticate("Bearer owner-secret") == Principal(
-        kind="owner", owner_id=settings.identity.owner_id
-    )
-
-
 def test_require_owned_hides_other_owners() -> None:
-    owner = Principal(kind="owner", owner_id="owner-1")
+    owner = Principal(owner_id="owner-1", is_admin=False)
     require_owned(owner, "owner-1")
     with pytest.raises(FakeYouError, match="resource not found") as caught:
         require_owned(owner, "owner-2")
@@ -165,8 +173,8 @@ def test_require_owned_hides_other_owners() -> None:
 
 def test_rate_limiter_counts_per_identity_and_window() -> None:
     limiter = RateLimiter(1)
-    owner = Principal(kind="owner", owner_id="owner-1")
-    admin = Principal(kind="admin", owner_id=None)
+    owner = Principal(owner_id="owner-1", is_admin=False)
+    admin = Principal(owner_id="admin-1", is_admin=True)
     limiter.check(owner, at=10.0)
     limiter.check(admin, at=10.0)
     with pytest.raises(FakeYouError, match="too many requests"):
@@ -178,25 +186,10 @@ def test_rate_limiter_counts_per_identity_and_window() -> None:
 async def test_session_routes_reject_missing_credentials(
     settings: Settings, method: str, path: str
 ) -> None:
-    async with _client(settings, owner="owner-secret") as client:
+    async with _client(settings) as client:
         response = await client.request(method.upper(), path, json={} if method == "post" else None)
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "api.unauthorized"
-
-
-@pytest.mark.parametrize(("method", "path"), ALL_OPERATIONS)
-async def test_session_routes_reject_admin_principals(
-    settings: Settings, method: str, path: str
-) -> None:
-    async with _client(settings, owner="owner-secret", admin="admin-secret") as client:
-        response = await client.request(
-            method.upper(),
-            path,
-            headers={"Authorization": "Bearer admin-secret"},
-            json={} if method == "post" else None,
-        )
-    assert response.status_code == 403
-    assert response.json()["error"]["code"] == "api.forbidden"
 
 
 def _valid_body(method: str, path: str) -> object | None:
@@ -224,7 +217,7 @@ async def test_other_owner_snapshots_are_not_found(
     status = MemorySessionStatus()
     snapshot = build_snapshot(create, meeting_id="m-1", at=AT)
     status.seed(snapshot.model_dump(mode="json"), datetime.fromisoformat(AT))
-    async with _client(settings, owner="owner-secret", status=status) as client:
+    async with _client(settings, status=status) as client:
         response = await client.request(
             method.upper(),
             path,
@@ -239,7 +232,7 @@ async def test_other_owner_snapshots_are_not_found(
 async def test_broken_json_bodies_are_input_invalid(
     settings: Settings, method: str, path: str
 ) -> None:
-    async with _client(settings, owner="owner-secret") as client:
+    async with _client(settings) as client:
         response = await client.request(
             method.upper(),
             path,
@@ -255,7 +248,7 @@ async def test_broken_json_bodies_are_input_invalid(
 
 async def test_list_sessions_rate_limit_returns_429(settings: Settings) -> None:
     settings.api.rate_limit_per_minute = 1
-    async with _client(settings, owner="owner-secret") as client:
+    async with _client(settings) as client:
         headers = {"Authorization": "Bearer owner-secret"}
         first = await client.get("/v1/sessions", headers=headers)
         second = await client.get("/v1/sessions", headers=headers)
@@ -280,7 +273,7 @@ async def test_job_of_another_owner_is_not_found_through_the_auth_matrix(
     status.seed(snapshot.model_dump(mode="json"), datetime.fromisoformat(AT))
     jobs = build_job_queue(InMemoryConnector())
     job_id = await jobs.defer_ingest(meeting_id="m-1", kind="ingest")
-    async with _client(settings, owner="owner-secret", jobs=jobs, status=status) as client:
+    async with _client(settings, jobs=jobs, status=status) as client:
         response = await client.get(
             f"/v1/jobs/{job_id}", headers={"Authorization": "Bearer owner-secret"}
         )
@@ -307,7 +300,7 @@ async def test_other_owner_twins_are_not_found(settings: Settings, method: str, 
     snapshot = build_snapshot(create, meeting_id="m-1", at=AT)
     status.seed(snapshot.model_dump(mode="json"), datetime.fromisoformat(AT))
     foreign = path.replace("demo_twin", "someone_else_twin")
-    async with _client(settings, owner="owner-secret", status=status) as client:
+    async with _client(settings, status=status) as client:
         response = await client.request(
             method.upper(),
             foreign,
@@ -329,7 +322,7 @@ ADMIN_OPERATIONS: tuple[tuple[str, str], ...] = (
 async def test_admin_routes_reject_missing_credentials(
     settings: Settings, method: str, path: str
 ) -> None:
-    async with _client(settings, owner="owner-secret", admin="admin-secret") as client:
+    async with _client(settings) as client:
         response = await client.request(method.upper(), path, json={} if method == "post" else None)
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "api.unauthorized"
@@ -339,7 +332,7 @@ async def test_admin_routes_reject_missing_credentials(
 async def test_admin_routes_reject_owner_principals(
     settings: Settings, method: str, path: str
 ) -> None:
-    async with _client(settings, owner="owner-secret", admin="admin-secret") as client:
+    async with _client(settings) as client:
         response = await client.request(
             method.upper(),
             path,

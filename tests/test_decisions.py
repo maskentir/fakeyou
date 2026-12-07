@@ -303,11 +303,17 @@ async def test_debrief_written_for_another_owner_is_not_served_under_this_sessio
     ]
 
 
-async def test_register_requires_the_owner_token(api: MemoryHarness) -> None:
+async def test_register_requires_a_signed_in_owner_and_shows_only_their_decisions(
+    api: MemoryHarness,
+) -> None:
     seed_two_meetings(api)
 
-    assert (await api.get("/v1/decisions", principal=None)).status_code == 401
-    assert (await api.get("/v1/decisions", principal="admin")).status_code == 403
+    anonymous = await api.get("/v1/decisions", principal=None)
+    other_account = await api.get("/v1/decisions", principal="admin")
+
+    assert anonymous.status_code == 401
+    assert other_account.status_code == 200
+    assert other_account.json()["records"] == []
 
 
 async def test_forgotten_meeting_leaves_the_register(api: MemoryHarness) -> None:

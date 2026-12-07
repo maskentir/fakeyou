@@ -2,7 +2,7 @@ import httpx2
 from playwright.async_api import Error as PlaywrightError
 
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
-from fakeyou.cli.client import ApiClient, ClientSettings, admin_client, owner_client
+from fakeyou.cli.client import ApiClient, ApiFailure, ClientSettings, api_client
 from fakeyou.cli.output import emit_json, emit_text
 from fakeyou.config.settings import (
     Settings,
@@ -15,10 +15,15 @@ async def check_api(
 ) -> None:
     async with ApiClient(base_url=settings.base_url, token=None, transport=transport) as anonymous:
         emit_json({"api": settings.base_url, "health": await anonymous.health()})
-    if settings.admin_token is None:
+    if settings.token is None:
         return
-    async with admin_client(settings, transport=transport) as admin:
-        emit_json(await admin.admin_check())
+    async with api_client(settings, transport=transport) as client:
+        try:
+            emit_json(await client.admin_check())
+        except ApiFailure as failure:
+            if failure.code != str(ErrorCode.API_FORBIDDEN):
+                raise
+            emit_json({"admin": False})
 
 
 async def show_browser_tools(settings: Settings) -> None:
@@ -41,5 +46,5 @@ async def show_browser_tools(settings: Settings) -> None:
 async def show_session_report(
     *, meeting_id: str, settings: ClientSettings, transport: httpx2.AsyncBaseTransport | None = None
 ) -> None:
-    async with owner_client(settings, transport=transport) as client:
+    async with api_client(settings, transport=transport) as client:
         emit_json(await client.get_report(meeting_id))

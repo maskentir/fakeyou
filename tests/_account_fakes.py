@@ -1,0 +1,188 @@
+import uuid
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+
+from fakeyou.catalog.errors import ErrorCode, FakeYouError
+from fakeyou.db.accounts import (
+    SESSION_PREFIX,
+    TOKEN_PREFIX,
+    Account,
+    ApiToken,
+    NewAccount,
+    Twin,
+    fresh_secret,
+    secret_digest,
+)
+
+
+class MemoryAccounts:
+    def __init__(self) -> None:
+        self._accounts: dict[str, Account] = {}
+        self._twins: dict[str, Twin] = {}
+        self._tokens: dict[str, tuple[ApiToken, str]] = {}
+        self._sessions: dict[str, tuple[str, datetime, datetime | None]] = {}
+
+    def seed(self, account: NewAccount, at: datetime) -> Account:
+        created = Account(
+            account_id=account.account_id,
+            email=account.email,
+            display_name=account.display_name,
+            is_admin=account.is_admin,
+            google_subject=None,
+            created_at=at,
+            last_login_at=None,
+        )
+        self._accounts[account.account_id] = created
+        return created
+
+    def seed_twin(self, account_id: str, twin_id: str, at: datetime) -> Twin:
+        twin = Twin(twin_id, account_id, twin_id, at, None)
+        self._twins[twin_id] = twin
+        return twin
+
+    async def create_account(self, account: NewAccount, at: datetime) -> Account:
+        email = account.email.casefold()
+        if account.account_id in self._accounts or any(
+            existing.email == email for existing in self._accounts.values()
+        ):
+            raise FakeYouError(ErrorCode.ACCOUNT_EXISTS)
+        created = Account(
+            account_id=account.account_id,
+            email=email,
+            display_name=account.display_name,
+            is_admin=account.is_admin,
+            google_subject=None,
+            created_at=at,
+            last_login_at=None,
+        )
+        self._accounts[account.account_id] = created
+        return created
+
+    async def account(self, account_id: str) -> Account | None:
+        return self._accounts.get(account_id)
+
+    async def account_by_email(self, email: str) -> Account | None:
+        folded = email.casefold()
+        return next((item for item in self._accounts.values() if item.email == folded), None)
+
+    async def account_by_subject(self, subject: str) -> Account | None:
+        return next(
+            (item for item in self._accounts.values() if item.google_subject == subject), None
+        )
+
+    def _known(self, account_id: str) -> Account:
+        account = self._accounts.get(account_id)
+        if account is None:
+            raise FakeYouError(ErrorCode.ACCOUNT_UNKNOWN, account_id=account_id)
+        return account
+
+    async def record_sign_in(self, account_id: str, subject: str, at: datetime) -> Account:
+        account = self._known(account_id)
+        owner = await self.account_by_subject(subject)
+        if account.google_subject not in (None, subject) or (
+            owner is not None and owner.account_id != account_id
+        ):
+            raise FakeYouError(ErrorCode.ACCOUNT_SUBJECT_MISMATCH)
+        updated = replace(account, google_subject=subject, last_login_at=at)
+        self._accounts[account_id] = updated
+        return updated
+
+    async def set_admin(self, account_id: str, *, is_admin: bool) -> Account:
+        updated = replace(self._known(account_id), is_admin=is_admin)
+        self._accounts[account_id] = updated
+        return updated
+
+    async def accounts(self) -> list[Account]:
+        return sorted(self._accounts.values(), key=lambda item: (item.created_at, item.account_id))
+
+    async def create_twin(
+        self, account_id: str, twin_id: str, display_name: str, at: datetime
+    ) -> Twin:
+        self._known(account_id)
+        if twin_id in self._twins:
+            raise FakeYouError(ErrorCode.TWIN_EXISTS, twin_id=twin_id)
+        twin = Twin(twin_id, account_id, display_name, at, None)
+        self._twins[twin_id] = twin
+        return twin
+
+    async def twins(self, account_id: str) -> list[Twin]:
+        return sorted(
+            (
+                twin
+                for twin in self._twins.values()
+                if twin.account_id == account_id and twin.retired_at is None
+            ),
+            key=lambda twin: (twin.created_at, twin.twin_id),
+        )
+
+    async def twin(self, twin_id: str) -> Twin | None:
+        return self._twins.get(twin_id)
+
+    async def retire_twin(self, account_id: str, twin_id: str, at: datetime) -> Twin:
+        twin = self._twins.get(twin_id)
+        if twin is None or twin.account_id != account_id or twin.retired_at is not None:
+            raise FakeYouError(ErrorCode.TWIN_UNKNOWN, twin_id=twin_id)
+        retired = replace(twin, retired_at=at)
+        self._twins[twin_id] = retired
+        return retired
+
+    async def issue_token(self, account_id: str, name: str, at: datetime) -> tuple[ApiToken, str]:
+        return self.install_token(account_id, name, fresh_secret(TOKEN_PREFIX), at)
+
+    def install_token(
+        self, account_id: str, name: str, secret: str, at: datetime
+    ) -> tuple[ApiToken, str]:
+        self._known(account_id)
+        token = ApiToken(f"tok_{uuid.uuid4().hex[:16]}", account_id, name, at, None, None)
+        self._tokens[token.token_id] = (token, secret_digest(secret))
+        return token, secret
+
+    async def tokens(self, account_id: str) -> list[ApiToken]:
+        return [token for token, _digest in self._tokens.values() if token.account_id == account_id]
+
+    async def revoke_token(self, account_id: str, token_id: str, at: datetime) -> ApiToken:
+        stored = self._tokens.get(token_id)
+        if stored is None or stored[0].account_id != account_id or stored[0].revoked_at:
+            raise FakeYouError(ErrorCode.API_TOKEN_UNKNOWN, token_id=token_id)
+        revoked = replace(stored[0], revoked_at=at)
+        self._tokens[token_id] = (revoked, stored[1])
+        return revoked
+
+    async def token_account(self, secret: str, at: datetime) -> Account | None:
+        digest = secret_digest(secret)
+        for token_id, (token, stored) in self._tokens.items():
+            if stored == digest and token.revoked_at is None:
+                self._tokens[token_id] = (replace(token, last_used_at=at), stored)
+                return self._accounts.get(token.account_id)
+        return None
+
+    async def open_session(self, account_id: str, at: datetime, lifetime: timedelta) -> str:
+        secret = fresh_secret(SESSION_PREFIX)
+        self._sessions[secret_digest(secret)] = (account_id, at + lifetime, None)
+        return secret
+
+    async def session_account(self, secret: str, at: datetime) -> Account | None:
+        session = self._sessions.get(secret_digest(secret))
+        if session is None or session[2] is not None or session[1] <= at:
+            return None
+        return self._accounts.get(session[0])
+
+    async def revoke_session(self, secret: str, at: datetime) -> None:
+        digest = secret_digest(secret)
+        session = self._sessions.get(digest)
+        if session is not None and session[2] is None:
+            self._sessions[digest] = (session[0], session[1], at)
+
+
+SEEDED_AT = datetime(2026, 10, 1, tzinfo=UTC)
+
+
+def accounts_for(
+    owner_id: str, twin_ids: tuple[str, ...], token: str, *, is_admin: bool = False
+) -> MemoryAccounts:
+    accounts = MemoryAccounts()
+    accounts.seed(NewAccount(owner_id, f"{owner_id}@example.com", owner_id, is_admin), SEEDED_AT)
+    for twin_id in twin_ids:
+        accounts.seed_twin(owner_id, twin_id, SEEDED_AT)
+    accounts.install_token(owner_id, "tests", token, SEEDED_AT)
+    return accounts

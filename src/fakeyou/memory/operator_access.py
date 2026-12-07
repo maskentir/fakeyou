@@ -19,6 +19,6 @@ class OperatorAccess:
 async def open_operator_memory(
     access: OperatorAccess,
 ) -> AsyncIterator[tuple[PersonaProfile, Graphiti]]:
-    profile = await load_operator_persona(access.identity, access.settings)
+    profile = await load_operator_persona(access.identity)
     async with access.open_memory() as memory:
         yield profile, memory

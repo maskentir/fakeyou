@@ -146,7 +146,7 @@ def _meeting_journal(request: IngestRequest, settings: Settings) -> Journal:
 async def _locked_scope(
     record_path: Path, journal: Journal, access: OperatorAccess
 ) -> tuple[PersonaProfile, IngestionStatus | None]:
-    profile = await load_operator_persona(access.identity, access.settings)
+    profile = await load_operator_persona(access.identity)
     existing = read_status(status_path(record_path), journal=journal)
     if existing is not None:
         require_persona_group(existing.group_id, owner_id=profile.owner_id, twin_id=profile.twin_id)

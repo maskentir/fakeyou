@@ -40,6 +40,7 @@ from fakeyou.persistence.ingestion_status import (
     write_status,
 )
 from fakeyou.persistence.record import TranscriptEntry, meeting_record_path
+from tests._cli_support import TEST_OWNER_ID, TEST_TWIN_ID
 from tests._conversation_fakes import ToolCallingFakeModel
 from tests._debrief_runner import debrief_in_process
 from tests._error_support import message_pattern
@@ -64,8 +65,8 @@ def debrief_run(
     settings: Settings, tmp_path: Path
 ) -> tuple[partial[Coroutine[Any, Any, None]], Path, PersonaProfile]:
     profile = PersonaProfile(
-        owner_id=settings.identity.owner_id,
-        twin_id=settings.identity.twin_id,
+        owner_id=TEST_OWNER_ID,
+        twin_id=TEST_TWIN_ID,
         display_name="Demo Twin",
         role="Project coordinator",
     )
@@ -521,8 +522,8 @@ async def test_debrief_renders_display_claim_as_unverified_speaker_label(
     settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     profile = PersonaProfile(
-        owner_id=settings.identity.owner_id,
-        twin_id=settings.identity.twin_id,
+        owner_id=TEST_OWNER_ID,
+        twin_id=TEST_TWIN_ID,
         display_name="Demo Twin",
         role="Project coordinator",
     )

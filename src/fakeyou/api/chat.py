@@ -1,4 +1,5 @@
 from contextlib import AsyncExitStack
+from dataclasses import dataclass
 from functools import partial
 from typing import cast
 
@@ -21,17 +22,32 @@ from fakeyou.orchestration.assembly import default_persona
 from fakeyou.orchestration.providers import create_chat_model, memory_config
 
 
+@dataclass(frozen=True, slots=True)
+class ChatThread:
+    owner_id: str
+    thread_id: str
+
+    @property
+    def checkpoint_key(self) -> str:
+        return f"{self.owner_id}:{self.thread_id}"
+
+
 async def chat(
-    message: str, thread: str, *, use_browser: bool, use_memory: bool, settings: Settings
+    message: str,
+    thread: ChatThread,
+    *,
+    use_browser: bool,
+    memory_scope: tuple[str, str] | None,
+    settings: Settings,
 ) -> str:
-    verify_chat_thread_id(thread)
+    verify_chat_thread_id(thread.thread_id)
     reply, error = await capture_error(
         partial(
             _chat_turn,
             message,
             thread,
             use_browser=use_browser,
-            use_memory=use_memory,
+            memory_scope=memory_scope,
             settings=settings,
         )
     )
@@ -43,7 +59,12 @@ async def chat(
 
 
 async def _chat_turn(
-    message: str, thread: str, *, use_browser: bool, use_memory: bool, settings: Settings
+    message: str,
+    thread: ChatThread,
+    *,
+    use_browser: bool,
+    memory_scope: tuple[str, str] | None,
+    settings: Settings,
 ) -> str:
     model = create_chat_model(settings)
     async with AsyncExitStack() as resources:
@@ -56,16 +77,14 @@ async def _chat_turn(
             )
         )
         tools: list[BaseTool] = []
-        if use_memory:
+        if memory_scope is not None:
             memory = await resources.enter_async_context(
                 open_graphiti_memory(memory_config(settings))
             )
             tools.extend(
                 create_memory_tools(
                     memory,
-                    group_id=memory_group_for(
-                        settings.identity.owner_id, settings.identity.twin_id
-                    ),
+                    group_id=memory_group_for(*memory_scope),
                     recall=settings.memory.recall,
                 )
             )
@@ -96,7 +115,7 @@ async def _chat_turn(
         )
         response = await agent.ainvoke(
             {"messages": [{"role": "user", "content": message}]},
-            config={"configurable": {"thread_id": thread}, "recursion_limit": 30},
+            config={"configurable": {"thread_id": thread.checkpoint_key}, "recursion_limit": 30},
         )
         plan = response.get("structured_response")
         if isinstance(plan, SpeechPlan):

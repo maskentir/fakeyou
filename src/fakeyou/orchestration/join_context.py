@@ -42,6 +42,7 @@ class PreparedJoin:
 
 
 async def prepare_join(request: JoinRequest) -> PreparedJoin:
+    request = await _with_persona_identity(request)
     config = build_session_config(request)
     profile, brief, meeting_context, config = await _load_join_context(request, config)
     config, record_path = prepare_session_paths(config, request.settings)
@@ -56,18 +57,26 @@ async def prepare_join(request: JoinRequest) -> PreparedJoin:
     )
 
 
+async def _with_persona_identity(request: JoinRequest) -> JoinRequest:
+    identity = request.identity
+    if identity.persona_path is None or None not in (identity.owner_id, identity.twin_id):
+        return request
+    profile = await load_operator_persona(identity)
+    return replace(
+        request, identity=replace(identity, owner_id=profile.owner_id, twin_id=profile.twin_id)
+    )
+
+
 def build_session_config(request: JoinRequest) -> SessionConfig:
     settings = request.settings
     meeting_id = parse_session_id(
         request.meeting_id if request.meeting_id is not None else uuid.uuid4().hex[:12],
         field="--meeting-id",
     )
-    owner_id = parse_session_id(
-        request.identity.owner_id or settings.identity.owner_id, field="--owner-id"
-    )
-    twin_id = parse_session_id(
-        request.identity.twin_id or settings.identity.twin_id, field="--twin-id"
-    )
+    if request.identity.owner_id is None or request.identity.twin_id is None:
+        raise FakeYouError(ErrorCode.MEETING_IDENTITY_REQUIRED)
+    owner_id = parse_session_id(request.identity.owner_id, field="--owner-id")
+    twin_id = parse_session_id(request.identity.twin_id, field="--twin-id")
     resolved_headless = settings.browser.headless if request.headless is None else request.headless
     meeting_overrides: dict[str, float] = {}
     if request.lobby_timeout is not None:
@@ -105,7 +114,7 @@ async def _load_join_context(
     brief: MeetingBrief | None = None
     meeting_context: MeetingContext | None = None
     if request.identity.persona_path is not None:
-        profile = await load_operator_persona(request.identity, request.settings)
+        profile = await load_operator_persona(request.identity)
         if profile.language != request.settings.speech.language:
             raise FakeYouError(ErrorCode.MEETING_PERSONA_LANGUAGE_MISMATCH)
         if request.memory and not (profile.allowed_tools or profile.ingest_transcripts):

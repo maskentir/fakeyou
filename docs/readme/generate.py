@@ -690,7 +690,7 @@ def architecture() -> None:
     body += node(
         (316, 350, 312, 108),
         "api",
-        ["REST and event stream,", "owner and admin tokens"],
+        ["REST and event stream,", "account tokens"],
         ident="api",
         fill=LIME,
         font=MONO,

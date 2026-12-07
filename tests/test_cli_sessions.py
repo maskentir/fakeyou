@@ -12,7 +12,7 @@ from fakeyou.cli.client import ApiFailure, ClientSettings
 from fakeyou.cli.sessions import SessionOptions, run_session, session_body, worker_stop
 
 LINK = "https://meet.google.com/abc-defg-hij"
-SETTINGS = ClientSettings(base_url="http://api.test", owner_token="owner-secret", admin_token=None)
+SETTINGS = ClientSettings(base_url="http://api.test", token="owner-secret")
 PERSONA = {"owner_id": "owner-1", "twin_id": "twin-1", "display_name": "Twin"}
 SSE_FRAMES = (
     'event: session_started\ndata: {"type": "session_started", "meeting_id": "m-1"}\n\n'
@@ -49,7 +49,7 @@ def test_session_body_without_an_identity_is_rejected_before_any_request() -> No
     with pytest.raises(ApiFailure) as caught:
         session_body(SessionOptions(link=LINK))
 
-    assert caught.value.code == ErrorCode.PERSONA_IDENTITY_MISMATCH
+    assert caught.value.code == ErrorCode.MEETING_IDENTITY_REQUIRED
 
 
 def test_session_body_rejects_a_bad_link_before_any_request() -> None:

@@ -69,9 +69,9 @@ def test_main_exits_2_on_input_error(
             {"meeting_id": "m1"},
         ),
         (
-            ["chat", "hello", "--thread", "t1", "--memory"],
+            ["chat", "hello", "--thread", "t1", "--memory-twin", "twin-1"],
             "chat_via_api",
-            {"message": "hello", "thread": "t1", "memory": True},
+            {"message": "hello", "thread": "t1", "memory_twin": "twin-1"},
         ),
     ],
 )
