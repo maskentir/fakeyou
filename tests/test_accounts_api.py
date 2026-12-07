@@ -14,6 +14,7 @@ AT = datetime.now(UTC)
 
 @pytest.fixture
 async def api(settings: Settings) -> AsyncIterator[ApiHarness]:
+    settings.speech.language = SESSION_PAYLOAD["persona"]["language"]
     harness = ApiHarness(settings)
     try:
         yield harness
@@ -31,6 +32,7 @@ async def test_me_shows_the_account_and_its_active_twins(api: ApiHarness) -> Non
     assert (body["account"]["account_id"], body["account"]["is_admin"]) == ("demo_owner", False)
     assert [twin["twin_id"] for twin in body["twins"]] == ["demo_twin"]
     assert "google_subject" not in body["account"]
+    assert body["meeting_language"] == api.settings.speech.language
 
 
 async def test_an_owner_creates_lists_and_retires_twins(api: ApiHarness) -> None:
@@ -272,6 +274,22 @@ async def test_a_join_profile_is_checked_like_a_session_request(
 
     assert (response.status_code, response.json()["error"]["code"]) == (status, code)
     twin = await api.accounts.twin(twin_id)
+    assert twin is not None
+    assert twin.join_profile is None
+
+
+async def test_a_join_profile_in_another_language_than_the_meetings_is_refused(
+    api: ApiHarness,
+) -> None:
+    other = "id" if api.settings.speech.language == "en" else "en"
+    persona = {**PROFILE["persona"], "language": other}
+
+    response = await api.put(
+        "/v1/twins/demo_twin/join-profile", json={**PROFILE, "persona": persona}
+    )
+
+    assert response.json()["error"]["code"] == "meeting.persona_language_mismatch"
+    twin = await api.accounts.twin("demo_twin")
     assert twin is not None
     assert twin.join_profile is None
 

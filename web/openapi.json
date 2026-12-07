@@ -2064,6 +2064,14 @@
           "account": {
             "$ref": "#/components/schemas/AccountView"
           },
+          "meeting_language": {
+            "enum": [
+              "id",
+              "en"
+            ],
+            "title": "Meeting Language",
+            "type": "string"
+          },
           "twins": {
             "items": {
               "$ref": "#/components/schemas/TwinView"
@@ -2074,7 +2082,8 @@
         },
         "required": [
           "account",
-          "twins"
+          "twins",
+          "meeting_language"
         ],
         "title": "MeView",
         "type": "object"

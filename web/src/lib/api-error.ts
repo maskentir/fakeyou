@@ -23,3 +23,11 @@ export class ApiError extends Error {
     return this.status === 401;
   }
 }
+
+export function asApiError(error: unknown): ApiError {
+  if (error instanceof ApiError) {
+    return error;
+  }
+  const message = error instanceof Error ? error.message : "Something went wrong";
+  return new ApiError(0, "unknown", message);
+}
