@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { asApiError } from "@/lib/api-error";
 
 export function LoadingPanel({ label }: { label: string }) {
@@ -33,16 +33,20 @@ export function Panel({
   tag,
   children,
   className = "",
+  headingRef,
 }: {
   title: string;
   tag?: string;
   children: ReactNode;
   className?: string;
+  headingRef?: Ref<HTMLHeadingElement>;
 }) {
   return (
     <section className={`comic-panel motion-safe:animate-drop p-5 ${className}`}>
       {tag ? <p className="label-tag mb-2">{tag}</p> : null}
-      <h2 className="mb-4 text-xl">{title}</h2>
+      <h2 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="mb-4 text-xl">
+        {title}
+      </h2>
       {children}
     </section>
   );

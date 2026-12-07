@@ -13,6 +13,7 @@ const NAVIGATION = [
   { to: "/decisions", label: "Decisions" },
   { to: "/owner-model", label: "Owner model" },
   { to: "/setup", label: "Setup" },
+  { to: "/settings", label: "Settings" },
 ] as const;
 
 export function AppShell({ me, children }: { me: MeView; children: ReactNode }) {
