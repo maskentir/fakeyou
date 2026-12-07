@@ -112,9 +112,10 @@ async def submit_debrief(
     spender: Spender,
     queue: Annotated[JobQueue | None, Depends(queued_jobs)],
 ) -> DebriefQueued:
+    jobs = require_jobs(queue)
     await spender.spend("debrief")
     await stage_overrides(_overrides(request), meeting_id, request.headers)
-    await require_jobs(queue).defer_debrief(meeting_id=meeting_id, force=payload.force)
+    await jobs.defer_debrief(meeting_id=meeting_id, force=payload.force)
     return DebriefQueued(meeting_id=meeting_id, status="queued")
 
 

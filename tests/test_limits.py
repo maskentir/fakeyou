@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from fakeyou.api.ratelimit import FailedSignIns
 from fakeyou.config.settings import Settings
 from fakeyou.db.accounts import AccountStore, NewAccount
 from tests.test_api_sessions import SESSION_PAYLOAD, ApiHarness
@@ -87,18 +88,54 @@ async def test_twins_stop_at_the_account_limit(api: ApiHarness) -> None:
     assert refused.json()["error"]["message"] == "account limit reached: 3 twins per account"
 
 
-async def test_wrong_credentials_lock_the_address_before_any_lookup(api: ApiHarness) -> None:
+async def test_wrong_credentials_slow_down_without_locking_out_a_correct_token(
+    api: ApiHarness,
+) -> None:
     anonymous = [(await api.get("/v1/me", principal=None)).status_code for _ in range(3)]
     wrong = [
         (await api.get("/v1/me", headers={"Authorization": "Bearer fyt_wrong"})).status_code
-        for _ in range(2)
+        for _ in range(3)
     ]
-    locked = await api.get("/v1/me")
+    correct = await api.get("/v1/me")
 
     assert anonymous == [401, 401, 401]
-    assert wrong == [401, 401]
-    assert locked.status_code == 429
-    assert locked.json()["error"]["code"] == "api.rate_limited"
+    assert wrong == [401, 401, 429]
+    assert correct.status_code == 200
+
+
+def test_the_failure_counter_forgets_expired_addresses_and_groups_ipv6_networks() -> None:
+    failures = FailedSignIns(5)
+    for index in range(10_000):
+        failures.record(f"10.0.{index // 256}.{index % 256}", at=0.0)
+    failures.record("2001:db8::1", at=120.0)
+    failures.record("2001:db8::2", at=120.0)
+
+    assert failures.tracked_addresses == 1
+
+
+async def test_a_meeting_cannot_ask_to_run_longer_than_the_configured_maximum(
+    api: ApiHarness,
+) -> None:
+    longest = api.settings.meeting.session_duration_seconds
+
+    refused = await api.post("/v1/sessions", json={**_meeting("m-1"), "duration": longest + 1})
+
+    assert refused.json()["error"]["code"] == "account.limit_reached"
+    assert await api.status.get("m-1") is None
+
+
+async def test_a_refused_create_spends_no_meeting(api: ApiHarness) -> None:
+    await api.post("/v1/sessions", json=_meeting("m-1"))
+    duplicates = [
+        (await api.post("/v1/sessions", json=_meeting("m-1"))).status_code for _ in range(3)
+    ]
+    second = await api.post("/v1/sessions", json=_meeting("m-2"))
+    over = await api.post("/v1/sessions", json=_meeting("m-3"))
+
+    assert duplicates == [409, 409, 409]
+    assert second.status_code == 201
+    assert over.status_code == 429
+    assert await api.status.get("m-3") is None
 
 
 async def test_a_daily_allowance_is_spent_atomically_per_day_and_kind(

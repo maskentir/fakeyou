@@ -1,5 +1,6 @@
 {
   "settings": {
+    "FAKEYOU_API__FORWARDED_ALLOW_IPS": "keep",
     "FAKEYOU_API__HOST": "keep",
     "FAKEYOU_API__PORT": "keep",
     "FAKEYOU_API__RATE_LIMIT_PER_MINUTE": "keep",

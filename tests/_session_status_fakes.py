@@ -3,6 +3,7 @@ from dataclasses import replace
 from datetime import datetime
 from typing import Any
 
+from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.db.owner_model import OwnerModelSnapshot, TwinScope
 from fakeyou.db.session_status import DesiredState, PhaseUpdate, SessionStatus
 from fakeyou.foundation.taxonomy import TERMINAL_PHASES
@@ -95,6 +96,29 @@ class MemorySessionStatus:
         updated = replace(current, desired_state=state, updated_at=at)
         self.rows[meeting_id] = updated
         return updated
+
+    async def join_within(
+        self, meeting_id: str, owner_id: str, limit: int, at: datetime
+    ) -> SessionStatus | None:
+        live = [
+            other
+            for other in self.rows.values()
+            if other.owner_id == owner_id
+            and other.meeting_id != meeting_id
+            and other.phase not in TERMINAL_PHASES
+            and (
+                other.desired_state == "joined"
+                or (other.desired_state == "stopped" and other.phase != "created")
+            )
+        ]
+        current = self.rows.get(meeting_id)
+        if current is None or current.desired_state == "joined" or current.terminal:
+            return None
+        if len(live) >= limit:
+            raise FakeYouError(
+                ErrorCode.ACCOUNT_LIMIT_REACHED, limit=f"{limit} live meetings at once"
+            )
+        return await self.desire(meeting_id, "joined", at)
 
     async def record_phase(
         self, meeting_id: str, change: PhaseUpdate, *, attempt_id: str | None = None

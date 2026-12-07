@@ -61,8 +61,6 @@ async def _presented_account(
     session = request.cookies.get(SESSION_COOKIE)
     if authorization is None and not session:
         raise FakeYouError(ErrorCode.API_UNAUTHORIZED)
-    address = request.client.host if request.client is not None else "unknown"
-    failures.check(address, at=time.monotonic())
     now = datetime.now(UTC)
     account: Account | None = None
     if authorization is not None:
@@ -73,6 +71,7 @@ async def _presented_account(
         require_web_origin(request)
         account = await accounts.session_account(session or "", now)
     if account is None:
+        address = request.client.host if request.client is not None else "unknown"
         failures.record(address, at=time.monotonic())
     return account
 

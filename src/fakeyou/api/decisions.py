@@ -531,8 +531,9 @@ async def suggest_decision_lineage(
     settings: Settings = request.app.state.settings
     if not settings.lineage.enabled:
         raise FakeYouError(ErrorCode.DECISION_LINEAGE_DISABLED)
+    jobs = require_jobs(queue)
     await spender.spend("lineage")
-    job_id = await require_jobs(queue).defer_lineage(meeting_id=meeting_id)
+    job_id = await jobs.defer_lineage(meeting_id=meeting_id)
     return LineageQueued(meeting_id=meeting_id, status="queued", job_id=job_id)
 
 
@@ -549,8 +550,9 @@ async def backfill_decision_approval_flags(
     settings: Settings = request.app.state.settings
     if not settings.lineage.enabled:
         raise FakeYouError(ErrorCode.DECISION_LINEAGE_DISABLED)
+    jobs = require_jobs(queue)
     await spender.spend("lineage")
-    job_id = await require_jobs(queue).defer_approval_backfill(meeting_id=meeting_id)
+    job_id = await jobs.defer_approval_backfill(meeting_id=meeting_id)
     return LineageQueued(meeting_id=meeting_id, status="queued", job_id=job_id)
 
 

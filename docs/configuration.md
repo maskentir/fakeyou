@@ -114,6 +114,10 @@ and per UTC day at most `MEETINGS_PER_DAY` new sessions, `DEBRIEFS_PER_DAY` debr
 `ANSWERS_PER_DAY` decision answers, `LINEAGE_RUNS_PER_DAY` lineage and approval-flag runs,
 `INGESTIONS_PER_DAY` memory ingestions and `REEMBEDS_PER_DAY` re-embeddings. The daily
 counts live in PostgreSQL, so every api replica shares them; a request past a limit
-answers `account.limit_reached` (429). A client address that presents more than
-`FAILED_SIGN_INS_PER_MINUTE` wrong tokens or cookies in a minute is refused with
-`api.rate_limited` before any database lookup; this count is per api replica.
+answers `account.limit_reached` (429). A client address (IPv6 by its /64) that presents more than
+`FAILED_SIGN_INS_PER_MINUTE` wrong tokens or cookies in a minute gets `api.rate_limited`
+instead of `api.unauthorized`; a correct credential from that address still works. The
+count is per api replica. Behind a proxy or ingress, set `FAKEYOU_API__FORWARDED_ALLOW_IPS`
+to the proxy addresses so the api sees each client's own address from
+`X-Forwarded-For`; otherwise every client shares the proxy's address. A meeting may not
+ask for a `duration` longer than `FAKEYOU_MEETING__SESSION_DURATION_SECONDS`.

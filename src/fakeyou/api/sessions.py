@@ -161,7 +161,9 @@ async def start_session(
     owner_id = _owner_id(owner.principal)
     _verify_identity(payload, owner_id)
     await owner.require_twin(payload.twin_id)
-    await spender.spend("meeting")
+    longest = _settings(request).meeting.session_duration_seconds
+    if payload.duration is not None:
+        spender.require_within(payload.duration, longest, "seconds per meeting")
     meeting_id = (
         uuid4().hex
         if payload.meeting_id is None
@@ -183,6 +185,11 @@ async def start_session(
         existing = await repository.get(meeting_id)
         visible = existing if existing is not None and existing.owner_id == owner_id else None
         raise _refuse_existing(visible, meeting_id)
+    try:
+        await spender.spend("meeting")
+    except FakeYouError:
+        await repository.discard(meeting_id)
+        raise
     if overrides:
         await stage_overrides(_command_transport(request), meeting_id, request.headers)
     return _view(snapshot, status)
@@ -200,15 +207,18 @@ async def join_session(
     if status.terminal or status.desired_state == "joined":
         raise _refuse_existing(status, meeting_id)
     await owner.require_twin(snapshot.twin_id)
-    live = [
-        other
-        for other in await repository.list_for(owner.principal.owner_id)
-        if other.desired_state == "joined" and not other.terminal
-    ]
-    spender.require_below(
-        len(live), spender.limits.live_meetings_per_account, "live meetings at once"
-    )
-    wanted = await _desire(repository, meeting_id, "joined")
+    if owner.principal.is_admin:
+        wanted = await _desire(repository, meeting_id, "joined")
+    else:
+        joined = await repository.join_within(
+            meeting_id,
+            owner.principal.owner_id,
+            spender.limits.live_meetings_per_account,
+            status_now(),
+        )
+        if joined is None:
+            raise _refuse_existing(await repository.get(meeting_id), meeting_id)
+        wanted = joined
     return _view(snapshot, wanted)
 
 

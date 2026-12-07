@@ -56,6 +56,10 @@ class Allowance:
         if not self.principal.is_admin and count >= limit:
             raise FakeYouError(ErrorCode.ACCOUNT_LIMIT_REACHED, limit=f"{limit} {what}")
 
+    def require_within(self, amount: float, limit: float, what: str) -> None:
+        if not self.principal.is_admin and amount > limit:
+            raise FakeYouError(ErrorCode.ACCOUNT_LIMIT_REACHED, limit=f"{limit:g} {what}")
+
 
 async def allowance(
     request: Request, owner: Annotated[OwnerContext, Depends(owner_context)]

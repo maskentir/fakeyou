@@ -191,9 +191,10 @@ async def submit_ingestion(
     spender: Spender,
     queue: Annotated[JobQueue | None, Depends(queued_jobs)],
 ) -> JobView:
+    jobs = require_jobs(queue)
     await spender.spend("ingestion")
     await stage_overrides(_job_transport(request), meeting_id, request.headers)
-    job_id = await require_jobs(queue).defer_ingest(meeting_id=meeting_id, kind=payload.kind)
+    job_id = await jobs.defer_ingest(meeting_id=meeting_id, kind=payload.kind)
     return _job_view(str(job_id), kind=payload.kind, meeting_id=meeting_id, state="pending")
 
 
@@ -288,9 +289,10 @@ async def submit_reembedding(
 ) -> JobView:
     owner_id, twin_id = scope.owner_id, scope.twin_id
     await _twin_persona(store, twin_id, owner_id)
+    jobs = require_jobs(queue)
     await spender.spend("reembed")
     await stage_overrides(_job_transport(request), f"twin:{twin_id}", request.headers)
-    job_id = await require_jobs(queue).defer_reembed(owner_id=owner_id, twin_id=twin_id)
+    job_id = await jobs.defer_reembed(owner_id=owner_id, twin_id=twin_id)
     return JobView(
         job_id=str(job_id),
         kind="reembed",
