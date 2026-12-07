@@ -11,7 +11,7 @@ from cryptography.fernet import InvalidToken, MultiFernet
 from fakeyou.api.auth import OwnerContext, Principal
 from fakeyou.api.google_calendar import CalendarSource
 from fakeyou.api.limits import Allowance
-from fakeyou.api.schemas import JoinProfile
+from fakeyou.api.schemas import MEETING_TITLE_LENGTH, JoinProfile
 from fakeyou.api.session_start import (
     OwnerModelSnapshots,
     SessionStarter,
@@ -192,6 +192,7 @@ class CalendarScheduler:
                 meeting_id=meeting_id,
                 owner_id=attendance.principal.owner_id,
                 twin_id=attendance.twin_id,
+                title=meeting.title.strip()[:MEETING_TITLE_LENGTH] or None,
             )
             starter = SessionStarter(
                 allowance,

@@ -137,7 +137,7 @@ and manage their own twins and tokens.
 ```sh
 curl -X POST http://127.0.0.1:8000/v1/sessions \
   -H "Authorization: Bearer $FAKEYOU_API_TOKEN" -H 'content-type: application/json' \
-  -d '{"link":"https://meet.google.com/abc-defg-hij","meeting_id":"standup-1",
+  -d '{"link":"https://meet.google.com/abc-defg-hij","meeting_id":"standup-1","title":"Daily standup",
        "owner_id":"local_owner","twin_id":"local_twin","twin_name":"Fakeyou Twin",
        "audio":true,"conversation":true,"memory":true,
        "persona":{"owner_id":"local_owner","twin_id":"local_twin",

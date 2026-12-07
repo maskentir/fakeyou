@@ -17,7 +17,7 @@ from fakeyou.config.identifiers import parse_session_id
 from fakeyou.config.settings import Settings
 from fakeyou.db.jobs import JobQueue
 from fakeyou.debrief.debrief import DebriefStatus, debrief_report_status, read_debrief
-from fakeyou.debrief.debrief_schema import DebriefValidationError
+from fakeyou.debrief.debrief_schema import DebriefReport, DebriefValidationError
 from fakeyou.observability.journal import journal_path
 from fakeyou.observability.report import build_session_report, read_journal_with_corrupt
 from fakeyou.observability.scorecard import score_session
@@ -52,7 +52,7 @@ class DebriefView(BaseModel):
     status: DebriefStatus
     review_status: Literal["unreviewed"]
     cached: bool
-    report: dict[str, Any] | None
+    report: DebriefReport | None
 
 
 def _settings(request: Request) -> Settings:
@@ -79,9 +79,9 @@ async def _owned_snapshot(
     return snapshot
 
 
-def _served_report(record_path: Path) -> dict[str, Any] | None:
+def _served_report(record_path: Path) -> DebriefReport | None:
     try:
-        return read_debrief(record_path).model_dump(mode="json")
+        return read_debrief(record_path)
     except DebriefValidationError:
         return None
 

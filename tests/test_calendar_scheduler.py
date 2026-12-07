@@ -108,6 +108,23 @@ async def test_a_meeting_about_to_start_is_joined_once_as_the_calendar_twin(
     assert (later.outcome, later.meeting_id) == (None, None)
     assert len(world.sessions.rows) == 1
     assert world.sessions.scheduled == {calendar_meeting_id(soon, TWIN): soon.starts_at}
+    assert world.sessions.payloads[calendar_meeting_id(soon, TWIN)]["title"] == "Meeting soon"
+
+
+async def test_a_blank_or_long_event_title_still_starts_the_session(settings: Settings) -> None:
+    blank = replace(_event("blank", 0.5), title="   ")
+    long = replace(_event("long", 0.5), title="x" * 400)
+    world = World(settings, FakeCalendar([blank, long]))
+    settings.limits.live_meetings_per_account = 2
+    await world.connect()
+
+    await world.tick(NOW)
+
+    titles = {
+        event_id: world.sessions.payloads[calendar_meeting_id(world.row(event_id), TWIN)]["title"]
+        for event_id in ("blank", "long")
+    }
+    assert titles == {"blank": None, "long": "x" * 300}
 
 
 async def test_a_missing_join_profile_is_reported_and_retried_until_it_exists(
