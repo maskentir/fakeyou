@@ -34,13 +34,24 @@ function TechnicalDetail({
   return (
     <details>
       <summary
-        className={`cursor-pointer text-xs font-bold underline underline-offset-4 ${className}`}
+        className={`cursor-pointer py-1 text-xs font-bold underline underline-offset-4 ${className}`}
       >
         Technical detail
       </summary>
       <p className={`mt-1 font-mono text-xs break-all ${className}`}>{detail}</p>
     </details>
   );
+}
+
+function syncFailure(calendar: CalendarView): string {
+  const error = calendar.last_error ?? "";
+  if (error.includes("revoked") || error.includes("unreadable")) {
+    return "The calendar connection no longer works, so auto-join has nothing to read.";
+  }
+  if (calendar.auto_join) {
+    return "The last calendar sync failed. FakeYou keeps retrying while auto-join is on.";
+  }
+  return "The last calendar sync failed.";
 }
 
 export function UpcomingPage() {
@@ -111,10 +122,12 @@ export function CalendarStrip({
         <Link to="/setup">{ready ? "Change setup" : "Finish setup"}</Link>
       </Button>
       {calendar.last_error ? (
-        <div role="alert" className="w-full rounded-sm bg-red px-3 py-2 font-bold text-ink">
-          <p>
-            The last calendar sync failed. FakeYou keeps retrying; if this stays, reconnect the
-            calendar in Setup.
+        <div className="w-full rounded-sm bg-red px-3 py-2 font-bold text-ink">
+          <p role="alert">
+            {syncFailure(calendar)}{" "}
+            <a href={RECONNECT_CALENDAR_PATH} className="underline underline-offset-4">
+              Reconnect Google Calendar
+            </a>
           </p>
           <TechnicalDetail detail={calendar.last_error} className="text-ink" />
         </div>

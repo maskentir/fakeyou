@@ -72,17 +72,31 @@ describe("MeetingRow", () => {
 
     renderWithQueries(
       <ul>
-        <MeetingRow meeting={{ ...MEETING, outcome: "browser.failed" }} ready index={0} />
+        <MeetingRow meeting={{ ...MEETING, outcome: "meeting.link_invalid" }} ready index={0} />
       </ul>,
     );
 
     expect(await screen.findByText("Could not join")).toBeTruthy();
-    expect(screen.getByText("The twin could not be sent to this meeting.")).toBeTruthy();
-    const detail = screen.getByText("Code: browser.failed");
+    expect(screen.getByText("The event's Google Meet link could not be used.")).toBeTruthy();
+    expect(screen.getAllByText("Code: meeting.link_invalid")).toHaveLength(1);
+    const detail = screen.getByText("Code: meeting.link_invalid");
     const disclosure = detail.closest("details");
     expect(disclosure).toBeTruthy();
     expect((disclosure as HTMLDetailsElement).open).toBe(false);
     expect(within(disclosure as HTMLElement).getByText("Technical detail")).toBeTruthy();
+  });
+
+  it("shows no disclosure for a meeting that will join", async () => {
+    stubApi(() => json({}));
+
+    renderWithQueries(
+      <ul>
+        <MeetingRow meeting={MEETING} ready index={0} />
+      </ul>,
+    );
+
+    expect(await screen.findByText("Will join")).toBeTruthy();
+    expect(screen.queryByText("Technical detail")).toBeNull();
   });
 
   it("drops a setup outcome the current setup already fixed", async () => {
@@ -99,19 +113,20 @@ describe("MeetingRow", () => {
 });
 
 describe("CalendarStrip", () => {
+  const CALENDAR = {
+    auto_join: true,
+    connected_at: "2026-12-01T00:00:00Z",
+    last_synced_at: null,
+    scopes: "",
+    twin_id: "twin_1",
+  };
+
   it("explains a failed sync and keeps the raw error behind a disclosure", async () => {
     stubApi(() => json({}));
 
     await renderInRouter(
       <CalendarStrip
-        calendar={{
-          auto_join: true,
-          connected_at: "2026-12-01T00:00:00Z",
-          last_error: "boom: the calendar exploded",
-          last_synced_at: null,
-          scopes: "",
-          twin_id: "twin_1",
-        }}
+        calendar={{ ...CALENDAR, last_error: "calendar sync timed out" }}
         twinName="Rani's notetaker"
         ready
       />,
@@ -119,10 +134,38 @@ describe("CalendarStrip", () => {
     );
 
     const banner = await screen.findByRole("alert");
-    expect(banner.textContent).toContain("keeps retrying");
-    const detail = within(banner).getByText("boom: the calendar exploded");
+    expect(banner.textContent).toContain("keeps retrying while auto-join is on");
+    expect(banner.textContent).not.toContain("calendar sync timed out");
+    expect(
+      screen.getByRole("link", { name: "Reconnect Google Calendar" }).getAttribute("href"),
+    ).toBe("/v1/auth/google/start?consent=1");
+    const detail = screen.getByText("calendar sync timed out");
     const disclosure = detail.closest("details");
     expect(disclosure).toBeTruthy();
     expect((disclosure as HTMLDetailsElement).open).toBe(false);
+    expect(within(disclosure as HTMLElement).getByText("Technical detail")).toBeTruthy();
+  });
+
+  it("sends a revoked calendar straight to reconnecting", async () => {
+    stubApi(() => json({}));
+
+    await renderInRouter(
+      <CalendarStrip
+        calendar={{
+          ...CALENDAR,
+          last_error: "calendar sync failed: token refresh refused: calendar access revoked",
+        }}
+        twinName="Rani's notetaker"
+        ready={false}
+      />,
+      { at: "/" },
+    );
+
+    const banner = await screen.findByRole("alert");
+    expect(banner.textContent).toContain("connection no longer works");
+    expect(banner.textContent).not.toContain("keeps retrying");
+    expect(
+      screen.getByRole("link", { name: "Reconnect Google Calendar" }).getAttribute("href"),
+    ).toBe("/v1/auth/google/start?consent=1");
   });
 });
