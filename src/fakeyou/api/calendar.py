@@ -1,12 +1,17 @@
+import logging
+from collections.abc import Awaitable, Callable
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, cast
 
-from fastapi import APIRouter, Depends, Response
+from cryptography.fernet import InvalidToken, MultiFernet
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict
 
 from fakeyou.api.auth import OwnerContext, owner_context
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
-from fakeyou.db.accounts import CalendarConnection
+from fakeyou.db.accounts import AccountRepository, CalendarConnection
+
+logger = logging.getLogger(__name__)
 
 
 class CalendarView(BaseModel):
@@ -61,7 +66,21 @@ async def set_calendar(body: CalendarPreferences, owner: _Owner) -> CalendarView
     return CalendarView.of(connection)
 
 
+async def release_calendar(request: Request, accounts: AccountRepository, account_id: str) -> None:
+    connection = await accounts.calendar(account_id)
+    if connection is None:
+        return
+    cipher = cast("MultiFernet | None", request.app.state.token_cipher)
+    revoke = cast("Callable[[str], Awaitable[None]]", request.app.state.grant_revoker)
+    if cipher is not None:
+        try:
+            await revoke(cipher.decrypt(connection.refresh_token).decode())
+        except InvalidToken:
+            logger.warning("calendar token of %s no longer decrypts", account_id)
+    await accounts.forget_calendar(account_id)
+
+
 @router.delete("", status_code=204)
-async def forget_calendar(owner: _Owner) -> Response:
-    await owner.accounts.forget_calendar(owner.principal.owner_id)
+async def forget_calendar(request: Request, owner: _Owner) -> Response:
+    await release_calendar(request, owner.accounts, owner.principal.owner_id)
     return Response(status_code=204)

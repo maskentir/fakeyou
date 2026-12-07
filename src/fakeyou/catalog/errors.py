@@ -254,7 +254,8 @@ CATALOG: dict[ErrorCode, ErrorSpec] = {
     ErrorCode.TWIN_UNKNOWN: ErrorSpec("no such twin: {twin_id}", ExitCode.INPUT_REJECTED),
     ErrorCode.API_TOKEN_UNKNOWN: ErrorSpec("no such token: {token_id}", ExitCode.INPUT_REJECTED),
     ErrorCode.CALENDAR_NOT_CONNECTED: ErrorSpec(
-        "no calendar is connected; sign in with Google to grant calendar access",
+        "no calendar is connected; sign in through /v1/auth/google/start?consent=1 "
+        "and allow calendar access",
         ExitCode.INPUT_REJECTED,
     ),
     ErrorCode.ACCOUNT_LIMIT_REACHED: ErrorSpec(

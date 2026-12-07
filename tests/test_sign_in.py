@@ -593,3 +593,24 @@ def test_google_sign_in_needs_a_valid_token_key(
 
     with pytest.raises(FakeYouError, match=message):
         create_app(settings)
+
+
+@pytest.mark.usefixtures("google_metadata")
+async def test_a_new_grant_without_the_calendar_disconnects_it_and_a_quiet_one_keeps_it(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    accounts = MemoryAccounts()
+    with_calendar = {"refresh_token": "1//r", "scope": f"openid email {CALENDAR_SCOPE}"}
+    await _google_round_trip_into(accounts, settings, monkeypatch, granted=with_calendar)
+    [account] = await accounts.accounts()
+
+    await _google_round_trip_into(
+        accounts, settings, monkeypatch, granted={"scope": f"openid {CALENDAR_SCOPE}"}
+    )
+    kept = await accounts.calendar(account.account_id)
+    await _google_round_trip_into(
+        accounts, settings, monkeypatch, granted={"refresh_token": "1//n", "scope": "openid"}
+    )
+
+    assert kept is not None
+    assert await accounts.calendar(account.account_id) is None

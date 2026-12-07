@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import httpx
 from authlib.integrations.starlette_client import OAuth, OAuthError, StarletteOAuth2App
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, MultiFernet
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from joserfc.errors import JoseError
@@ -25,6 +25,8 @@ GOOGLE_PATH = "/v1/auth/google"
 SIGN_IN_SECONDS = 600
 CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.readonly"
 GOOGLE_SCOPES = f"openid email profile {CALENDAR_SCOPE}"
+GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke"
+GOOGLE_REVOKE_SECONDS = 10.0
 GOOGLE_ISSUERS = ("https://accounts.google.com", "accounts.google.com")
 GOOGLE_MANAGED_DOMAINS = frozenset({"gmail.com", "googlemail.com"})
 
@@ -128,15 +130,23 @@ class AuthlibGoogle:
         )
 
 
-def token_cipher(sign_in: SignInSettings) -> Fernet:
-    key = require_secret(sign_in.token_key, ConfigKey.SIGN_IN_TOKEN_KEY)
+def token_cipher(sign_in: SignInSettings) -> MultiFernet:
+    keys = require_secret(sign_in.token_key, ConfigKey.SIGN_IN_TOKEN_KEY).split(",")
     try:
-        return Fernet(key)
+        return MultiFernet([Fernet(key.strip()) for key in keys])
     except ValueError:
         raise FakeYouError(
             ErrorCode.INPUT_INVALID,
             reason=f"{ConfigKey.SIGN_IN_TOKEN_KEY} must be a Fernet key",
         ) from None
+
+
+async def revoke_google_grant(refresh_token: str) -> None:
+    try:
+        async with httpx.AsyncClient(timeout=GOOGLE_REVOKE_SECONDS) as client:
+            await client.post(GOOGLE_REVOKE_URL, data={"token": refresh_token})
+    except httpx.HTTPError as error:
+        logger.warning("Google grant revocation failed: %s", type(error).__name__)
 
 
 def google_enabled(sign_in: SignInSettings) -> bool:
@@ -249,10 +259,13 @@ async def google_callback(request: Request, google: _Google, accounts: _Accounts
     now = datetime.now(UTC)
     attempt = SignInAttempt(await google.identity(request), now, request.cookies.get(INVITE_COOKIE))
     account = await signed_in_account(accounts, attempt, open_sign_up=sign_in.open_sign_up)
-    if attempt.identity.grants_calendar and attempt.identity.refresh_token is not None:
-        cipher: Fernet = request.app.state.token_cipher
-        sealed = cipher.encrypt(attempt.identity.refresh_token.get_secret_value().encode())
+    granted = attempt.identity.refresh_token
+    if granted is not None and attempt.identity.grants_calendar:
+        cipher: MultiFernet = request.app.state.token_cipher
+        sealed = cipher.encrypt(granted.get_secret_value().encode())
         await accounts.connect_calendar(account.account_id, sealed, attempt.identity.scopes, now)
+    elif granted is not None:
+        await accounts.forget_calendar(account.account_id)
     lifetime = timedelta(days=sign_in.session_days)
     secret = await accounts.open_session(account.account_id, now, lifetime)
     response = RedirectResponse(sign_in.web_origin, status_code=303)

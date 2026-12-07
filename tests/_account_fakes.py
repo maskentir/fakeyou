@@ -148,6 +148,9 @@ class MemoryAccounts:
             raise FakeYouError(ErrorCode.TWIN_UNKNOWN, twin_id=twin_id)
         retired = replace(twin, retired_at=at)
         self._twins[twin_id] = retired
+        for owner, connection in list(self.calendars.items()):
+            if connection.twin_id == twin_id:
+                self.calendars[owner] = replace(connection, twin_id=None)
         return retired
 
     async def issue_token(self, account_id: str, name: str, at: datetime) -> tuple[ApiToken, str]:
@@ -241,12 +244,24 @@ class MemoryAccounts:
             scopes=scopes,
             connected_at=at,
             auto_join=previous.auto_join if previous is not None else True,
-            twin_id=previous.twin_id if previous is not None else None,
+            twin_id=previous.twin_id if previous is not None else self._first_twin(account_id),
             last_synced_at=previous.last_synced_at if previous is not None else None,
             last_error=None,
         )
         self.calendars[account_id] = connection
         return connection
+
+    def _first_twin(self, account_id: str) -> str | None:
+        active = [
+            twin
+            for twin in self._twins.values()
+            if twin.account_id == account_id and twin.retired_at is None
+        ]
+        return (
+            min(active, key=lambda twin: (twin.created_at, twin.twin_id)).twin_id
+            if active
+            else None
+        )
 
     async def calendar(self, account_id: str) -> CalendarConnection | None:
         return self.calendars.get(account_id)

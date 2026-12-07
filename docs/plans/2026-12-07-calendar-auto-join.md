@@ -23,7 +23,9 @@ Date: 2026-12-07. Builds on the accounts series (#338-#342).
   refresh token, granted scopes, connected time, last sync, last error, auto-join flag and
   the calendar twin (defaults to the account's first twin).
 - `GET /v1/calendar` shows the connection; `PUT /v1/calendar` sets auto-join and the twin;
-  `DELETE /v1/calendar` forgets the token. Revoking credentials also forgets it.
+  `DELETE /v1/calendar` revokes the grant at Google and forgets the token. Revoking
+  credentials does the same. A new grant without the calendar scope forgets it; retiring
+  the calendar twin unsets it. `FAKEYOU_SIGN_IN__TOKEN_KEY` takes `new,old` keys to rotate.
 
 ## Join profiles (PR B)
 

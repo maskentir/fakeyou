@@ -28,6 +28,7 @@ from fakeyou.api.sign_in import (
     SIGN_IN_SECONDS,
     AuthlibGoogle,
     google_enabled,
+    revoke_google_grant,
     token_cipher,
 )
 from fakeyou.api.sign_in import router as sign_in_router
@@ -144,6 +145,7 @@ def create_app(settings: Settings, deps: ApiDeps | None = None) -> FastAPI:
     app.state.failed_sign_ins = FailedSignIns(settings.limits.failed_sign_ins_per_minute)
     app.state.google = None
     app.state.token_cipher = None
+    app.state.grant_revoker = revoke_google_grant
     if google_enabled(settings.sign_in):
         app.state.google = AuthlibGoogle(settings.sign_in)
         app.state.token_cipher = token_cipher(settings.sign_in)

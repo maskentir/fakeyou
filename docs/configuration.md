@@ -97,8 +97,9 @@ Google Cloud console, register `FAKEYOU_SIGN_IN__GOOGLE_REDIRECT_URL` as its red
 and set `FAKEYOU_SIGN_IN__GOOGLE_CLIENT_ID`, `FAKEYOU_SIGN_IN__GOOGLE_CLIENT_SECRET`, a
 random `FAKEYOU_SIGN_IN__STATE_SECRET` (it signs the short-lived sign-in cookie) and a
 `FAKEYOU_SIGN_IN__TOKEN_KEY` from `python -c "from cryptography.fernet import Fernet;
-print(Fernet.generate_key().decode())"` (it encrypts the stored calendar refresh tokens;
-changing it disconnects every calendar). Enable the Google Calendar API for the OAuth
+print(Fernet.generate_key().decode())"` (it encrypts the stored calendar refresh tokens).
+To rotate it, put the new key first and keep the old one after a comma
+(`new,old`): tokens are sealed with the first key and opened with any. Enable the Google Calendar API for the OAuth
 client's project and add the `calendar.readonly` scope to its consent screen. Sign-in
 stays off while the client id is empty; personal tokens from `fakeyou accounts token`
 keep working either way. A first sign-in binds an existing account through its one-time

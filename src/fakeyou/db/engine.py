@@ -62,6 +62,7 @@ def create_async_engine_for_url(
     return create_async_engine(
         ASYNC_DRIVER_PREFIX + url.removeprefix(POSTGRES_SCHEME),
         pool_pre_ping=True,
+        hide_parameters=True,
         connect_args=engine_connect_args(
             connect_timeout_seconds=connect_timeout_seconds,
             statement_timeout_seconds=statement_timeout_seconds,

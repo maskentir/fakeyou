@@ -14,6 +14,7 @@ from fakeyou.api.auth import (
     require_admin,
     require_owner,
 )
+from fakeyou.api.calendar import release_calendar
 from fakeyou.api.limits import Spender
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.identifiers import IDENTIFIER_BODY
@@ -134,7 +135,8 @@ async def me(principal: _Owner, accounts: _Accounts) -> MeView:
 
 
 @router.delete("/v1/me/credentials", status_code=204)
-async def revoke_credentials(principal: _Owner, accounts: _Accounts) -> Response:
+async def revoke_credentials(request: Request, principal: _Owner, accounts: _Accounts) -> Response:
+    await release_calendar(request, accounts, principal.owner_id)
     await accounts.revoke_credentials(principal.owner_id, _now())
     response = Response(status_code=204)
     response.delete_cookie(SESSION_COOKIE, httponly=True, secure=True, samesite="lax")

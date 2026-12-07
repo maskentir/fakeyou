@@ -446,9 +446,16 @@ class AccountStore:
             .values(retired_at=at)
             .returning(twins)
         )
+        unchosen = (
+            update(calendar_connections)
+            .where(calendar_connections.c.twin_id == twin_id)
+            .values(twin_id=None)
+        )
         with _reachable():
             async with self._engine.begin() as connection:
                 row = (await connection.execute(statement)).mappings().first()
+                if row is not None:
+                    await connection.execute(unchosen)
         if row is None:
             raise FakeYouError(ErrorCode.TWIN_UNKNOWN, twin_id=twin_id)
         return _twin(row)
@@ -643,6 +650,13 @@ class AccountStore:
                 refresh_token=refresh_token,
                 scopes=scopes,
                 connected_at=at,
+                twin_id=(
+                    select(twins.c.twin_id)
+                    .where(twins.c.account_id == account_id, twins.c.retired_at.is_(None))
+                    .order_by(twins.c.created_at, twins.c.twin_id)
+                    .limit(1)
+                    .scalar_subquery()
+                ),
             )
             .on_conflict_do_update(
                 index_elements=["account_id"],
