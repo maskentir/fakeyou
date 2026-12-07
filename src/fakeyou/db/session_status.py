@@ -35,10 +35,22 @@ class SessionStatus:
     updated_at: datetime
     attempts: int = 0
     lease_owner: str | None = None
+    join_requested_at: datetime | None = None
+    admitted_at: datetime | None = None
 
     @property
     def terminal(self) -> bool:
         return self.phase in TERMINAL_PHASES
+
+
+@dataclass(frozen=True, slots=True)
+class JoinRecord:
+    meeting_id: str
+    join_requested_at: datetime
+    admitted_at: datetime | None
+    phase: PublicPhase
+    terminal_reason: TerminalReason | None
+    scheduled_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,6 +93,10 @@ class SessionStatusRepository(Protocol):
 
     async def discard(self, meeting_id: str) -> None: ...
 
+    async def join_records(self, owner_id: str, since: datetime) -> list[JoinRecord]: ...
+
+    async def schedule(self, meeting_id: str, scheduled_at: datetime) -> None: ...
+
     async def claim(
         self,
         worker_id: str,
@@ -112,7 +128,24 @@ def _status(row: RowMapping) -> SessionStatus:
         updated_at=row["updated_at"],
         attempts=row["attempts"],
         lease_owner=row["lease_owner"],
+        join_requested_at=row["join_requested_at"],
+        admitted_at=row["admitted_at"],
     )
+
+
+ADMITTED_PHASES: frozenset[PublicPhase] = frozenset({"admitted", "active"})
+
+
+def _join_request(state: DesiredState, at: datetime) -> dict[str, object]:
+    if state != "joined":
+        return {}
+    return {"join_requested_at": func.coalesce(meeting_sessions.c.join_requested_at, at)}
+
+
+def _admission(change: PhaseUpdate) -> dict[str, object]:
+    if change.phase not in ADMITTED_PHASES:
+        return {}
+    return {"admitted_at": func.coalesce(meeting_sessions.c.admitted_at, change.at)}
 
 
 @contextmanager
@@ -213,7 +246,7 @@ class SessionStatusStore:
                 meeting_sessions.c.desired_state != state,
                 meeting_sessions.c.phase.not_in(sorted(TERMINAL_PHASES)),
             )
-            .values(desired_state=state, updated_at=at)
+            .values(desired_state=state, updated_at=at, **_join_request(state, at))
             .returning(meeting_sessions)
         )
 
@@ -243,7 +276,7 @@ class SessionStatusStore:
                 meeting_sessions.c.phase.not_in(sorted(TERMINAL_PHASES)),
                 live < limit,
             )
-            .values(desired_state="joined", updated_at=at)
+            .values(desired_state="joined", updated_at=at, **_join_request("joined", at))
             .returning(meeting_sessions)
         )
         with _reachable():
@@ -260,6 +293,38 @@ class SessionStatusStore:
                 ErrorCode.ACCOUNT_LIMIT_REACHED, limit=f"{limit} live meetings at once"
             )
         return None
+
+    async def join_records(self, owner_id: str, since: datetime) -> list[JoinRecord]:
+        sessions = meeting_sessions
+        statement = (
+            select(sessions)
+            .where(sessions.c.owner_id == owner_id, sessions.c.join_requested_at >= since)
+            .order_by(sessions.c.join_requested_at)
+        )
+        with _reachable():
+            async with self._engine.connect() as connection:
+                rows = (await connection.execute(statement)).mappings().all()
+        return [
+            JoinRecord(
+                meeting_id=row["meeting_id"],
+                join_requested_at=row["join_requested_at"],
+                admitted_at=row["admitted_at"],
+                phase=cast(PublicPhase, row["phase"]),
+                terminal_reason=cast(TerminalReason | None, row["terminal_reason"]),
+                scheduled_at=row["scheduled_at"],
+            )
+            for row in rows
+        ]
+
+    async def schedule(self, meeting_id: str, scheduled_at: datetime) -> None:
+        statement = (
+            update(meeting_sessions)
+            .where(meeting_sessions.c.meeting_id == meeting_id)
+            .values(scheduled_at=func.coalesce(meeting_sessions.c.scheduled_at, scheduled_at))
+        )
+        with _reachable():
+            async with self._engine.begin() as connection:
+                await connection.execute(statement)
 
     async def record_phase(
         self, meeting_id: str, change: PhaseUpdate, *, attempt_id: str | None = None
@@ -278,6 +343,7 @@ class SessionStatusStore:
                 detail=change.detail,
                 updated_at=change.at,
                 **({"attempts": 0} if change.phase == "active" else {}),
+                **_admission(change),
             )
             .returning(meeting_sessions)
         )

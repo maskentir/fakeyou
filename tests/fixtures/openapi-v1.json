@@ -79,6 +79,9 @@
     "/v1/me/credentials": [
       "delete"
     ],
+    "/v1/reliability/joins": [
+      "get"
+    ],
     "/v1/sessions": [
       "get",
       "post"
@@ -205,6 +208,7 @@
     "JobView",
     "JoinProfile-Input",
     "JoinProfile-Output",
+    "JoinReport",
     "LineageAccountingView",
     "LineageComparisonView",
     "LineageImport",
@@ -221,6 +225,7 @@
     "OwnerModelItemBody",
     "OwnerModelRevisionView",
     "OwnerModelView",
+    "Percentiles",
     "PersonaProfile-Input",
     "PersonaProfile-Output",
     "ProposalEvidenceView",

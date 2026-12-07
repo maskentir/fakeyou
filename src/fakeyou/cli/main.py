@@ -48,6 +48,7 @@ from fakeyou.cli.owner_model import (
     show_owner_model_history,
     show_owner_model_proposals,
 )
+from fakeyou.cli.reliability import show_join_reliability
 from fakeyou.cli.replay import ReplaySource, replay_meeting, replay_report
 from fakeyou.cli.sessions import (
     SessionOptions,
@@ -924,6 +925,12 @@ def decisions_lineage_command(
     cursor: Annotated[str | None, typer.Option("--cursor")] = None,
 ) -> None:
     asyncio.run(show_decision_lineage(client_settings_from_env(), record_id, cursor=cursor))
+
+
+@app.command("reliability", help="Show how often and how fast the twin got into meetings")
+@_guard_interrupts
+def reliability_command(*, days: Annotated[int, typer.Option("--days", min=1, max=90)] = 7) -> None:
+    asyncio.run(show_join_reliability(client_settings_from_env(), days=days))
 
 
 @accounts_app.command("create", help="Create an account")

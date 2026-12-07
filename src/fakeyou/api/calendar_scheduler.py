@@ -184,6 +184,7 @@ class CalendarScheduler:
             )
             stamp = StartStamp(at=now.isoformat(), created=now, trace_id=mint_trace_id())
             await starter.start(request, stamp)
+        await sessions.schedule(meeting_id, meeting.starts_at)
         await join_within_limits(allowance, sessions, meeting_id, now)
         return JOINED
 

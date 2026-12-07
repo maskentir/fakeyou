@@ -56,6 +56,9 @@ meeting_sessions = Table(
     Column("lease_expires_at", DateTime(timezone=True), nullable=True),
     Column("attempts", Integer, nullable=False, server_default="0"),
     Column("payload", JSONB(none_as_null=True), nullable=True),
+    Column("join_requested_at", DateTime(timezone=True), nullable=True),
+    Column("admitted_at", DateTime(timezone=True), nullable=True),
+    Column("scheduled_at", DateTime(timezone=True), nullable=True),
 )
 
 

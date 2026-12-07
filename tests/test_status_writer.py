@@ -117,3 +117,17 @@ async def test_a_live_write_is_not_retried() -> None:
     final = await status.get("m1")
     assert final is not None
     assert final.phase == "created"
+
+
+async def test_an_admission_write_is_retried_so_the_join_counts() -> None:
+    status = FlakyStatus(2, FakeYouError(ErrorCode.DATABASE_UNREACHABLE))
+    await status.create("m1", "owner-1", AT)
+    writer = StatusWriter(status, "m1", retry_seconds=(0.0, 0.0, 0.0))
+
+    await writer.write("admitted")
+    await writer.close()
+
+    final = await status.get("m1")
+    assert final is not None
+    assert final.phase == "admitted"
+    assert final.admitted_at is not None
