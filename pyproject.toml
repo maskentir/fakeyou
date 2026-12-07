@@ -52,6 +52,7 @@ dependencies = [
     "authlib==1.9.10",
     "itsdangerous>=2.2,<3",
     "joserfc>=1.8,<2",
+    "cryptography>=45,<51",
 ]
 
 [project.optional-dependencies]

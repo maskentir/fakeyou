@@ -547,6 +547,7 @@ class SignInSettings(Section):
     web_origin: WebOrigin = "http://127.0.0.1:8000"
     session_days: int = Field(default=14, gt=0, le=90)
     state_secret: SecretStr | None = None
+    token_key: SecretStr | None = None
     open_sign_up: bool = False
 
 

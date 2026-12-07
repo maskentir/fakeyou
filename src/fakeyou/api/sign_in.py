@@ -6,10 +6,11 @@ from uuid import uuid4
 
 import httpx
 from authlib.integrations.starlette_client import OAuth, OAuthError, StarletteOAuth2App
+from cryptography.fernet import Fernet, MultiFernet
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from joserfc.errors import JoseError
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, SecretStr, ValidationError
 
 from fakeyou.api.auth import SESSION_COOKIE, account_store, require_web_origin
 from fakeyou.catalog.config import ConfigKey
@@ -22,6 +23,10 @@ SIGN_IN_COOKIE = "fakeyou_sign_in"
 INVITE_COOKIE = "fakeyou_invite"
 GOOGLE_PATH = "/v1/auth/google"
 SIGN_IN_SECONDS = 600
+CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.readonly"
+GOOGLE_SCOPES = f"openid email profile {CALENDAR_SCOPE}"
+GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke"
+GOOGLE_REVOKE_SECONDS = 10.0
 GOOGLE_ISSUERS = ("https://accounts.google.com", "accounts.google.com")
 GOOGLE_MANAGED_DOMAINS = frozenset({"gmail.com", "googlemail.com"})
 
@@ -36,6 +41,12 @@ class GoogleIdentity(BaseModel):
     email_verified: bool
     name: str
     hosted_domain: str | None = None
+    refresh_token: SecretStr | None = None
+    scopes: str = ""
+
+    @property
+    def grants_calendar(self) -> bool:
+        return self.refresh_token is not None and CALENDAR_SCOPE in self.scopes.split()
 
     @property
     def google_manages_email(self) -> bool:
@@ -53,8 +64,16 @@ class _GoogleClaims(BaseModel):
     hd: str | None = None
 
 
+class _GoogleToken(BaseModel):
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    userinfo: _GoogleClaims
+    refresh_token: SecretStr | None = None
+    scope: str = ""
+
+
 class GoogleSignIn(Protocol):
-    async def redirect(self, request: Request) -> Response: ...
+    async def redirect(self, request: Request, *, consent: bool) -> Response: ...
 
     async def identity(self, request: Request) -> GoogleIdentity: ...
 
@@ -75,29 +94,59 @@ class AuthlibGoogle:
                     sign_in.google_client_secret, ConfigKey.SIGN_IN_GOOGLE_CLIENT_SECRET
                 ),
                 server_metadata_url=GOOGLE_METADATA_URL,
-                client_kwargs={"scope": "openid email profile", "code_challenge_method": "S256"},
+                client_kwargs={"scope": GOOGLE_SCOPES, "code_challenge_method": "S256"},
             ),
         )
 
-    async def redirect(self, request: Request) -> Response:
-        return cast(Response, await self._client.authorize_redirect(request, self._redirect_url))
+    async def redirect(self, request: Request, *, consent: bool) -> Response:
+        extra = {"prompt": "consent"} if consent else {}
+        response = await self._client.authorize_redirect(
+            request,
+            self._redirect_url,
+            access_type="offline",
+            include_granted_scopes="true",
+            **extra,
+        )
+        return cast(Response, response)
 
     async def identity(self, request: Request) -> GoogleIdentity:
         try:
             token = await self._client.authorize_access_token(
                 request, claims_options=self._claims_options
             )
-            claims = _GoogleClaims.model_validate(token.get("userinfo"))
+            granted = _GoogleToken.model_validate(token)
         except (OAuthError, JoseError, httpx.HTTPError, ValidationError) as error:
             logger.warning("Google sign-in refused: %s", type(error).__name__)
             raise FakeYouError(ErrorCode.AUTH_GOOGLE_FAILED) from None
+        claims = granted.userinfo
         return GoogleIdentity(
             subject=claims.sub,
             email=claims.email,
             email_verified=claims.email_verified,
             name=claims.name or claims.email,
             hosted_domain=claims.hd,
+            refresh_token=granted.refresh_token,
+            scopes=granted.scope,
         )
+
+
+def token_cipher(sign_in: SignInSettings) -> MultiFernet:
+    keys = require_secret(sign_in.token_key, ConfigKey.SIGN_IN_TOKEN_KEY).split(",")
+    try:
+        return MultiFernet([Fernet(key.strip()) for key in keys])
+    except ValueError:
+        raise FakeYouError(
+            ErrorCode.INPUT_INVALID,
+            reason=f"{ConfigKey.SIGN_IN_TOKEN_KEY} must be a Fernet key",
+        ) from None
+
+
+async def revoke_google_grant(refresh_token: str) -> None:
+    try:
+        async with httpx.AsyncClient(timeout=GOOGLE_REVOKE_SECONDS) as client:
+            await client.post(GOOGLE_REVOKE_URL, data={"token": refresh_token})
+    except httpx.HTTPError as error:
+        logger.warning("Google grant revocation failed: %s", type(error).__name__)
 
 
 def google_enabled(sign_in: SignInSettings) -> bool:
@@ -190,9 +239,13 @@ _COOKIE_FLAGS: dict[str, Any] = {"httponly": True, "secure": True, "samesite": "
 
 @router.get("/google/start")
 async def google_start(
-    request: Request, google: _Google, invite: Annotated[str | None, Query()] = None
+    request: Request,
+    *,
+    google: _Google,
+    invite: Annotated[str | None, Query()] = None,
+    consent: Annotated[bool, Query()] = False,
 ) -> Response:
-    response = await google.redirect(request)
+    response = await google.redirect(request, consent=consent)
     if invite:
         response.set_cookie(
             INVITE_COOKIE, invite, max_age=SIGN_IN_SECONDS, path=GOOGLE_PATH, **_COOKIE_FLAGS
@@ -206,6 +259,13 @@ async def google_callback(request: Request, google: _Google, accounts: _Accounts
     now = datetime.now(UTC)
     attempt = SignInAttempt(await google.identity(request), now, request.cookies.get(INVITE_COOKIE))
     account = await signed_in_account(accounts, attempt, open_sign_up=sign_in.open_sign_up)
+    granted = attempt.identity.refresh_token
+    if granted is not None and attempt.identity.grants_calendar:
+        cipher: MultiFernet = request.app.state.token_cipher
+        sealed = cipher.encrypt(granted.get_secret_value().encode())
+        await accounts.connect_calendar(account.account_id, sealed, attempt.identity.scopes, now)
+    elif granted is not None:
+        await accounts.forget_calendar(account.account_id)
     lifetime = timedelta(days=sign_in.session_days)
     secret = await accounts.open_session(account.account_id, now, lifetime)
     response = RedirectResponse(sign_in.web_origin, status_code=303)

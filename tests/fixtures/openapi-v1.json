@@ -26,6 +26,11 @@
     "/v1/auth/logout": [
       "post"
     ],
+    "/v1/calendar": [
+      "delete",
+      "get",
+      "put"
+    ],
     "/v1/decisions": [
       "get"
     ],
@@ -156,6 +161,8 @@
     "AnswerStatementView",
     "BriefDocument",
     "BriefItem",
+    "CalendarPreferences",
+    "CalendarView",
     "ChatTurn",
     "ChatTurnView",
     "ClassifierIdentity",

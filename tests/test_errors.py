@@ -124,6 +124,7 @@ def test_exit_code_classification_is_deliberate() -> None:
         ErrorCode.MEETING_IDENTITY_REQUIRED,
         ErrorCode.API_ORIGIN_REFUSED,
         ErrorCode.ACCOUNT_LIMIT_REACHED,
+        ErrorCode.CALENDAR_NOT_CONNECTED,
         ErrorCode.AUTH_GOOGLE_DISABLED,
         ErrorCode.AUTH_GOOGLE_FAILED,
         ErrorCode.AUTH_EMAIL_UNVERIFIED,

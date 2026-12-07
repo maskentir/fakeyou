@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 import httpx2
 import pytest
 from authlib.integrations.starlette_client import StarletteOAuth2App
+from cryptography.fernet import Fernet
 from fastapi import Request, Response
 from joserfc import jwt
 from joserfc.jwk import KeySet, RSAKey
@@ -15,6 +16,7 @@ from pydantic import SecretStr, ValidationError
 from fakeyou.api.app import ApiDeps, create_app
 from fakeyou.api.auth import SESSION_COOKIE, account_store
 from fakeyou.api.sign_in import (
+    CALENDAR_SCOPE,
     INVITE_COOKIE,
     SIGN_IN_COOKIE,
     GoogleIdentity,
@@ -28,6 +30,7 @@ from tests._account_fakes import SEEDED_AT, MemoryAccounts
 from tests._error_support import message_pattern
 
 AT = datetime(2026, 12, 7, 9, tzinfo=UTC)
+TOKEN_KEY = Fernet.generate_key().decode()
 WEB_ORIGIN = "http://127.0.0.1:8000"
 CLIENT_ID = "client-1.apps.googleusercontent.com"
 RANI = GoogleIdentity(
@@ -52,8 +55,8 @@ class FakeGoogle:
     def __init__(self, identity: GoogleIdentity) -> None:
         self.identity_to_return = identity
 
-    async def redirect(self, request: Request) -> Response:
-        del request
+    async def redirect(self, request: Request, *, consent: bool) -> Response:
+        del request, consent
         return Response(status_code=302, headers={"location": "https://accounts.google.com/"})
 
     async def identity(self, request: Request) -> GoogleIdentity:
@@ -352,6 +355,7 @@ def _google_settings(settings: Settings) -> Settings:
     settings.sign_in.google_client_id = CLIENT_ID
     settings.sign_in.google_client_secret = SecretStr("client-secret")
     settings.sign_in.state_secret = SecretStr("state-secret")
+    settings.sign_in.token_key = SecretStr(TOKEN_KEY)
     settings.sign_in.open_sign_up = True
     return settings
 
@@ -388,7 +392,9 @@ async def test_start_redirects_to_google_with_state_nonce_and_pkce(settings: Set
     )
     assert query["client_id"] == [CLIENT_ID]
     assert query["redirect_uri"] == ["http://127.0.0.1:8000/v1/auth/google/callback"]
-    assert query["scope"] == ["openid email profile"]
+    assert query["scope"] == [f"openid email profile {CALENDAR_SCOPE}"]
+    assert (query["access_type"], query["include_granted_scopes"]) == (["offline"], ["true"])
+    assert "prompt" not in query
     assert query["code_challenge_method"] == ["S256"]
     assert {"state", "nonce", "code_challenge"} <= set(query)
     cookie = response.headers["set-cookie"]
@@ -418,8 +424,18 @@ def _id_token(issued_nonce: str, **overrides: object) -> str:
 async def _google_round_trip(
     settings: Settings, monkeypatch: pytest.MonkeyPatch, **overrides: object
 ) -> httpx2.Response:
+    return await _google_round_trip_into(MemoryAccounts(), settings, monkeypatch, **overrides)
+
+
+async def _google_round_trip_into(
+    accounts: MemoryAccounts,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    **overrides: object,
+) -> httpx2.Response:
+    granted = overrides.pop("granted", {})
     app = create_app(_google_settings(settings))
-    app.dependency_overrides[account_store] = MemoryAccounts
+    app.dependency_overrides[account_store] = lambda: accounts
     async with httpx2.AsyncClient(
         transport=httpx2.ASGITransport(app=app), base_url="https://testserver"
     ) as http:
@@ -428,7 +444,13 @@ async def _google_round_trip(
         id_token = _id_token(query["nonce"][0], **overrides)
 
         async def token_endpoint(_app: StarletteOAuth2App, **_params: object) -> dict[str, str]:
-            return {"access_token": "access", "token_type": "Bearer", "id_token": id_token}
+            assert isinstance(granted, dict)
+            return {
+                "access_token": "access",
+                "token_type": "Bearer",
+                "id_token": id_token,
+                **granted,
+            }
 
         monkeypatch.setattr(StarletteOAuth2App, "fetch_access_token", token_endpoint)
         sign_in_cookie = started.headers["set-cookie"].split(";")[0]
@@ -513,3 +535,82 @@ async def test_an_invite_link_carries_its_code_through_google_and_is_spent(
     bound = await accounts.account(invited.account_id)
     assert bound is not None
     assert bound.google_subject == "google-rani"
+
+
+@pytest.mark.usefixtures("google_metadata")
+async def test_a_consent_sign_in_asks_google_for_the_consent_screen(settings: Settings) -> None:
+    app = create_app(_google_settings(settings))
+    async with httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=app), base_url="https://testserver"
+    ) as http:
+        response = await http.get("/v1/auth/google/start?consent=1")
+
+    assert parse_qs(urlsplit(response.headers["location"]).query)["prompt"] == ["consent"]
+
+
+@pytest.mark.usefixtures("google_metadata")
+async def test_a_sign_in_that_grants_the_calendar_seals_the_refresh_token(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    accounts = MemoryAccounts()
+    granted = {"refresh_token": "1//refresh", "scope": f"openid email {CALENDAR_SCOPE}"}
+
+    response = await _google_round_trip_into(accounts, settings, monkeypatch, granted=granted)
+
+    [account] = await accounts.accounts()
+    connection = await accounts.calendar(account.account_id)
+    assert response.status_code == 303
+    assert connection is not None
+    assert b"1//refresh" not in connection.refresh_token
+    assert Fernet(TOKEN_KEY.encode()).decrypt(connection.refresh_token) == b"1//refresh"
+
+
+@pytest.mark.usefixtures("google_metadata")
+@pytest.mark.parametrize(
+    "granted",
+    [{"scope": f"openid email {CALENDAR_SCOPE}"}, {"refresh_token": "1//r", "scope": "openid"}],
+    ids=["no-refresh-token", "calendar-declined"],
+)
+async def test_a_sign_in_without_calendar_access_connects_no_calendar(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch, granted: dict[str, str]
+) -> None:
+    accounts = MemoryAccounts()
+
+    response = await _google_round_trip_into(accounts, settings, monkeypatch, granted=granted)
+
+    [account] = await accounts.accounts()
+    assert response.status_code == 303
+    assert await accounts.calendar(account.account_id) is None
+
+
+@pytest.mark.parametrize(
+    ("key", "message"), [(None, "FAKEYOU_SIGN_IN__TOKEN_KEY"), ("short", "Fernet key")]
+)
+def test_google_sign_in_needs_a_valid_token_key(
+    settings: Settings, key: str | None, message: str
+) -> None:
+    _google_settings(settings).sign_in.token_key = SecretStr(key) if key else None
+
+    with pytest.raises(FakeYouError, match=message):
+        create_app(settings)
+
+
+@pytest.mark.usefixtures("google_metadata")
+async def test_a_new_grant_without_the_calendar_disconnects_it_and_a_quiet_one_keeps_it(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    accounts = MemoryAccounts()
+    with_calendar = {"refresh_token": "1//r", "scope": f"openid email {CALENDAR_SCOPE}"}
+    await _google_round_trip_into(accounts, settings, monkeypatch, granted=with_calendar)
+    [account] = await accounts.accounts()
+
+    await _google_round_trip_into(
+        accounts, settings, monkeypatch, granted={"scope": f"openid {CALENDAR_SCOPE}"}
+    )
+    kept = await accounts.calendar(account.account_id)
+    await _google_round_trip_into(
+        accounts, settings, monkeypatch, granted={"refresh_token": "1//n", "scope": "openid"}
+    )
+
+    assert kept is not None
+    assert await accounts.calendar(account.account_id) is None

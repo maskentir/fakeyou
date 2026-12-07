@@ -171,6 +171,7 @@ The running api serves interactive documentation at `http://127.0.0.1:8000/docs`
 | `GET` `POST` | `/v1/tokens` | List or issue personal tokens; the secret is shown once |
 | `DELETE` | `/v1/tokens/{id}` | Revoke a token |
 | `DELETE` | `/v1/me/credentials` | Revoke every token and browser session of the account |
+| `GET` `PUT` `DELETE` | `/v1/calendar` | The Google Calendar connection: auto-join and its twin, or forget it |
 | `POST` | `/v1/sessions` | Register a meeting and its persona |
 | `POST` | `/v1/sessions/{id}/join` | Send the twin in |
 | `POST` | `/v1/sessions/{id}/stop` | Stop the twin |
