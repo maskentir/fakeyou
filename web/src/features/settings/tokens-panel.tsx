@@ -24,11 +24,15 @@ export function TokensPanel() {
   const queryClient = useQueryClient();
   const heading = useRef<HTMLHeadingElement | null>(null);
   const [issued, setIssued] = useState<IssuedTokenView | null>(null);
+  const [announcement, setAnnouncement] = useState("");
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: listTokensQueryKey() });
   };
   return (
     <Panel tag="Access" title="Personal tokens" headingRef={heading}>
+      <p role="status" className="label-tag mb-3 empty:hidden">
+        {announcement}
+      </p>
       <p className="mb-4 max-w-prose">
         Tokens sign the CLI and API clients in as you. A new token's secret is shown once; after
         that, only its name and dates stay visible.
@@ -48,10 +52,11 @@ export function TokensPanel() {
               <TokenRow
                 key={token.token_id}
                 token={token}
-                onRevoked={() => {
-                  refresh();
+                onRevoked={(revoked) => {
+                  setAnnouncement(`Revoked ${revoked.name}`);
                   requestAnimationFrame(() => heading.current?.focus());
                 }}
+                onSettled={refresh}
               />
             ))}
           </ul>
@@ -60,12 +65,19 @@ export function TokensPanel() {
       {issued ? (
         <div className="comic-panel mt-5 space-y-3 bg-lime p-4">
           <CopyField
+            key={issued.token.token_id}
             id="new-token-secret"
             label={`Secret for ${issued.token.name}`}
             value={issued.secret}
             hint="Save it now. It will not be shown again; if you lose it, revoke the token and make a new one."
           />
-          <Button size="sm" onClick={() => setIssued(null)}>
+          <Button
+            size="sm"
+            onClick={() => {
+              setIssued(null);
+              requestAnimationFrame(() => heading.current?.focus());
+            }}
+          >
             I have saved it
           </Button>
         </div>
@@ -90,12 +102,18 @@ function NewToken({ onIssued }: { onIssued: (token: IssuedTokenView) => void }) 
     onSuccess: (token) => {
       form.reset();
       onIssued(token);
+      issue.reset();
     },
   });
   return (
     <form
       noValidate
       className="mt-5 flex flex-wrap items-start gap-3"
+      onChange={() => {
+        if (issue.error) {
+          issue.reset();
+        }
+      }}
       onSubmit={form.handleSubmit((values) => issue.mutate({ body: { name: values.name } }))}
     >
       <div className="min-w-56 flex-1">
@@ -115,10 +133,25 @@ function NewToken({ onIssued }: { onIssued: (token: IssuedTokenView) => void }) 
   );
 }
 
-function TokenRow({ token, onRevoked }: { token: TokenView; onRevoked: () => void }) {
+function TokenRow({
+  token,
+  onRevoked,
+  onSettled,
+}: {
+  token: TokenView;
+  onRevoked: (token: TokenView) => void;
+  onSettled: () => void;
+}) {
   const [confirming, setConfirming] = useState(false);
   const opener = useRef<HTMLButtonElement | null>(null);
-  const revoke = useMutation({ ...revokeTokenMutation(), onSuccess: onRevoked });
+  const revoke = useMutation({
+    ...revokeTokenMutation(),
+    onSuccess: (revoked) => {
+      setConfirming(false);
+      onRevoked(revoked);
+    },
+    onSettled,
+  });
   const back = () => {
     revoke.reset();
     setConfirming(false);
@@ -156,7 +189,7 @@ function TokenRow({ token, onRevoked }: { token: TokenView; onRevoked: () => voi
           </Button>
         ) : null}
       </div>
-      {confirming ? (
+      {confirming && !token.revoked_at ? (
         <Confirm
           legend="Confirm revoke"
           message="Anything signed in with this token is locked out at once."

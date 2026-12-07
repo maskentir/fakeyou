@@ -46,18 +46,20 @@ export function TwinsPanel() {
         </p>
       ) : null}
       {twins.data ? (
-        <ul className="space-y-3">
-          {twins.data.map((twin) => (
-            <TwinRow
-              key={twin.twin_id}
-              twin={twin}
-              onRetired={(retired) => {
-                refresh();
-                announce(`Retired ${retired.display_name}`);
-              }}
-            />
-          ))}
-        </ul>
+        twins.data.length === 0 ? (
+          <p className="font-bold">No twins yet. Create the first one below.</p>
+        ) : (
+          <ul className="space-y-3">
+            {twins.data.map((twin) => (
+              <TwinRow
+                key={twin.twin_id}
+                twin={twin}
+                onRetired={(retired) => announce(`Retired ${retired.display_name}`)}
+                onSettled={refresh}
+              />
+            ))}
+          </ul>
+        )
       ) : null}
       <NewTwin
         onCreated={(twin) => {
@@ -85,6 +87,11 @@ function NewTwin({ onCreated }: { onCreated: (twin: TwinView) => void }) {
     <form
       noValidate
       className="mt-5 flex flex-wrap items-start gap-3"
+      onChange={() => {
+        if (add.error) {
+          add.reset();
+        }
+      }}
       onSubmit={form.handleSubmit((values) =>
         add.mutate({ body: { display_name: values.displayName } }),
       )}
@@ -110,12 +117,21 @@ function NewTwin({ onCreated }: { onCreated: (twin: TwinView) => void }) {
   );
 }
 
-function TwinRow({ twin, onRetired }: { twin: TwinView; onRetired: (twin: TwinView) => void }) {
+function TwinRow({
+  twin,
+  onRetired,
+  onSettled,
+}: {
+  twin: TwinView;
+  onRetired: (twin: TwinView) => void;
+  onSettled: () => void;
+}) {
   const [confirming, setConfirming] = useState(false);
   const opener = useRef<HTMLButtonElement | null>(null);
   const retire = useMutation({
     ...retireTwinMutation(),
     onSuccess: onRetired,
+    onSettled,
   });
   const back = () => {
     retire.reset();

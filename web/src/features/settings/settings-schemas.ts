@@ -16,7 +16,7 @@ export const tokenSchema = z.object({
 export type TokenValues = z.output<typeof tokenSchema>;
 
 export const inviteSchema = z.object({
-  email: z.email("Write the email they will sign in with."),
+  email: z.string().trim().pipe(z.email("Write the email they will sign in with.")),
   displayName: name("Name the person."),
   isAdmin: z.boolean(),
 });

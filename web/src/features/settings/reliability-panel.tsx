@@ -87,8 +87,8 @@ function Timing({ label, timing }: { label: string; timing: Percentiles | null }
   }
   return (
     <p>
-      <span className="font-bold">{label}:</span> usually {formatSeconds(timing.p50_seconds)},
-      slowest joins {formatSeconds(timing.p95_seconds)} (p95 of {timing.count}).
+      <span className="font-bold">{label}:</span> usually {formatSeconds(timing.p50_seconds)}, 95%
+      within {formatSeconds(timing.p95_seconds)} (of {timing.count}).
     </p>
   );
 }

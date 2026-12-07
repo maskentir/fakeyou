@@ -29,13 +29,11 @@ export function reasonLabel(reason: string): string {
 }
 
 export function formatSeconds(seconds: number): string {
-  const total = Math.round(seconds);
-  if (total < 60) {
-    return `${total}s`;
-  }
+  const total = Math.round(Math.abs(seconds));
   const minutes = Math.floor(total / 60);
   const rest = total % 60;
-  return rest === 0 ? `${minutes}m` : `${minutes}m ${rest}s`;
+  const magnitude = total < 60 ? `${total}s` : rest === 0 ? `${minutes}m` : `${minutes}m ${rest}s`;
+  return seconds < 0 ? `${magnitude} early` : magnitude;
 }
 
 export function formatRate(rate: number | null): string {
@@ -43,8 +41,13 @@ export function formatRate(rate: number | null): string {
 }
 
 const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const MOMENT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 export function dayLabel(iso: string): string {
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(iso);
   return DAY.format(new Date(dateOnly ? `${iso}T12:00:00` : iso));
+}
+
+export function momentLabel(iso: string): string {
+  return MOMENT.format(new Date(iso));
 }

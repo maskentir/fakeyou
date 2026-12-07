@@ -15,7 +15,7 @@ export function CopyField({
   hint: string;
 }) {
   const input = useRef<HTMLInputElement | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   useEffect(() => {
     input.current?.focus();
     input.current?.select();
@@ -23,8 +23,9 @@ export function CopyField({
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(value);
-      setCopied(true);
+      setState("copied");
     } catch {
+      setState("failed");
       input.current?.focus();
       input.current?.select();
     }
@@ -47,12 +48,17 @@ export function CopyField({
           Copy
         </Button>
         <span role="status" className="label-tag empty:hidden">
-          {copied ? "Copied" : ""}
+          {state === "copied" ? "Copied" : state === "failed" ? "Not copied" : ""}
         </span>
       </div>
       <p id={`${id}-hint`} className="text-sm text-muted-foreground">
         {hint}
       </p>
+      {state === "failed" ? (
+        <p className="text-sm font-bold">
+          Copying did not work; the text is selected, copy it by hand.
+        </p>
+      ) : null}
     </div>
   );
 }

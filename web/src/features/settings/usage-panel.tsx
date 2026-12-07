@@ -53,7 +53,7 @@ function UsageRow({ item }: { item: UsageItemView }) {
         aria-label={USAGE[item.kind]}
         aria-valuemin={0}
         aria-valuemax={item.limit}
-        aria-valuenow={item.used}
+        aria-valuenow={Math.min(item.used, item.limit)}
         className="mt-1 h-3 overflow-hidden rounded-sm border-2 border-ink bg-paper"
       >
         <div className={`h-full ${full ? "bg-red" : "bg-lime"}`} style={{ width: `${percent}%` }} />

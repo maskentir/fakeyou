@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { meQueryKey, revokeCredentialsMutation } from "@/api/@tanstack/react-query.gen";
+import { revokeCredentialsMutation } from "@/api/@tanstack/react-query.gen";
 import { Confirm } from "@/components/confirm";
 import { Panel } from "@/components/panels";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,10 @@ export function DangerPanel() {
   const opener = useRef<HTMLButtonElement | null>(null);
   const revoke = useMutation({
     ...revokeCredentialsMutation(),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: meQueryKey() }),
+    onSuccess: () => {
+      setConfirming(false);
+      void queryClient.invalidateQueries();
+    },
   });
   const back = () => {
     revoke.reset();
@@ -26,7 +29,10 @@ export function DangerPanel() {
         (including this one) and the calendar connection is forgotten. You sign back in with Google
         and issue fresh tokens.
       </p>
-      {confirming ? (
+      <p role="status" className="label-tag mb-3 empty:hidden">
+        {revoke.isSuccess ? "Revoked. Signing you out…" : ""}
+      </p>
+      {confirming && !revoke.isSuccess ? (
         <Confirm
           legend="Confirm revoke everything"
           message="All tokens, browser sessions and the calendar connection, gone at once."
@@ -39,6 +45,7 @@ export function DangerPanel() {
         <Button
           ref={opener}
           variant="destructive"
+          disabled={revoke.isSuccess}
           onClick={() => {
             revoke.reset();
             setConfirming(true);
