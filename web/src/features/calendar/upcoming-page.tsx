@@ -1,0 +1,185 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { ExternalLink } from "lucide-react";
+import {
+  listCalendarMeetingsOptions,
+  listCalendarMeetingsQueryKey,
+  meOptions,
+  skipCalendarMeetingMutation,
+  unskipCalendarMeetingMutation,
+} from "@/api/@tanstack/react-query.gen";
+import type { CalendarMeetingView, CalendarView } from "@/api/types.gen";
+import { ErrorPanel, LoadingPanel, Panel } from "@/components/panels";
+import { Button } from "@/components/ui/button";
+import { asApiError } from "@/lib/api-error";
+import { RECONNECT_CALENDAR_PATH } from "@/lib/paths";
+import { useCalendar } from "./calendar-queries";
+import { dayKey, dayLabel, meetingStatus, type Tone, timeRange } from "./meeting-status";
+
+const TONES: Record<Tone, string> = {
+  go: "bg-lime text-ink",
+  done: "bg-ink text-lime",
+  idle: "bg-shade text-ink",
+  warn: "bg-red text-paper",
+};
+
+export function UpcomingPage() {
+  const { calendar, notConnected } = useCalendar();
+  if (calendar.isPending) {
+    return <LoadingPanel label="Reading your calendar" />;
+  }
+  if (notConnected) {
+    return <ConnectCalendar />;
+  }
+  if (calendar.isError) {
+    return <ErrorPanel error={calendar.error} />;
+  }
+  return (
+    <div className="space-y-8">
+      <CalendarStrip calendar={calendar.data} />
+      <MeetingList autoJoin={calendar.data.auto_join} />
+    </div>
+  );
+}
+
+function ConnectCalendar() {
+  return (
+    <Panel tag="Step one" title="Connect your calendar">
+      <p className="mb-4 max-w-prose">
+        FakeYou reads your Google Calendar to know which meetings your twin should join. Grant
+        calendar access once and the twin shows up on time.
+      </p>
+      <Button asChild>
+        <a href={RECONNECT_CALENDAR_PATH}>Connect Google Calendar</a>
+      </Button>
+    </Panel>
+  );
+}
+
+function CalendarStrip({ calendar }: { calendar: CalendarView }) {
+  const me = useQuery(meOptions());
+  const twin = me.data?.twins.find((candidate) => candidate.twin_id === calendar.twin_id);
+  const ready = calendar.auto_join && twin !== undefined;
+  return (
+    <section className="comic-panel motion-safe:animate-drop flex flex-wrap items-center gap-x-6 gap-y-3 p-4">
+      <h1 className="text-3xl">Upcoming</h1>
+      <span className={`label-tag ${ready ? "" : "bg-red text-paper"}`}>
+        {ready ? `Auto-join on · ${twin.display_name}` : "Auto-join is not ready"}
+      </span>
+      {calendar.last_synced_at ? (
+        <span className="font-mono text-xs">
+          Synced {new Date(calendar.last_synced_at).toLocaleTimeString()}
+        </span>
+      ) : null}
+      <Button asChild variant="outline" size="sm" className="ml-auto">
+        <Link to="/setup">{ready ? "Change setup" : "Finish setup"}</Link>
+      </Button>
+      {calendar.last_error ? (
+        <p role="alert" className="w-full rounded-sm bg-red px-3 py-2 font-bold text-paper">
+          The last calendar sync failed: {calendar.last_error}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+function MeetingList({ autoJoin }: { autoJoin: boolean }) {
+  const meetings = useQuery(listCalendarMeetingsOptions());
+  if (meetings.isPending) {
+    return <LoadingPanel label="Lining up meetings" />;
+  }
+  if (meetings.isError) {
+    return <ErrorPanel error={meetings.error} />;
+  }
+  if (meetings.data.length === 0) {
+    return (
+      <Panel title="Nothing on the calendar" className="halftone">
+        <p>No meetings with a Google Meet link in the next day. Your twin is resting.</p>
+      </Panel>
+    );
+  }
+  const days = Map.groupBy(meetings.data, (meeting) => dayKey(meeting.starts_at));
+  return (
+    <div className="space-y-6">
+      {[...days.values()].map((day) => (
+        <section key={dayKey(day[0]?.starts_at ?? "")} className="space-y-3">
+          <h2 className="text-lg">{dayLabel(day[0]?.starts_at ?? "")}</h2>
+          <ul className="space-y-3">
+            {day.map((meeting, index) => (
+              <MeetingRow
+                key={meeting.event_id}
+                meeting={meeting}
+                autoJoin={autoJoin}
+                index={index}
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+export function MeetingRow({
+  meeting,
+  autoJoin,
+  index,
+}: {
+  meeting: CalendarMeetingView;
+  autoJoin: boolean;
+  index: number;
+}) {
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: listCalendarMeetingsQueryKey() });
+  const skip = useMutation({ ...skipCalendarMeetingMutation(), onSuccess: refresh });
+  const unskip = useMutation({ ...unskipCalendarMeetingMutation(), onSuccess: refresh });
+  const status = meetingStatus(meeting, autoJoin);
+  const path = { path: { event_id: meeting.event_id } };
+  const failed = skip.error ?? unskip.error;
+  return (
+    <li
+      className="comic-panel motion-safe:animate-slide flex flex-wrap items-center gap-x-4 gap-y-2 p-4"
+      style={{ animationDelay: `${index * 0.06}s` }}
+    >
+      <span className="w-32 font-mono text-sm font-bold">
+        {timeRange(meeting.starts_at, meeting.ends_at)}
+      </span>
+      <div className="min-w-48 flex-1">
+        <p className="font-bold">{meeting.title}</p>
+        {status.detail ? <p className="text-sm text-muted-foreground">{status.detail}</p> : null}
+        {failed ? (
+          <p role="alert" className="text-sm font-bold text-red">
+            {asApiError(failed).message}
+          </p>
+        ) : null}
+      </div>
+      <span
+        className={`rounded-sm border-2 border-ink px-2 py-0.5 font-mono text-xs font-bold tracking-wider uppercase ${TONES[status.tone]}`}
+      >
+        {status.label}
+      </span>
+      <div className="flex gap-2">
+        {status.canSkip ? (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => skip.mutate(path)}
+            disabled={skip.isPending}
+          >
+            Skip
+          </Button>
+        ) : null}
+        {status.canUnskip ? (
+          <Button size="sm" onClick={() => unskip.mutate(path)} disabled={unskip.isPending}>
+            Send twin
+          </Button>
+        ) : null}
+        <Button asChild variant="ghost" size="icon-sm" aria-label={`Open ${meeting.title} in Meet`}>
+          <a href={meeting.meet_link} target="_blank" rel="noreferrer">
+            <ExternalLink />
+          </a>
+        </Button>
+      </div>
+    </li>
+  );
+}
