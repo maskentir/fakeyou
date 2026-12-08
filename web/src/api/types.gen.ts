@@ -539,6 +539,14 @@ export type DebriefView = {
      */
     cached: boolean;
     /**
+     * Job Id
+     */
+    job_id: number | null;
+    /**
+     * Job Status
+     */
+    job_status: string | null;
+    /**
      * Record Available
      */
     record_available: boolean;
