@@ -60,7 +60,8 @@ def test_the_job_runs_one_meeting_with_no_retries_and_a_deadline(settings: Setti
     assert spec["activeDeadlineSeconds"] == 60 + 3600 + 600
     container = spec["template"]["spec"]["containers"][0]
     assert container["image"] == "fakeyou-worker:test"
-    assert container["command"] == [
+    assert "command" not in container
+    assert container["args"] == [
         "python",
         "-m",
         "fakeyou.worker",
