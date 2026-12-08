@@ -43,7 +43,7 @@ approval.
 
 | Capability | What the code does today |
 | --- | --- |
-| **Attends** | Joins Google Meet through CloakBrowser as a named guest, raises and lowers its hand, and posts to chat |
+| **Attends** | Joins Google Meet through CloakBrowser as a named guest, raises and lowers its hand, and posts to chat; with calendar auto-join on, it also joins accepted calendar events on its own |
 | **Listens** | Streams speech-to-text with speaker diarization (Muse) and removes the twin's own playback from the transcript |
 | **Judges** | A turn judge decides, for every line, whether it is meant for the twin and whether the twin should answer |
 | **Speaks** | Streams the reply sentence by sentence through Cartesia, MiniMax, ElevenLabs or OpenAI voices, and stops when someone talks over it |
@@ -52,30 +52,37 @@ approval.
 | **Records** | Lists decision claims, proposals, action items and open questions across meetings with their quotes (`GET /v1/decisions`), and links related, contradicting or superseding claims through curated decision lineage |
 | **Forgets** | Erases a meeting and everything derived from it, or only the derived memory |
 
+The owner follows along in the web app the api serves: live meeting status, the
+streamed transcript and the twin's own speech, upcoming calendar meetings,
+debriefs, decisions, the owner model and daily usage against its limits.
+
 Experimental: perception of the shared screen, chat and meeting signals, voiceprint
-enrollment (off by default), and verified-name calibration. Speaking proactively about
-what the twin sees is not enabled.
+enrollment (off by default), verified-name calibration, and machine-suggested
+decision lineage for owner review (off unless `FAKEYOU_LINEAGE__ENABLED` is set).
+Speaking proactively about what the twin sees is not enabled.
 
 ## Architecture
 
-<img src="assets/readme/architecture.svg" width="100%" alt="Fakeyou architecture: the operator calls the api over HTTPS; inside your infrastructure the api hands work to four worker roles over Redis streams; worker-sessions joins Google Meet; the workers call the providers you configure and share PostgreSQL, Neo4j with Graphiti, the meeting records, RustFS and a local embeddings service.">
+<img src="assets/readme/architecture.svg" width="100%" alt="Fakeyou architecture: the owner uses the web app, CLI or HTTP client over HTTPS; inside your infrastructure the api serves the web app and REST API, background jobs and session state live in PostgreSQL, live session events stream over Redis, and the worker roles join Google Meet and call the providers you configure, sharing PostgreSQL, Neo4j with Graphiti, the meeting records, RustFS and a local embeddings service.">
 
-Fakeyou is one API gateway and four worker roles, each its own process with its own
-resource budget, so a slow debrief cannot affect a live meeting.
+Fakeyou is one API gateway and a set of worker roles, each its own process with its
+own resource budget, so a slow debrief cannot affect a live meeting.
 
 | Component | Responsibility |
 | --- | --- |
-| `api` | Token-authenticated REST and event stream for sessions, debriefs, decisions, owner model and forget |
-| Redis streams | Job and live-session command transport between the api and the workers |
-| `worker-sessions` | One meeting at a time: browser, audio, speech-to-text, turn judge, replies and voice |
+| `api` | Serves the web app plus the REST and event-stream API for accounts, twins, calendar, sessions, debriefs, decisions, owner model and forget; browser sessions use a cookie, other clients a personal token |
+| PostgreSQL jobs | Background jobs run on Procrastinate over PostgreSQL; session desired state and snapshots live there too |
+| Redis streams | Live session events toward the api and web app, plus short-lived session overrides |
+| `worker-sessions` | One meeting at a time under Compose: browser, audio, speech-to-text, turn judge, replies and voice |
+| `worker-launcher` | Under Kubernetes, starts one Job per session instead of a long-lived sessions worker; a replacement Job resumes the session from its stored segments when a worker dies |
 | `worker-ingestion` | Turns a meeting record into memory graph episodes |
 | `worker-debrief` | Writes the source-backed debrief that the decision register reads |
 | `worker-reembed` | Refreshes memory graph embeddings |
 | `worker-lineage` | Suggests decision lineage for owner review; idle while `FAKEYOU_LINEAGE__ENABLED` is off |
-| PostgreSQL | Session status, jobs, owner model revisions |
+| PostgreSQL | Accounts, twins, tokens, calendar connections, sessions, jobs and owner model revisions |
 | Neo4j + Graphiti | Memory graph per owner and twin |
-| Meeting records | Transcript record, debrief and decision lineage files per meeting |
-| RustFS | S3-compatible storage for audio segments |
+| Meeting records | Transcript record, debrief and decision lineage per meeting; record and journal segments sync to object storage so a replacement worker can resume |
+| RustFS | S3-compatible storage for session segments and audio |
 | Embeddings | Local text-embeddings inference service |
 
 <img src="assets/readme/lifecycle.svg" width="100%" alt="One meeting, start to memory: during the call worker-sessions joins, listens, judges and speaks; after the call background workers keep the record, ingest it, write a debrief and extract decision claims; the memory is recalled in the next meeting.">
@@ -97,11 +104,13 @@ npm ci --ignore-scripts
 cp .env.example .env
 ```
 
-In `.env`, uncomment and fill in the credential block: `POSTGRES_PASSWORD` and
-`FAKEYOU_DATABASE__URL` with the same password, `FAKEYOU_MEMORY__STORE__PASSWORD`,
-the owner and admin API tokens, the provider keys for the roles you use, and the
-storage keys (`FAKEYOU_STORAGE__BUCKET`, and `FAKEYOU_STORAGE__ENDPOINT_URL=http://127.0.0.1:9000`
-for commands run on the host). The comments in `.env.example` describe each key, and
+In `.env`, set `POSTGRES_PASSWORD` and put the same password in
+`FAKEYOU_DATABASE__URL` (replacing `ISI_POSTGRES_PASSWORD`), set
+`FAKEYOU_MEMORY__STORE__PASSWORD`, and fill in the API key of every provider role
+you use. The storage bucket and host endpoint are already set for the local RustFS,
+whose access keys may stay empty. Account tokens are not env keys: step 3 issues
+the first one. For Google sign-in and calendar access, also fill the
+`FAKEYOU_SIGN_IN__*` block. The comments in `.env.example` describe each key, and
 [docs/configuration.md](docs/configuration.md) covers the model roles.
 
 **2. Start the stores and prepare them.**
@@ -151,13 +160,16 @@ curl -X POST http://127.0.0.1:8000/v1/sessions/standup-1/join \
 
 Follow it with `curl -N http://127.0.0.1:8000/v1/sessions/standup-1/events`, read the
 report at `/v1/sessions/standup-1/report`, and stop it with
-`POST /v1/sessions/standup-1/stop`, each with the same `Authorization` header.
+`POST /v1/sessions/standup-1/stop`, each with the same `Authorization` header. The
+same flow exists in the web app at `http://127.0.0.1:8000/` after signing in,
+including sending a twin from an upcoming calendar meeting.
 
 <details>
 <summary><strong>API reference</strong></summary>
 
-All routes take `Authorization: Bearer <token>` with a personal account token; admin routes
-need an account with the admin flag.
+API clients send `Authorization: Bearer <token>` with a personal account token;
+the web app uses the signed-in browser session cookie instead. Admin routes need
+an account with the admin flag either way.
 The running api serves interactive documentation at `http://127.0.0.1:8000/docs`, and
 [docs/api.md](docs/api.md) describes the decision, lineage and owner model behaviour.
 
@@ -307,21 +319,29 @@ touch the migration path, the local filesystem or a local ONNX model.
 - **Serialized persistence.** One record lock per meeting serializes forget, debrief,
   ingestion and lineage imports; curated lineage is replaced only with the current
   revision ([`src/fakeyou/debrief/lineage.py`](src/fakeyou/debrief/lineage.py)).
-- **Offline evaluation before models.** Decision lineage classification is measured
-  against a curated offline benchmark before any model is allowed to label
-  relationships ([`evals/_decision_lineage.py`](evals/_decision_lineage.py)).
+- **Offline evaluation before models.** Decision lineage classification was measured
+  against a curated offline benchmark first; the full end-to-end pilot missed its
+  pre-registered supersession-precision gate by one prediction (0.889 against 0.90),
+  so machine suggestions stay behind `FAKEYOU_LINEAGE__ENABLED`, off by default,
+  until a held-out run passes
+  ([pilot postmortem](docs/reports/2026-12-06-dm2b-pilot-5-postmortem.md)).
 
 ## Project direction
 
-<img src="assets/readme/direction.svg" width="100%" alt="Where Fakeyou is going. Shipped: decision register, curated decision lineage, owner model approvals, forget and retention. Evaluating: model-classified lineage, offline benchmark first, no provider calls yet. Ambition: decision intelligence, an engineering chief of staff, controlled participation.">
+<img src="assets/readme/direction.svg" width="100%" alt="Where Fakeyou is going. Shipped: decision register and lineage, owner model approvals, calendar and web app, forget and retention. Evaluating: model-classified lineage, pilot run and gate not passed, held-out data needed. Ambition: decision intelligence, an engineering chief of staff, controlled participation.">
 
 Fakeyou is growing from a meeting participant toward an engineering chief of staff: a
 trustworthy history of what a team decided, by whom and on what evidence.
 
 - **Shipped:** the decision register, curated decision lineage, the owner model with
-  proposals that change nothing until approved, and forget with retention sweeps.
-- **Evaluating:** classifying relationships between decisions with a model. A
-  provisional, synthetic benchmark exists; no model has been run against it yet.
+  proposals that change nothing until approved, forget with retention sweeps,
+  accounts with Google sign-in, calendar auto-join, the web app with live meeting
+  status and streamed transcript, daily usage limits, join reliability reporting,
+  and one Kubernetes Job per session that a replacement worker can resume.
+- **Evaluating:** classifying relationships between decisions with a model. The
+  classifier has been run end to end against the development benchmark and missed
+  its pre-registered gate by one prediction; it ships disabled and needs a held-out
+  run before any environment turns it on.
 - **Ambition, not commitment:** decision intelligence across meetings, an engineering
   chief of staff, and clear boundaries for when the twin may speak for its owner.
 
@@ -337,7 +357,8 @@ p50 at most 3.5 s, p95 at most 6.5 s); they are targets, not measured guarantees
 
 Issues and pull requests are welcome. Please open an issue before a larger change.
 
-1. Use the issue templates for bug reports, feature requests and live session reports.
+1. Use the issue templates for bug reports, feature requests, live session reports
+   and decisions or parked backlog; each asks for the evidence behind its claims.
 2. Keep each pull request focused and fill in
    [the pull request template](.github/pull_request_template.md).
 3. Run the gates before asking for review:
