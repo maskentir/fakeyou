@@ -42,6 +42,7 @@ describe("JoinProfileForm", () => {
         owner_name: "Rani",
         language: "en",
         vocabulary: ["FakeYou", "Postgres"],
+        ai_disclosure: "upfront",
         ingest_transcripts: true,
         allowed_tools: [],
       },
@@ -75,6 +76,7 @@ describe("JoinProfileForm", () => {
         display_name: "Harun",
         role: "Notes",
         speaking_style: "brief",
+        ai_disclosure: "when_asked",
       },
     };
     const exchanges = stubApi(({ method, body }) => (method === "GET" ? json(stored) : json(body)));
@@ -95,7 +97,11 @@ describe("JoinProfileForm", () => {
     expect(saved(exchanges)).toMatchObject({
       lobby_timeout: 120,
       twin_name: "Harun (AI)",
-      persona: { display_name: "Harun (AI)", speaking_style: "brief" },
+      persona: {
+        display_name: "Harun (AI)",
+        speaking_style: "brief",
+        ai_disclosure: "when_asked",
+      },
     });
   });
 

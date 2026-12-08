@@ -57,9 +57,10 @@ fallback and turn judge; `debrief`: debrief and fallback — and refuses to star
 level its model does not support, instead of failing every meeting later.
 
 The persona's `ai_disclosure` sets when the twin says it is an AI: `when_asked`
-(the default) or `upfront`, the first time it speaks. Either way it answers
-honestly when asked and never claims to be human; no value lets it deny being an
-AI.
+(the persona default) or `upfront`, the first time it speaks; new join profiles
+created in web Setup start at `upfront`. Either way it answers honestly when
+asked and never claims to be human; no value lets it deny being an AI. Its
+Google Meet name always carries `(AI)`.
 
 Raw transcripts (`record.jsonl`) are deleted after
 `FAKEYOU_RECORDS__TRANSCRIPT_RETENTION_DAYS` days (default 90), counted from the

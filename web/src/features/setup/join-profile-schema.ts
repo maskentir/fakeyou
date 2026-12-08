@@ -46,7 +46,7 @@ export function fieldsFrom(
     owner_name: persona?.owner_name ?? owner.ownerName,
     role: persona?.role ?? `${owner.ownerName}'s notetaker for engineering meetings`,
     vocabulary: (persona?.vocabulary ?? []).join(", "),
-    ai_disclosure: persona?.ai_disclosure ?? "when_asked",
+    ai_disclosure: persona?.ai_disclosure ?? "upfront",
     conversation: profile?.conversation ?? false,
     remember: persona?.ingest_transcripts ?? true,
   };
