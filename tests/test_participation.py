@@ -98,8 +98,40 @@ def test_the_addressed_override_respects_its_bounds() -> None:
         == "silent"
     )
     assert (
-        decision_of(judgement(**silent), THRESHOLDS, named=True, twin_speaking=True).decision
+        decision_of(judgement(**silent), THRESHOLDS, named=True, twin_busy=True).decision
         == "silent"
+    )
+    assert (
+        decision_of(
+            judgement(action="stay_silent", addressee="twin", confidence=0.1),
+            THRESHOLDS,
+            named=True,
+        ).decision
+        == "speak"
+    )
+    assert (
+        decision_of(
+            judgement(action="clarify", addressee="everyone", confidence=0.95),
+            THRESHOLDS,
+            named=True,
+        ).reason_code
+        == "addressed_override"
+    )
+    assert (
+        decision_of(
+            judgement(action="stay_silent", addressee="unclear", confidence=0.95),
+            THRESHOLDS,
+            named=True,
+        ).decision
+        == "speak"
+    )
+    assert (
+        decision_of(
+            judgement(action="stay_silent", logistics_check=True, confidence=0.95),
+            THRESHOLDS,
+            named=True,
+        ).decision
+        == "speak"
     )
 
 
@@ -170,6 +202,15 @@ def test_vocative_matches_a_name_right_after_one_opening_word() -> None:
     assert is_vocative("Hey Rani Twin: one question", ["Rani Twin"])
     assert not is_vocative("Ask Rani about it", ["Rani"])
     assert not is_vocative("I told Rani, and she agreed", ["Rani"])
+
+
+def test_vocative_matches_a_greeted_name_in_a_live_exact_name_line() -> None:
+    assert is_vocative("Hello, Fakeyou Twin DI-3 AI.", ["Fakeyou Twin DI-3"])
+    assert is_vocative("Uh hello Fakeyou Twin DI-3 AI.", ["Fakeyou Twin DI-3"])
+    assert is_vocative("Or hello Harun.", ["Harun"])
+    assert is_vocative("Selamat pagi, Rani Twin.", ["Rani Twin"])
+    assert not is_vocative("Hello said Rani Twin agrees", ["Rani Twin"])
+    assert not is_vocative("He said Rani Twin agrees", ["Rani Twin"])
 
 
 def test_a_name_closing_the_line_is_not_a_vocative() -> None:
@@ -341,7 +382,7 @@ class _StubJudge:
         return self._verdict
 
 
-async def test_the_window_name_flag_compels_a_reply_when_the_judge_stays_silent() -> None:
+async def test_an_addressed_line_compels_a_reply_when_the_judge_stays_silent() -> None:
     journal = RecordingJournal()
     silent_judgement = judgement(action="stay_silent", addressee="twin", confidence=0.95)
     window = JudgeWindow(
@@ -351,7 +392,7 @@ async def test_the_window_name_flag_compels_a_reply_when_the_judge_stays_silent(
     )
     state = ParticipationState(
         window=window,
-        context=ParticipationContext(addressed=False),
+        context=ParticipationContext(addressed=True),
         transcript_id="t1",
         last_participation=None,
         decision_source=None,

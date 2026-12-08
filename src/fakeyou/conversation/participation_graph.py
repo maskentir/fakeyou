@@ -43,6 +43,7 @@ class ParticipationRuntime:
     journal: JournalSink
     thresholds: JudgeThresholds
     cache: JudgeCache | None = None
+    twin_busy: bool = False
 
 
 class ParticipationState(TypedDict):
@@ -74,10 +75,10 @@ def _silenced(judgement: TurnJudgement, reason_code: str) -> ParticipationDecisi
     )
 
 
-def _addressed_override(judgement: TurnJudgement, *, named: bool, twin_speaking: bool) -> bool:
+def _addressed_override(judgement: TurnJudgement, *, named: bool, twin_busy: bool) -> bool:
     return (
         named
-        and not twin_speaking
+        and not twin_busy
         and judgement.finished
         and not judgement.backchannel
         and judgement.addressee != "someone_else"
@@ -90,12 +91,12 @@ def decision_of(
     *,
     named: bool = False,
     sole_human_responder: bool = False,
-    twin_speaking: bool = False,
+    twin_busy: bool = False,
 ) -> ParticipationDecision:
     decision = _DECISION_OF_ACTION[judgement.action]
     if judgement.logistics_check and not named and not sole_human_responder:
         return _silenced(judgement, "judge_room_check")
-    overridden = _addressed_override(judgement, named=named, twin_speaking=twin_speaking)
+    overridden = _addressed_override(judgement, named=named, twin_busy=twin_busy)
     applied = False
     if decision != "silent":
         if judgement.addressee != "twin":
@@ -190,9 +191,9 @@ async def _judge(state: ParticipationState, runtime: ParticipationRuntime) -> Pa
     verdict = decision_of(
         judgement,
         runtime.thresholds,
-        named=state["context"].addressed or window.names_twin,
+        named=state["context"].addressed,
         sole_human_responder=window.sole_human_responder,
-        twin_speaking=window.twin_speaking,
+        twin_busy=window.twin_speaking or runtime.twin_busy,
     )
     return _record(runtime.journal, state, verdict, "judge", judgement)
 

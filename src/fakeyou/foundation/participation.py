@@ -4,6 +4,27 @@ from dataclasses import dataclass
 
 _TOKEN = re.compile(r"[^\W_]+")
 _VOCATIVE_FOLLOW = ",.!?;:"
+_CLAUSE_END = ".!?"
+_GREETING_TOKENS = frozenset(
+    {
+        "hello",
+        "hi",
+        "hey",
+        "hallo",
+        "halo",
+        "hai",
+        "hei",
+        "uh",
+        "um",
+        "eh",
+        "selamat",
+        "pagi",
+        "siang",
+        "sore",
+        "malam",
+    }
+)
+_CLAUSE_CONNECTORS = frozenset({"or", "and", "atau", "dan"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +83,15 @@ def mentions_whole_phrase(text: str, phrase: str) -> bool:
     return any(_match_at(tokens, squashed, position) is not None for position in range(len(tokens)))
 
 
+def _greeting_prefixed(folded: str, tokens: Sequence[tuple[str, int, int]], position: int) -> bool:
+    start = tokens[position][1]
+    clause_start = max(folded.rfind(mark, 0, start) for mark in _CLAUSE_END) + 1
+    prefix = [word for word, word_start, _end in tokens[:position] if word_start >= clause_start]
+    if prefix and prefix[0] in _CLAUSE_CONNECTORS:
+        prefix = prefix[1:]
+    return 1 <= len(prefix) <= 3 and all(word in _GREETING_TOKENS for word in prefix)
+
+
 def is_vocative(text: str, aliases: Sequence[str]) -> bool:
     folded = text.strip().casefold()
     tokens = _tokens(folded)
@@ -79,4 +109,9 @@ def is_vocative(text: str, aliases: Sequence[str]) -> bool:
         end = _match_at(tokens, squashed, 1)
         if end is not None and (end == len(folded) or folded[end] in _VOCATIVE_FOLLOW):
             return True
+        for position in range(1, len(tokens)):
+            if _match_at(tokens, squashed, position) is not None and _greeting_prefixed(
+                folded, tokens, position
+            ):
+                return True
     return False
