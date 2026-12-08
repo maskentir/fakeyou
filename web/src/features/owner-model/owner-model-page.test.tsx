@@ -420,4 +420,31 @@ describe("OwnerModelPage", () => {
     expect(await screen.findByText(/belongs to twin twin_2/)).toBeTruthy();
     expect((screen.getByLabelText("Facts it may rely on") as HTMLTextAreaElement).value).toBe("");
   });
+
+  it("keeps a typed draft when the file carries only goals", async () => {
+    world([]);
+
+    await renderInRouter(<OwnerModelPage />, { at: "/owner-model" });
+    fireEvent.click(await screen.findByRole("button", { name: "Add many at once" }));
+    fireEvent.change(screen.getByLabelText("Facts it may rely on"), {
+      target: { value: "Typed by hand" },
+    });
+    const file = new File(
+      [JSON.stringify({ twin_id: "twin_1", goals: ["Only a goal"] })],
+      "persona.json",
+      { type: "application/json" },
+    );
+    fireEvent.change(screen.getByLabelText(/persona knowledge file/), {
+      target: { files: [file] },
+    });
+
+    await waitFor(() =>
+      expect((screen.getByLabelText("Preferences and goals") as HTMLTextAreaElement).value).toBe(
+        "Only a goal",
+      ),
+    );
+    expect((screen.getByLabelText("Facts it may rely on") as HTMLTextAreaElement).value).toBe(
+      "Typed by hand",
+    );
+  });
 });

@@ -21,7 +21,12 @@ const statementList = (label: string) =>
     .pipe(
       z
         .array(
-          z.string().max(MAX_STATEMENT, `Keep each ${label} under ${MAX_STATEMENT} characters.`),
+          z
+            .string()
+            .max(MAX_STATEMENT, `Keep each ${label} under ${MAX_STATEMENT} characters.`)
+            .refine((value) => !value.includes("\0"), {
+              message: `A ${label} contains a control character; remove it first.`,
+            }),
         )
         .max(MAX_IMPORTED, `Use at most ${MAX_IMPORTED} lines.`),
     );
@@ -40,12 +45,12 @@ export type ImportFields = z.input<typeof importSchema>;
 export type ImportValues = z.output<typeof importSchema>;
 
 const knowledgeSchema = z.object({
-  twin_id: z.string().optional(),
+  twin_id: z.string(),
   verified_facts: z.array(z.string()).default([]),
   goals: z.array(z.string()).default([]),
 });
 
-export function knowledgeFields(parsed: unknown, twinId: string): ImportFields {
+export function knowledgeFields(parsed: unknown, twinId: string): Partial<ImportFields> {
   if (
     typeof parsed !== "object" ||
     parsed === null ||
@@ -62,11 +67,17 @@ export function knowledgeFields(parsed: unknown, twinId: string): ImportFields {
       "That file is not a persona knowledge JSON with verified_facts and goals lists.",
     );
   }
-  if (knowledge.data.twin_id !== undefined && knowledge.data.twin_id !== twinId) {
+  if (knowledge.data.twin_id !== twinId) {
     throw new Error(`That file belongs to twin ${knowledge.data.twin_id}, not this one.`);
   }
+  const entries = [...knowledge.data.verified_facts, ...knowledge.data.goals];
+  if (entries.some((entry) => entry.includes("\n") || entry.includes("\r"))) {
+    throw new Error(
+      "That file has an entry with a line break in it; split it into separate lines first.",
+    );
+  }
   return {
-    facts: knowledge.data.verified_facts.join("\n"),
-    preferences: knowledge.data.goals.join("\n"),
+    ...("verified_facts" in parsed ? { facts: knowledge.data.verified_facts.join("\n") } : {}),
+    ...("goals" in parsed ? { preferences: knowledge.data.goals.join("\n") } : {}),
   };
 }

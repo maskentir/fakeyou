@@ -43,7 +43,9 @@ export function ImportPanel({ twinId }: { twinId: string }) {
           </Button>
         ) : null}
         <span role="status" className="label-tag empty:hidden">
-          {result && !open ? `Added ${result.added.length}` : ""}
+          {result && !open
+            ? `Added ${result.added.length}${result.skipped.length > 0 ? `, skipped ${result.skipped.length}` : ""}`
+            : ""}
         </span>
       </div>
       {result && !open ? (
@@ -66,7 +68,13 @@ export function ImportPanel({ twinId }: { twinId: string }) {
               </ul>
             </details>
           ) : null}
-          <Button size="sm" onClick={() => setResult(null)}>
+          <Button
+            size="sm"
+            onClick={() => {
+              setResult(null);
+              requestAnimationFrame(() => opener.current?.focus());
+            }}
+          >
             Done
           </Button>
         </div>
@@ -121,10 +129,20 @@ function ImportForm({
     setFileError(null);
     try {
       const fields = knowledgeFields(JSON.parse(await file.text()), twinId);
-      form.setValue("facts", fields.facts, { shouldDirty: true });
-      form.setValue("preferences", fields.preferences, { shouldDirty: true });
+      if (fields.facts !== undefined) {
+        form.setValue("facts", fields.facts, { shouldDirty: true });
+      }
+      if (fields.preferences !== undefined) {
+        form.setValue("preferences", fields.preferences, { shouldDirty: true });
+      }
     } catch (error) {
-      setFileError(error instanceof Error ? error.message : "That file could not be read.");
+      setFileError(
+        error instanceof SyntaxError
+          ? "That file is not valid JSON."
+          : error instanceof Error
+            ? error.message
+            : "That file could not be read.",
+      );
     }
   };
   return (
