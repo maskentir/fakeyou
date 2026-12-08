@@ -209,6 +209,19 @@ async def test_the_model_judge_reads_its_structured_output() -> None:
     assert sent["twin_names"] == ["Rani"]
     assert sent["owner_names"] == ["Rani"]
     assert sent["owner_names_note"].startswith("owner_names are the people")
+    assert set(sent) == {
+        "twin_names",
+        "owner_names",
+        "owner_names_note",
+        "twin_is_speaking",
+        "human_speakers",
+        "participants",
+        "presence",
+        "sole_human_responder",
+        "earlier",
+        "latest",
+        "latest_names_twin",
+    }
     assert sent["earlier"] == [{"speaker": "twin", "text": "Hi.", "by_twin": True}]
     assert sent["latest"] == {"speaker": "ayu", "text": "Rani, beta?"}
 
@@ -258,6 +271,8 @@ async def test_the_judge_payload_carries_presence_certainty() -> None:
         )
     )
     sent = json.loads(model.seen[-1][-1].text)
+    assert sent["owner_names"] == []
+    assert "owner_names_note" not in sent
     assert sent["human_speakers"] == ["ayu"]
     assert sent["participants"] == [{"ref": "p1", "shown_as": "ayu", "name_is": "claimed"}]
     assert sent["presence"] == {

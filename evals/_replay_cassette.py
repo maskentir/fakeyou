@@ -74,10 +74,11 @@ def _without_owner_listing(text: str) -> str:
         if names != parsed["twin_names"]:
             parsed["twin_names"] = names
             changed = True
-    for key in ("owner_names", "owner_names_note"):
-        if key in parsed:
-            del parsed[key]
-            changed = True
+    if set(parsed) <= JUDGE_WINDOW_KEYS | {"owner_names", "owner_names_note"}:
+        for key in ("owner_names", "owner_names_note"):
+            if key in parsed:
+                del parsed[key]
+                changed = True
     if not changed:
         return text
     return json.dumps(parsed, ensure_ascii=False)
