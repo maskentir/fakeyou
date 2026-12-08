@@ -22,9 +22,9 @@ same room, same owner) proved the twin's in-meeting conduct fails the product ba
   Gemini (ex-outlier), with the judge contributing ~2.2 s of it.
 
 Four parallel read-only audits (silence policy, reply content, identity, input
-quality; all findings file:line-pinned against `main@f9feeafb`) found the mechanisms.
-The ledger below is the complete handoff; severities are user-visible damage, not
-code smell.
+quality) found the mechanisms; every load-bearing claim below carries its
+file:line against `main@f9feeafb`. Severities are user-visible damage (P0/P1);
+P2 collects opportunistic cleanup of dead rules found along the way.
 
 ## Correction to the earlier latency report
 
@@ -81,26 +81,34 @@ final→first-audio medians stand (turn end is unaffected by the merge).
 ### P1 — input path makes the twin look slow and deaf
 
 12. Interim fan-out is structural (~5.6 judge calls per final): every interim runs
-    the full turn graph plus a prefetch; superseded prefetches are never
-    cancelled; a 4-slot semaphore with 4.0 s timeout means a final judgement can
-    queue behind stale work. Cost and latency driver at once.
-13. One serial voice lane: finals queue behind interim graph runs, exactly when
-    speech is densest.
-14. Provider confidence is dropped at the STT boundary; mishears ("fake you" →
-    profanity) get full treatment — reply, barge-in yield, or quoting.
+    the full turn graph plus a prefetch (`actor.py:1535-1568`,
+    `turn_graph.py:521-524,537-551`); superseded prefetches are never cancelled
+    (`turn_judge.py:393-400` only prunes done tasks); a 4-slot semaphore
+    (`turn_judge.py:39`) with 4.0 s timeout (`settings.py:422`) means a final
+    judgement can queue behind stale work. Cost and latency driver at once.
+13. One serial voice lane (`turn_feed.py:111-122`): finals queue behind interim
+    graph runs, exactly when speech is densest.
+14. Provider confidence is dropped at the STT boundary (`transcript.py:73-82`,
+    `muse.py:440-443` read only transcript+final); mishears get full treatment
+    — reply, barge-in yield, or quoting — with only a prompt sentence about
+    mishearing (`turn_judge.py:44`) as mitigation.
 15. Overlap-duplicate suppression eats legitimate repeats: a user repeating a
     question louder because the twin seemed deaf matches the suppression
     predicate exactly — a self-reinforcing deaf loop.
 
 ### P1 — gate overreach beyond the fallback
 
-16. `meta` with refs or any number is unsayable; voice/stance rules add header
-    traps for opinions; a shared 6-shingle with brief objectives kills echoes.
+16. `meta` with refs or any number is unsayable (`speech.py:234-235,266-267`);
+    voice/stance rules add header traps for opinions (`speech.py:222-230`);
+    a shared 6-shingle with brief objectives kills echoes (`speech.py:289-292`).
     Legitimate hedged answers die here.
-17. Opener fires only on evidence turns; other turns get dead air then the canned
-    line — structurally the worst turns for perceived latency.
-18. `others_speaking` pre-empts the judge with a 500 ms hangover; backchannel flag
-    kills even addressed replies.
+17. Opener fires only on evidence turns (`turn_graph.py:1260-1264`); other turns
+    get dead air then the canned line, with the cue firing at +2.0 s
+    (`thinking_cue.py:131-148`, `settings.py:411-412`) — structurally the worst
+    turns for perceived latency.
+18. `others_speaking` pre-empts the judge with a 500 ms hangover
+    (`participation_graph.py:184-186`, `voice_activity.py:30,212-216`);
+    backchannel flag kills even addressed replies (`participation_graph.py:90-91`).
 
 ### P2 — dead rules and contradictions (cleanup inside the slices)
 
@@ -123,9 +131,11 @@ final→first-audio medians stand (turn end is unaffected by the merge).
    an in-flight answer). The LLM judge keeps its role for genuinely ambiguous
    turns, but `stay_silent` on a deterministically-addressed turn is reviewable,
    not final.
-3. **Self-knowledge is a basis.** Identity, capability, and session-meta answers
-   cite the session/profile, not meeting evidence. The gate keeps full strength
-   for factual assertions, numbers, and third-party claims.
+3. **Self-knowledge is proposed as a basis, for the #389 decision.** The
+   recommended position: identity, capability, and session-meta answers cite the
+   session/profile, not meeting evidence, while the gate keeps full strength for
+   factual assertions, numbers, and third-party claims. Merging this note does
+   not decide #389; C-4 implements whatever #389 fixes.
 4. **The fallback is a last resort with a memory.** It varies, names what is
    missing, never repeats consecutively, and every blocked sentence is journaled
    for review. If the fallback fires twice in a row, that is itself a fault to
@@ -146,17 +156,20 @@ the web UI beyond what the slices need; proactive ambition (stays quota-gated).
 
 ## Acceptance criteria (all must hold in a live Meet, not just in tests)
 
-- Zero silent turns on exact-name addressing across a full session (deterministic
-  + judge paths), verified against journal `policy_decided`.
+- Zero unexplained silents on exact-name addressing across a full session
+  (deterministic + judge paths), counted over finals and excluding correct
+  holds mid-barge or on an in-flight duplicate answer; verified against journal
+  `policy_decided`.
 - Zero verbatim fallback repeats within a meeting; every fallback names what is
   missing; every blocked sentence appears in the journal.
 - Identity questions answered from self-knowledge; session-meta answered from
   session state; no evidence quotes demanded where none can exist.
 - Judge calls per final bounded (target: p95 ≤ 2); no final judgement older than
   its own turn's deadline because of queueing; superseded prefetches cancelled.
-- Turn-end→first-audio p95 reported per session with the provider, model, and
-  judge/reply/synthesis split that produced it; no turn may silently exceed the
-  session's stated budget without a journaled reason.
+- Turn-end→first-audio p50/p95 reported per session against
+  `session_targets.json` (targets, not guarantees) with the provider, model, and
+  judge/reply/synthesis split that produced it; regressions versus the session's
+  own baseline open follow-ups instead of passing silently.
 - The twin's roster name, self-introduction, and the names it answers to are
   provably the same set in a pre-join check.
 
@@ -165,20 +178,24 @@ the web UI beyond what the slices need; proactive ambition (stays quota-gated).
 ### C-1. One identity, heard everywhere
 Alias set = session name + persona display name + owner name + wake words,
 normalized once, used by roster default, judge prompt, deterministic gates,
-moments, STT bias, and ingestion coreference. Validation rejects silent
-divergence. Closes [#387](https://github.com/maskentir/fakeyou/issues/387)
-(criteria 2, 3 except the eval part).
+moments, STT bias, and live-transcript speaker attribution (not Graphiti memory
+ingestion, which stays out of scope). Validation rejects silent divergence.
+Closes [#387](https://github.com/maskentir/fakeyou/issues/387): addressing by any
+of its own names gets a reply, provable in the journal.
 
-### C-2. Fallback with a memory + self-knowledge basis
-Varying, specific fallback that never repeats consecutively; `self` basis slot
-for identity/capability/session-meta with journaled blocked content.
+### C-2. Fallback with a memory
+Varying, specific fallback that never repeats consecutively, with every blocked
+sentence journaled for review. No gate semantics change here: which acts may
+pass without citations is the #389 decision, implemented in C-4.
 Closes [#388](https://github.com/maskentir/fakeyou/issues/388).
 
 ### C-3. Judge economy + input correctness
 Turn reset on transcript-finals, provider-confidence plumbing with a low-confidence
 final gate, prefetch throttle + cancellation, serial-lane relief for finals.
-Re-measures the interim→final metric honestly. Feeds the [#390](https://github.com/maskentir/fakeyou/issues/390)
-eval with real numbers.
+Re-measures the interim→final metric honestly. Runs the recorded-transcript
+judge comparison for both providers and files the verdict on
+[#390](https://github.com/maskentir/fakeyou/issues/390); C-3 is done only when that
+eval is filed.
 
 ### C-4. Gate taxonomy (needs the #389 decision first)
 Implements whatever the [#389](https://github.com/maskentir/fakeyou/issues/389)
@@ -194,8 +211,10 @@ holds; surprises become follow-up issues.
 ## Approval requested
 
 Merging this note approves: the one-identity rule with a shared normalizer; the
-deterministic-override principle for confident exact addressing; self-knowledge
-as a gate basis; the non-repeating, journaled fallback; judge work budgeting;
-and the slice order C-1 → C-2 → C-3, then C-4 after #389 is decided, then C-5.
+deterministic-override principle for confident exact addressing (bounded as in
+Principle 2); the non-repeating, journaled fallback; judge work budgeting; and
+the slice order C-1 → C-2 → C-3, then C-4 after #389 is decided, then C-5. It
+does not decide #389; Principle 3 records the recommended position for that
+decision.
 Anything beyond conduct — memory, publication, providers, proactive autonomy —
 needs its own issue and decision.
