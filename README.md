@@ -43,7 +43,7 @@ approval.
 
 | Capability | What the code does today |
 | --- | --- |
-| **Attends** | Joins Google Meet through CloakBrowser as a named guest, raises and lowers its hand, and posts to chat; with calendar auto-join on, it also joins accepted calendar events on its own |
+| **Attends** | Joins Google Meet through CloakBrowser as a named guest, raises and lowers its hand, and posts to chat; with calendar auto-join on, it also joins its calendar events on its own |
 | **Listens** | Streams speech-to-text with speaker diarization (Muse) and removes the twin's own playback from the transcript |
 | **Judges** | A turn judge decides, for every line, whether it is meant for the twin and whether the twin should answer |
 | **Speaks** | Streams the reply sentence by sentence through Cartesia, MiniMax, ElevenLabs or OpenAI voices, and stops when someone talks over it |
@@ -58,8 +58,10 @@ debriefs, decisions, the owner model and daily usage against its limits.
 
 Experimental: perception of the shared screen, chat and meeting signals, voiceprint
 enrollment (off by default), verified-name calibration, and machine-suggested
-decision lineage for owner review (off unless `FAKEYOU_LINEAGE__ENABLED` is set).
-Speaking proactively about what the twin sees is not enabled.
+decision lineage for owner review. Lineage suggestions default off in code; the
+shipped `.env.example` turns them on by the owner's decision, and every suggestion
+stays pending until the owner reviews it. Speaking proactively about what the twin
+sees is not enabled.
 
 ## Architecture
 
@@ -82,7 +84,7 @@ own resource budget, so a slow debrief cannot affect a live meeting.
 | PostgreSQL | Accounts, twins, tokens, calendar connections, sessions, jobs and owner model revisions |
 | Neo4j + Graphiti | Memory graph per owner and twin |
 | Meeting records | Transcript record, debrief and decision lineage per meeting; record and journal segments sync to object storage so a replacement worker can resume |
-| RustFS | S3-compatible storage for session segments and audio |
+| RustFS | S3-compatible storage for session record and journal segments |
 | Embeddings | Local text-embeddings inference service |
 
 <img src="assets/readme/lifecycle.svg" width="100%" alt="One meeting, start to memory: during the call worker-sessions joins, listens, judges and speaks; after the call background workers keep the record, ingest it, write a debrief and extract decision claims; the memory is recalled in the next meeting.">
@@ -321,9 +323,10 @@ touch the migration path, the local filesystem or a local ONNX model.
   revision ([`src/fakeyou/debrief/lineage.py`](src/fakeyou/debrief/lineage.py)).
 - **Offline evaluation before models.** Decision lineage classification was measured
   against a curated offline benchmark first; the full end-to-end pilot missed its
-  pre-registered supersession-precision gate by one prediction (0.889 against 0.90),
-  so machine suggestions stay behind `FAKEYOU_LINEAGE__ENABLED`, off by default,
-  until a held-out run passes
+  pre-registered supersession-precision gate by one prediction (0.889 against 0.90).
+  The owner chose to enable machine suggestions in the shipped example config
+  anyway; a suggestion never takes effect until the owner reviews it, and the
+  held-out gate remains unpassed
   ([pilot postmortem](docs/reports/2026-12-06-dm2b-pilot-5-postmortem.md)).
 
 ## Project direction
@@ -340,8 +343,9 @@ trustworthy history of what a team decided, by whom and on what evidence.
   and one Kubernetes Job per session that a replacement worker can resume.
 - **Evaluating:** classifying relationships between decisions with a model. The
   classifier has been run end to end against the development benchmark and missed
-  its pre-registered gate by one prediction; it ships disabled and needs a held-out
-  run before any environment turns it on.
+  its pre-registered gate by one prediction. The shipped example config enables it
+  by the owner's decision regardless; every suggestion stays pending until the
+  owner reviews it, and the held-out gate remains unpassed.
 - **Ambition, not commitment:** decision intelligence across meetings, an engineering
   chief of staff, and clear boundaries for when the twin may speak for its owner.
 

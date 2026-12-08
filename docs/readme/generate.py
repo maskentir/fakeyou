@@ -710,7 +710,7 @@ def architecture() -> None:
         ("ingestion", ["record to", "memory graph"], PAPER),
         ("debrief", ["debrief +", "claims"], PAPER),
         ("reembed", ["memory graph", "embeddings"], PAPER),
-        ("lineage", ["suggestions,", "off by default"], PAPER),
+        ("lineage", ["suggestions,", "owner-reviewed"], PAPER),
         ("sessions", ["browser, audio,", "judge and voice"], RED),
     )
     for index, (title, rows, fill) in enumerate(workers):
@@ -729,7 +729,7 @@ def architecture() -> None:
         ("PostgreSQL", ["sessions, jobs,", "owner model"], SHADE),
         ("Neo4j", ["Graphiti", "memory graph"], SHADE),
         ("Records", ["transcript,", "debrief, lineage"], SHADE),
-        ("RustFS", ["S3 session +", "audio segments"], SHADE),
+        ("RustFS", ["S3 session", "segments"], SHADE),
         ("Embeddings", ["local", "inference"], LIME),
     )
     for index, (title, rows, fill) in enumerate(stores):
@@ -749,7 +749,8 @@ def architecture() -> None:
         (width, height),
         "Fakeyou architecture. An operator uses the web app, fakeyou CLI or any HTTP client over HTTPS and follows the api event stream. Inside "
         "your infrastructure the api serves the web UI and REST API; background jobs and session state live in PostgreSQL and live session events "
-        "stream over Redis to five worker roles. The sessions role runs the browser, audio, turn judge and voice and joins Google Meet as a named "
+        "stream from the workers over Redis to the api. Five long-lived worker roles are shown; under Kubernetes a sixth, launcher, starts the "
+        "sessions role as one Job per meeting. The sessions role runs the browser, audio, turn judge and voice and joins Google Meet as a named "
         "guest; ingestion turns the meeting record into memory graph episodes; debrief writes debriefs and decision claims; reembed refreshes memory "
         "graph embeddings; lineage suggests decision relationships for owner review while enabled. The api and workers share PostgreSQL, Neo4j with "
         "Graphiti, the meeting records, RustFS object storage and a local embeddings service. The workers call the speech-to-text, voice, reply and "
