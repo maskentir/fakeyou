@@ -1,12 +1,12 @@
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
-from itertools import groupby
+from collections.abc import Callable, Iterator, Sequence
+from dataclasses import dataclass, field
+from itertools import cycle, groupby
 from typing import Literal, NamedTuple, TypedDict, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from fakeyou.config.settings import DEFAULTS
-from fakeyou.conversation.state_speech import locale_of, speech_line
+from fakeyou.conversation.state_speech import FallbackKind, fallback_lines, locale_of
 from fakeyou.foundation.language import SpokenLanguage
 from fakeyou.foundation.sentences import split_sentences
 from fakeyou.session.speech import (
@@ -166,7 +166,42 @@ class PlanRead:
 
 
 PlanHandler = Callable[[PlanRead], None]
-GateHandler = Callable[[SpeechVerdict, ClaimHeader | None], None]
+GateHandler = Callable[[SpeechVerdict, ClaimHeader | None, str | None], None]
+FallbackHandler = Callable[[FallbackKind, str], None]
+NO_SOURCE_VERDICTS: frozenset[SpeechVerdict] = frozenset(
+    {
+        "unbased_claim",
+        "basis_mismatch",
+        "unknown_citation",
+        "not_speakable",
+        "question_without_basis",
+        "opinion_without_position",
+        "invented_number",
+    }
+)
+
+
+@dataclass(slots=True)
+class FallbackMemory:
+    _rotation: dict[tuple[str, FallbackKind], Iterator[str]] = field(
+        default_factory=dict, repr=False
+    )
+    _last: dict[str, str] = field(default_factory=dict, repr=False)
+
+    def next(self, kind: FallbackKind, locale: str) -> str:
+        lines = fallback_lines(kind, locale)
+        key = (locale, kind)
+        rotation = self._rotation.get(key)
+        if rotation is None:
+            rotation = cycle(lines)
+            self._rotation[key] = rotation
+        line = next(rotation)
+        for _ in range(len(lines) - 1):
+            if line != self._last.get(locale):
+                break
+            line = next(rotation)
+        self._last[locale] = line
+        return line
 
 
 @dataclass(frozen=True, slots=True)
@@ -176,6 +211,7 @@ class ReplyHandlers:
     on_language: Callable[[str], None] | None = None
     on_gate: GateHandler | None = None
     on_sentence: Callable[[int, str, bool], None] | None = None
+    on_fallback: FallbackHandler | None = None
 
 
 class ReplyPlanner:
@@ -186,6 +222,7 @@ class ReplyPlanner:
         language: str,
         handlers: ReplyHandlers | None = None,
         speech_gate: SpeechGate | None = None,
+        fallback_memory: FallbackMemory | None = None,
     ) -> None:
         self._max_sentences = max_sentences
         self._language = language
@@ -195,7 +232,9 @@ class ReplyPlanner:
         self._on_language = resolved.on_language
         self._on_gate = resolved.on_gate
         self._on_sentence = resolved.on_sentence
+        self._on_fallback = resolved.on_fallback
         self._gate = speech_gate
+        self._fallback_memory = fallback_memory if fallback_memory is not None else FallbackMemory()
         self._claims: list[ClaimHeader] = []
         self._says: list[str] = []
         self._review: set[int] = set()
@@ -237,7 +276,7 @@ class ReplyPlanner:
         return self._release_review(claim)
 
     def refuse(self, claim: int) -> None:
-        self._block("critic_refused", self.claim_header(claim))
+        self._block("critic_refused", self.claim_header(claim), self.claim_say(claim) or None)
 
     @property
     def blocked(self) -> SpeechVerdict | None:
@@ -289,7 +328,7 @@ class ReplyPlanner:
         if self._gate is not None:
             verdict = self._judge(self._gate, sentence, claim)
             if verdict != "pass":
-                self._block(verdict, self.claim_header(claim))
+                self._block(verdict, self.claim_header(claim), sentence)
                 return []
         if claim in self._review:
             self._review_pieces.setdefault(claim, []).append(SpeechPiece(claim, sentence))
@@ -380,25 +419,34 @@ class ReplyPlanner:
             return verdict
         return check_sentence(sentence, header, gate.book)
 
-    def _block(self, verdict: SpeechVerdict, claim: ClaimHeader | None) -> None:
+    def _block(
+        self, verdict: SpeechVerdict, claim: ClaimHeader | None, sentence: str | None = None
+    ) -> None:
         if self._blocked is not None:
             return
         self._blocked = verdict
         self._waiting = []
         if self._on_gate is not None:
-            self._on_gate(verdict, claim)
+            self._on_gate(verdict, claim, sentence)
 
     def _fallback(self) -> list[str]:
         gate, locale = self._gate, locale_of(self.language)
         if self._blocked is None or self._spoken or self.silent or gate is None or locale is None:
             return []
+        kind: FallbackKind
         if self._blocked == "owner_commitment":
-            self._spoken += 1
-            return [speech_line("owner_commitment", locale)]
-        if gate.proactive:
+            kind = "owner_commitment"
+        elif gate.proactive:
             return []
+        elif self._blocked in NO_SOURCE_VERDICTS:
+            kind = "no_source"
+        else:
+            kind = "unsure"
+        line = self._fallback_memory.next(kind, locale)
         self._spoken += 1
-        return [speech_line("unsure", locale)]
+        if self._on_fallback is not None:
+            self._on_fallback(kind, line)
+        return [line]
 
     def _release(self, *, final: bool) -> list[SpeechPiece]:
         if self._structured is None:

@@ -74,7 +74,7 @@ def test_a_cited_owner_fact_is_spoken() -> None:
 
 def test_an_uncited_number_is_replaced_by_an_honest_unknown() -> None:
     assert say("The beta launches on 3 November.", gate()) == (
-        "I'm not sure about that, so I'd rather not guess."
+        "I don't have anything I can point to that answers that, so I won't guess."
     )
 
 
@@ -87,14 +87,14 @@ def test_brief_facts_need_the_explain_permission() -> None:
 
     assert say(text, gate(), refs=["demo-date"]) == text
     assert say(text, gate(permissions=frozenset()), refs=["demo-date"]) == (
-        "I'm not sure about that, so I'd rather not guess."
+        "I don't have anything I can point to that answers that, so I won't guess."
     )
 
 
 def test_a_brief_only_meeting_cannot_speak_owner_facts() -> None:
     assert say(
         "The beta launches on 14 October.", gate(persona_knowledge=False), refs=["om-beta"]
-    ) == ("I'm not sure about that, so I'd rather not guess.")
+    ) == ("I don't have anything I can point to that answers that, so I won't guess.")
 
 
 def test_a_room_speakable_owner_model_item_can_be_cited() -> None:
@@ -110,7 +110,7 @@ def test_an_owner_only_owner_model_item_is_never_spoken() -> None:
     assert check_claim(owner_claim("om-salary"), book) == "not_speakable"
     assert check_claim(owner_claim("om-ship"), book) == "pass"
     assert say(text, gate(), refs=["om-salary"]) == (
-        "I'm not sure about that, so I'd rather not guess."
+        "I don't have anything I can point to that answers that, so I won't guess."
     )
 
 
@@ -119,7 +119,7 @@ def test_a_brief_only_meeting_cannot_speak_owner_model_items() -> None:
         "Rani wants to ship after the load test passes.",
         gate(persona_knowledge=False),
         refs=["om-ship"],
-    ) == ("I'm not sure about that, so I'd rather not guess.")
+    ) == ("I don't have anything I can point to that answers that, so I won't guess.")
 
 
 def test_only_room_speakable_owner_model_items_are_contribution_sources() -> None:
@@ -172,7 +172,7 @@ def test_an_objective_grounds_a_question_but_is_never_stated() -> None:
     unpermitted = gate(proactive=True, permissions=frozenset())
     assert say(asking, unpermitted, ["blockers"], act="question") == ""
     assert say("Nothing is blocking the kickoff.", gate(), ["blockers"]) == (
-        "I'm not sure about that, so I'd rather not guess."
+        "I don't have anything I can point to that answers that, so I won't guess."
     )
 
 
@@ -217,7 +217,9 @@ def test_recalled_memory_can_be_cited_after_it_was_prefetched() -> None:
     said = recall(text, gate(memory=evidence.memory()), "mem-7")
 
     assert said == text
-    assert recall(text, gate(), "mem-7") == ("I'm not sure about that, so I'd rather not guess.")
+    assert recall(text, gate(), "mem-7") == (
+        "I don't have anything I can point to that answers that, so I won't guess."
+    )
 
 
 def test_plain_text_is_gated_like_a_plan_without_citations() -> None:
@@ -249,7 +251,10 @@ def test_a_cited_source_time_may_be_spoken() -> None:
     text = "In the meeting on 1 October at 03:00, a participant said the venue is Jakarta."
 
     assert recall(text, dated_gate, "edge-0") == text
-    assert say(text, gate(), refs=[]) == "I'm not sure about that, so I'd rather not guess."
+    assert (
+        say(text, gate(), refs=[])
+        == "I don't have anything I can point to that answers that, so I won't guess."
+    )
     owner_gate = SpeechGate(
         lambda: fact_book(
             BookSource(
@@ -281,7 +286,7 @@ def test_a_time_from_an_uncited_source_is_still_invented() -> None:
     text = "On 1 October the budget was opened."
 
     assert recall(text, gate(memory=evidence.memory()), "edge-1") == (
-        "I'm not sure about that, so I'd rather not guess."
+        "I don't have anything I can point to that answers that, so I won't guess."
     )
 
 
@@ -296,7 +301,7 @@ def test_a_number_is_grounded_only_by_the_refs_of_its_own_claim() -> None:
     )
 
     assert planned_reply(reply, max_sentences=2, language="en", speech_gate=gate()).text == (
-        "I'm not sure about that, so I'd rather not guess."
+        "I don't have anything I can point to that answers that, so I won't guess."
     )
     assert planned_reply(
         grounded_in_order, max_sentences=2, language="en", speech_gate=gate()
@@ -317,16 +322,19 @@ def test_a_screen_claim_citing_the_screen_it_reads_is_spoken() -> None:
     text = "Row 42 shows Q3 revenue of 4.2 million."
 
     assert read_screen(text, gate(screens=SCREEN_FACTS)) == text
-    assert read_screen(text, gate()) == "I'm not sure about that, so I'd rather not guess."
+    assert (
+        read_screen(text, gate())
+        == "I don't have anything I can point to that answers that, so I won't guess."
+    )
 
 
 def test_a_screen_number_must_come_from_the_cited_screen() -> None:
     assert read_screen("Row 42 shows Q3 revenue of 9.9 million.", gate(screens=SCREEN_FACTS)) == (
-        "I'm not sure about that, so I'd rather not guess."
+        "I don't have anything I can point to that answers that, so I won't guess."
     )
     assert read_screen(
         "The Pro plan is 299 per month.", gate(screens=SCREEN_FACTS), ref="screen#1"
-    ) == ("I'm not sure about that, so I'd rather not guess.")
+    ) == ("I don't have anything I can point to that answers that, so I won't guess.")
 
 
 def test_screen_entries_carry_the_presenter() -> None:
