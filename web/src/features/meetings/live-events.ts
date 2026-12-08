@@ -5,6 +5,7 @@ import { listSessionsQueryKey, readSessionQueryKey } from "@/api/@tanstack/react
 export const SESSION_EVENTS = ["phase_changed", "session_ended", "fault"] as const;
 export const LIVE_REFRESH_MS = 10_000;
 const MAX_LIVE_LINES = 300;
+const MAX_SEEN_EVENTS = 2000;
 
 export type LiveLine = {
   key: string;
@@ -89,6 +90,9 @@ export function useSessionEvents(meetingId: string, enabled: boolean): LiveTrans
       if (seen.current.has(key)) {
         return false;
       }
+      if (seen.current.size >= MAX_SEEN_EVENTS) {
+        seen.current = new Set([...seen.current].slice(-MAX_SEEN_EVENTS / 2));
+      }
       seen.current.add(key);
       return true;
     };
@@ -98,7 +102,8 @@ export function useSessionEvents(meetingId: string, enabled: boolean): LiveTrans
       if (fields === null || text === null) {
         return;
       }
-      const key = event.lastEventId || textField(fields, "transcript_id");
+      const transcriptId = textField(fields, "transcript_id");
+      const key = transcriptId === null ? event.lastEventId : `final:${transcriptId}`;
       if (!firstSeen(key === "" ? null : key)) {
         return;
       }
@@ -137,13 +142,19 @@ export function useSessionEvents(meetingId: string, enabled: boolean): LiveTrans
         }),
       );
     });
-    source.addEventListener("session_ended", () => source.close());
+    source.addEventListener("session_ended", () => {
+      setTwinSpeaking(false);
+      source.close();
+    });
     source.onerror = () => {
       if (source.readyState === EventSource.CLOSED) {
         refresh();
       }
     };
-    return () => source.close();
+    return () => {
+      source.close();
+      setTwinSpeaking(false);
+    };
   }, [meetingId, enabled, queryClient]);
   return { lines, twinSpeaking };
 }

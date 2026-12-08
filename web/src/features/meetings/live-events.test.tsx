@@ -107,7 +107,13 @@ describe("useSessionEvents", () => {
 
     expect(hook.result.current.twinSpeaking).toBe(false);
     expect(hook.result.current.lines).toEqual([
-      { key: "10-0", speaker: "Harun", text: "When does beta ship?", twin: false, group: null },
+      {
+        key: "final:final-1",
+        speaker: "Harun",
+        text: "When does beta ship?",
+        twin: false,
+        group: null,
+      },
       {
         key: "12-0",
         speaker: "Your twin",
@@ -116,6 +122,27 @@ describe("useSessionEvents", () => {
         group: "final-1",
       },
     ]);
+  });
+
+  it("stops calling the twin speaking when the session ends and dedupes finals by transcript", () => {
+    const { hook, source } = watch("cal_2", true);
+    const stream = source();
+    if (stream === undefined) {
+      throw new Error("no stream opened");
+    }
+    const final = JSON.stringify({
+      transcript_id: "final-1",
+      participant_id: "speaker-a",
+      text: "Again?",
+    });
+    act(() => stream.emit("transcript.final", final, "10-0"));
+    act(() => stream.emit("transcript.final", final, "11-0"));
+    act(() => stream.emit("twin.speech_started", "{}", "12-0"));
+    expect(hook.result.current.twinSpeaking).toBe(true);
+    act(() => stream.emit("session_ended", "{}", "13-0"));
+
+    expect(hook.result.current.lines).toHaveLength(1);
+    expect(hook.result.current.twinSpeaking).toBe(false);
   });
 
   it("labels speakers the way the server names them", () => {

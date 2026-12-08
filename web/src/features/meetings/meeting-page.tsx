@@ -101,9 +101,7 @@ function StatusPanel({
           {stopping ? "Stopping" : phaseLabel(session.phase)}
         </p>
         {twinSpeaking ? (
-          <p aria-live="polite" className="font-mono text-xs font-bold uppercase">
-            Twin is speaking
-          </p>
+          <p className="font-mono text-xs font-bold uppercase">Twin is speaking</p>
         ) : null}
         {ending ? <p className="font-bold">{ending}</p> : null}
         {failed ? (
@@ -141,12 +139,15 @@ function LiveTranscriptPanel({
   live: boolean;
 }) {
   const scroller = useRef<HTMLDivElement | null>(null);
+  const stickToBottom = useRef(true);
+  const last = lines.at(-1);
+  const lastSignal = last === undefined ? "" : `${last.key}:${last.text}`;
   useEffect(() => {
     const element = scroller.current;
-    if (element !== null && lines.length > 0) {
+    if (element !== null && lastSignal !== "" && stickToBottom.current) {
       element.scrollTop = element.scrollHeight;
     }
-  }, [lines.length]);
+  }, [lastSignal]);
   return (
     <Panel title="Live transcript" tag={live ? "As it happens" : "From while you watched"}>
       {speaking ? (
@@ -164,8 +165,12 @@ function LiveTranscriptPanel({
           ref={scroller}
           role="log"
           aria-label="Live transcript"
-          aria-live="polite"
           className="max-h-96 space-y-3 overflow-y-auto pr-1"
+          onScroll={(event) => {
+            const element = event.currentTarget;
+            stickToBottom.current =
+              element.scrollHeight - element.scrollTop - element.clientHeight < 180;
+          }}
         >
           {lines.map((line) => (
             <article

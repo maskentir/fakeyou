@@ -543,6 +543,14 @@ async def test_live_transcript_and_twin_speech_reach_the_event_stream_in_order(
         )
 
     monkeypatch.setattr("fakeyou.worker.consumer.run_join_session", live_join)
+    publish_event = harness.transport.publish_event
+
+    async def slow_twin_publish(meeting_id: str, fields: Any) -> str:
+        if str(fields["type"]).startswith("twin."):
+            await asyncio.sleep(0.2)
+        return await publish_event(meeting_id, fields)
+
+    monkeypatch.setattr(harness.transport, "publish_event", slow_twin_publish)
     await harness.enqueue("m-1", "join")
     await harness.consumer.run_once()
     await harness.consumer.wait_session()

@@ -223,7 +223,8 @@ class WorkerConsumer:
         self._objects = deps.objects
         self._segments: SegmentSync | None = None
         self._trace_id: str | None = None
-        self._live_tail: asyncio.Task[None] | None = None
+        self._live_queue: asyncio.Queue[tuple[str, dict[str, str | None]] | None] | None = None
+        self._live_task: asyncio.Task[None] | None = None
 
     @property
     def session_task(self) -> asyncio.Task[None] | None:
@@ -359,7 +360,8 @@ class WorkerConsumer:
         session_settings = apply_role_overrides(self._settings, overrides)
         self._active = meeting_id
         self._trace_id = snapshot.trace_id
-        self._live_tail = None
+        self._live_queue = asyncio.Queue()
+        self._live_task = asyncio.create_task(self._drain_live(meeting_id, self._live_queue))
         self._wiring_stop = None
         self._stop_requested = False
         self._stop_seen = False
@@ -385,11 +387,11 @@ class WorkerConsumer:
         self, claim: _Claim, phase: PublicPhase, reason: TerminalReason, detail: str
     ) -> None:
         writer = StatusWriter(self._status, claim.meeting_id, attempt_id=claim.attempt_id)
+        await self._flush_live()
         await writer.write(phase, terminal_reason=reason, detail=detail)
         await writer.close()
         if writer.persisted != phase:
             return
-        await self._flush_live()
         await self._publish(
             claim.meeting_id, "session_ended", {"phase": phase, "terminal_reason": reason}
         )
@@ -495,10 +497,7 @@ class WorkerConsumer:
             watcher.cancel()
             pusher.cancel()
             await asyncio.gather(watcher, pusher, return_exceptions=True)
-            if self._lease_lost:
-                self._drop_live()
-            else:
-                await self._flush_live()
+            await self._close_live()
             await self._flush_segments(meeting_id)
             self._forget(meeting_id)
             writer, self._writer = self._writer, None
@@ -527,8 +526,8 @@ class WorkerConsumer:
             error_type=error_type,
             detail=detail,
         )
-        await self._apply_phase("failed", "infra_failure", detail)
         await self._flush_live()
+        await self._apply_phase("failed", "infra_failure", detail)
         await self._publish(
             meeting_id,
             "session_ended",
@@ -538,10 +537,11 @@ class WorkerConsumer:
 
     async def _settle(self, meeting_id: str, outcome: JoinOutcome) -> None:
         session = outcome.session
+        if session.phase in TERMINAL_PHASES:
+            await self._flush_live()
         await self._apply_phase(session.phase, session.terminal_reason, session.detail or None)
         if session.phase not in TERMINAL_PHASES:
             return
-        await self._flush_live()
         await self._publish(
             meeting_id,
             "session_ended",
@@ -606,58 +606,68 @@ class WorkerConsumer:
             {"phase": status.phase, "terminal_reason": status.terminal_reason},
         )
 
-    async def _publish_transcript_final(self, meeting_id: str, event: TranscriptEvent) -> None:
-        if self._active != meeting_id or self._lease_lost:
+    def _queue_live(self, meeting_id: str, event_type: str, fields: dict[str, str | None]) -> None:
+        queue = self._live_queue
+        if queue is None or self._active != meeting_id or self._lease_lost:
             return
-        fields: dict[str, str | None] = {
-            "transcript_id": event.id,
-            "participant_id": event.participant_id,
-            "speaker": speaker_name(event.participant_id, event.display_claim),
-            "text": event.text,
-            "spoken_at": event.timestamp,
-            "source": event.source,
-        }
-        _published, error = await capture_error(
-            partial(self._publish, meeting_id, "transcript.final", fields)
+        queue.put_nowait((event_type, fields))
+
+    async def _drain_live(
+        self,
+        meeting_id: str,
+        queue: asyncio.Queue[tuple[str, dict[str, str | None]] | None],
+    ) -> None:
+        while True:
+            item = await queue.get()
+            try:
+                if item is None:
+                    return
+                event_type, fields = item
+                if self._active != meeting_id or self._lease_lost:
+                    continue
+                _published, error = await capture_error(
+                    partial(self._publish, meeting_id, event_type, fields)
+                )
+                if error is not None:
+                    logger.warning(
+                        "publishing %s for meeting %s failed: %s", event_type, meeting_id, error
+                    )
+            finally:
+                queue.task_done()
+
+    async def _publish_transcript_final(self, meeting_id: str, event: TranscriptEvent) -> None:
+        self._queue_live(
+            meeting_id,
+            "transcript.final",
+            {
+                "transcript_id": event.id,
+                "participant_id": event.participant_id,
+                "speaker": speaker_name(event.participant_id, event.display_claim),
+                "text": event.text,
+                "spoken_at": event.timestamp,
+                "source": event.source,
+            },
         )
-        if error is not None:
-            logger.warning(
-                "publishing a live transcript final for meeting %s failed: %s", meeting_id, error
-            )
 
     def _queue_twin_speech(self, meeting_id: str, event: PlaybackEvent) -> None:
-        if self._active != meeting_id or self._lease_lost:
-            return
         mapped = _twin_speech_fields(event)
-        if mapped is None:
-            return
-        event_type, fields = mapped
-        previous = self._live_tail
-
-        async def publish() -> None:
-            if previous is not None:
-                await asyncio.gather(previous, return_exceptions=True)
-            if self._active != meeting_id or self._lease_lost:
-                return
-            _published, error = await capture_error(
-                partial(self._publish, meeting_id, event_type, fields)
-            )
-            if error is not None:
-                logger.warning(
-                    "publishing %s for meeting %s failed: %s", event_type, meeting_id, error
-                )
-
-        self._live_tail = asyncio.create_task(publish())
+        if mapped is not None:
+            self._queue_live(meeting_id, mapped[0], mapped[1])
 
     async def _flush_live(self) -> None:
-        tail, self._live_tail = self._live_tail, None
-        if tail is not None:
-            await asyncio.gather(tail, return_exceptions=True)
+        queue = self._live_queue
+        if queue is not None:
+            await queue.join()
 
-    def _drop_live(self) -> None:
-        tail, self._live_tail = self._live_tail, None
-        if tail is not None:
-            tail.cancel()
+    async def _close_live(self) -> None:
+        queue, self._live_queue = self._live_queue, None
+        task, self._live_task = self._live_task, None
+        if queue is not None and task is not None:
+            if self._lease_lost:
+                task.cancel()
+            else:
+                queue.put_nowait(None)
+            await asyncio.gather(task, return_exceptions=True)
 
     async def _publish(
         self, meeting_id: str, event_type: str, fields: Mapping[str, str | None]
@@ -698,18 +708,21 @@ def _twin_speech_fields(event: PlaybackEvent) -> tuple[str, dict[str, str | None
     if event.kind == "playback_started":
         return "twin.speech_started", fields
     if event.kind == "playback_finished":
-        written = event.receipt is None or event.receipt.local_audio_written
-        return "twin.speech_finished", {
-            **fields,
-            "text": (event.heard or event.text) if written and not event.cue else None,
-        }
-    if event.kind == "playback_dropped":
         written = event.receipt is not None and event.receipt.local_audio_written
         return "twin.speech_finished", {
             **fields,
-            "interrupted": "true",
-            "text": (event.heard or event.text) if written and not event.cue else None,
+            "text": event.text if written and not event.cue else None,
         }
+    if event.kind == "playback_dropped":
+        written = event.receipt is not None and event.receipt.local_audio_written
+        heard = event.heard
+        if not written or event.cue:
+            text = None
+        elif heard is None or heard == " ".join(event.text.split()):
+            text = event.text
+        else:
+            text = heard or None
+        return "twin.speech_finished", {**fields, "interrupted": "true", "text": text}
     if event.kind == "playback_failed":
         return "twin.speech_finished", {**fields, "failed": "true"}
     return None
