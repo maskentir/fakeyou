@@ -60,17 +60,20 @@ describe("useSessionEvents", () => {
   });
 
   it("refreshes once more when the browser gives up on the stream", () => {
-    const { invalidate, source } = watch("cal_2", true);
+    const { hook, invalidate, source } = watch("cal_2", true);
     const stream = source();
     if (stream === undefined) {
       throw new Error("no stream opened");
     }
 
-    stream.onerror?.();
+    act(() => stream.emit("twin.speech_started"));
+    act(() => stream.onerror?.());
+    expect(hook.result.current.twinSpeaking).toBe(true);
     stream.readyState = FakeEventSource.CLOSED;
-    stream.onerror?.();
+    act(() => stream.onerror?.());
 
     expect(invalidate).toHaveBeenCalledTimes(2);
+    expect(hook.result.current.twinSpeaking).toBe(false);
   });
 
   it("collects transcript finals and twin speech, merging one reply's sentences", () => {

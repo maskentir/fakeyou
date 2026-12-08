@@ -148,6 +148,7 @@ export function useSessionEvents(meetingId: string, enabled: boolean): LiveTrans
     });
     source.onerror = () => {
       if (source.readyState === EventSource.CLOSED) {
+        setTwinSpeaking(false);
         refresh();
       }
     };
