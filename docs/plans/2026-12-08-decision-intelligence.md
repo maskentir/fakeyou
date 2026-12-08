@@ -272,7 +272,8 @@ for malformed stored links. The digest response shape does not change.
 - Records render through a thin wrapper that adds the age badge and any
   "may be replaced by" annotation above the existing `DecisionCard`, grouped by
   the bucket subtotals the API returns. Relations render through the digest
-  strip's row, extracted into a shared component as part of the replacement.
+  strip's row layout through a shared RelationRow component used by all three
+  relation sections; the strip itself is deleted with the replacement.
 - Coverage renders before the sections: record incompleteness by count and
   meeting, and the standing relation-coverage note that links only cover
   compared pairs inside the generation window. Pending items link to the later

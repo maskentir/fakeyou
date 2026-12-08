@@ -27,6 +27,7 @@ from fakeyou.debrief.decision_intelligence import (
     LinkReview,
     RecordSection,
     RelationSection,
+    SidecarCoverage,
     build_intelligence,
 )
 from fakeyou.debrief.lineage import (
@@ -897,10 +898,29 @@ class RecordsCoverageView(BaseModel):
     complete: bool
 
 
+class RelationSidecarView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    meeting_id: str
+    twin_id: str
+    curated: LineageAvailability
+    suggestions: LineageAvailability
+
+    @classmethod
+    def of(cls, coverage: SidecarCoverage) -> "RelationSidecarView":
+        return cls(
+            meeting_id=coverage.meeting_id,
+            twin_id=coverage.twin_id,
+            curated=coverage.curated,
+            suggestions=coverage.suggestions,
+        )
+
+
 class RelationsCoverageView(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     meetings: int
+    sidecars: tuple[RelationSidecarView, ...]
     curated_available: int
     curated_missing: int
     curated_invalid: int
@@ -985,6 +1005,7 @@ async def read_decision_intelligence(
         ),
         relations=RelationsCoverageView(
             meetings=view.relations.meetings,
+            sidecars=tuple(RelationSidecarView.of(item) for item in view.relations.sidecars),
             curated_available=view.relations.curated_available,
             curated_missing=view.relations.curated_missing,
             curated_invalid=view.relations.curated_invalid,

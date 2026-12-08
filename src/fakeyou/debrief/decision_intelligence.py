@@ -14,6 +14,7 @@ from fakeyou.debrief.decision_digest import ChangeSource
 from fakeyou.debrief.lineage import (
     WINDOW_MEETINGS,
     WINDOW_RECORDS,
+    LineageAvailability,
     Relationship,
     meeting_time,
 )
@@ -112,8 +113,17 @@ class RecordsCoverage:
 
 
 @dataclass(frozen=True, slots=True)
+class SidecarCoverage:
+    meeting_id: str
+    twin_id: str
+    curated: LineageAvailability
+    suggestions: LineageAvailability
+
+
+@dataclass(frozen=True, slots=True)
 class RelationsCoverage:
     meetings: int
+    sidecars: tuple[SidecarCoverage, ...]
     curated_available: int
     curated_missing: int
     curated_invalid: int
@@ -392,6 +402,17 @@ def _relations_coverage(
             displayed_elsewhere += 1
     return RelationsCoverage(
         meetings=len(scopes),
+        sidecars=tuple(
+            SidecarCoverage(
+                meeting_id=scope.meeting_id,
+                twin_id=scope.twin_id,
+                curated=curated_source.availability,
+                suggestions=suggested_source.availability,
+            )
+            for scope, curated_source, suggested_source in zip(
+                scopes, load.curated, load.suggested, strict=True
+            )
+        ),
         curated_available=curated["available"],
         curated_missing=curated["missing"],
         curated_invalid=curated["invalid"],

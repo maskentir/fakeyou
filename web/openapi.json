@@ -3582,6 +3582,45 @@
         "title": "RelationSectionView",
         "type": "object"
       },
+      "RelationSidecarView": {
+        "additionalProperties": false,
+        "properties": {
+          "curated": {
+            "enum": [
+              "available",
+              "missing",
+              "invalid"
+            ],
+            "title": "Curated",
+            "type": "string"
+          },
+          "meeting_id": {
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "suggestions": {
+            "enum": [
+              "available",
+              "missing",
+              "invalid"
+            ],
+            "title": "Suggestions",
+            "type": "string"
+          },
+          "twin_id": {
+            "title": "Twin Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "meeting_id",
+          "twin_id",
+          "curated",
+          "suggestions"
+        ],
+        "title": "RelationSidecarView",
+        "type": "object"
+      },
       "RelationsCoverageView": {
         "additionalProperties": false,
         "properties": {
@@ -3637,6 +3676,13 @@
             "title": "Rejected",
             "type": "integer"
           },
+          "sidecars": {
+            "items": {
+              "$ref": "#/components/schemas/RelationSidecarView"
+            },
+            "title": "Sidecars",
+            "type": "array"
+          },
           "status": {
             "const": "partial",
             "title": "Status",
@@ -3661,6 +3707,7 @@
         },
         "required": [
           "meetings",
+          "sidecars",
           "curated_available",
           "curated_missing",
           "curated_invalid",

@@ -248,6 +248,7 @@
     "RecordSectionView",
     "RecordsCoverageView",
     "RelationSectionView",
+    "RelationSidecarView",
     "RelationsCoverageView",
     "ReviewTallyView",
     "RevisionEvidenceView",

@@ -417,6 +417,10 @@ async def test_missing_and_invalid_sidecars_show_in_coverage(api: MemoryHarness)
     assert body["records"]["complete"] is False
     assert body["relations"]["suggestions_invalid"] == 1
     assert body["relations"]["status"] == "partial"
+    sidecars = {item["meeting_id"]: item for item in body["relations"]["sidecars"]}
+    assert set(sidecars) == {FIRST, SECOND, "m-missing"}
+    assert sidecars[SECOND]["suggestions"] == "invalid"
+    assert sidecars[SECOND]["curated"] == "missing"
 
 
 async def test_a_supersession_chain_keeps_every_record_with_direct_annotations(
