@@ -176,7 +176,6 @@ NO_SOURCE_VERDICTS: frozenset[SpeechVerdict] = frozenset(
         "not_speakable",
         "question_without_basis",
         "opinion_without_position",
-        "invented_number",
     }
 )
 

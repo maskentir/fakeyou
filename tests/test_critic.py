@@ -250,6 +250,12 @@ async def test_a_refused_opinion_falls_back_to_the_unsure_line() -> None:
     assert verdict["refused"] is True
     assert verdict["reason"] == "not_owner_would_say"
     assert journal.events("speech_rejected")[0]["reason"] == "critic_refused"
+    assert (
+        journal.events("speech_rejected")[0]["sentence_sha256"]
+        == hashlib.sha256(b"I would hold the launch until the migration is done.").hexdigest()
+    )
+    emitted = journal.events("speech_fallback_emitted")
+    assert [(row["fallback_kind"], row["line"]) for row in emitted] == [("unsure", UNSURE)]
 
 
 async def test_fallbacks_do_not_repeat_across_turns_and_the_blocked_sentence_is_journaled() -> None:
@@ -262,11 +268,11 @@ async def test_fallbacks_do_not_repeat_across_turns_and_the_blocked_sentence_is_
     first = await responder.respond([event("t1")], lambda: None)
     second = await responder.respond([event("t2")], lambda: None)
 
-    assert first.text == "I don't have anything I can point to that answers that, so I won't guess."
+    assert first.text == UNSURE
     assert second.text != first.text
     emitted = journal.events("speech_fallback_emitted")
     assert [row["line"] for row in emitted] == [first.text, second.text]
-    assert [row["fallback_kind"] for row in emitted] == ["no_source", "no_source"]
+    assert [row["fallback_kind"] for row in emitted] == ["unsure", "unsure"]
     rejected = journal.events("speech_rejected")
     assert rejected[0]["reason"] == "invented_number"
     assert (

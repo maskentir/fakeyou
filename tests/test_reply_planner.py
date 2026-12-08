@@ -367,7 +367,7 @@ def test_a_shared_fallback_memory_never_repeats_the_unsure_line_consecutively() 
 
 def test_the_no_source_fallback_names_the_missing_source_and_rotates() -> None:
     memory = FallbackMemory()
-    raw = plan_reply(claim("The beta launches on 3 November.", "om-beta"))
+    raw = plan_reply(claim("The beta launches on 14 October.", "om-ghost"))
 
     first = blocked_planner(memory).speak(raw)
     second = blocked_planner(memory).speak(raw)
@@ -388,6 +388,50 @@ def test_the_owner_commitment_fallback_rotates_within_its_own_lines() -> None:
     assert first == [fallback_lines("owner_commitment", "en")[0]]
     assert second == [fallback_lines("owner_commitment", "en")[1]]
     assert first != second
+
+
+def test_the_fallback_rotation_wraps_without_repeating_consecutively() -> None:
+    memory = FallbackMemory()
+    raw = '{"language": "en", "intent": "answer", "text": "The beta is late."}'
+    lines = fallback_lines("unsure", "en")
+
+    spoken = [blocked_planner(memory).speak(raw)[0] for _ in range(len(lines) + 1)]
+
+    assert spoken == [lines[index % len(lines)] for index in range(len(lines) + 1)]
+    assert all(first != second for first, second in zip(spoken, spoken[1:], strict=False))
+
+
+def test_the_fallback_rotation_is_tracked_per_language() -> None:
+    memory = FallbackMemory()
+    raw_en = '{"language": "en", "intent": "answer", "text": "The beta is late."}'
+    raw_id = '{"language": "id", "intent": "answer", "text": "The beta is late."}'
+    planner_id = ReplyPlanner(
+        max_sentences=2, language="id", speech_gate=beta_gate(), fallback_memory=memory
+    )
+
+    first_en = blocked_planner(memory).speak(raw_en)
+    first_id = planner_id.speak(raw_id)
+    second_en = blocked_planner(memory).speak(raw_en)
+
+    assert first_en == [fallback_lines("unsure", "en")[0]]
+    assert first_id == [fallback_lines("unsure", "id")[0]]
+    assert second_en == [fallback_lines("unsure", "en")[1]]
+
+
+def test_a_proactive_block_stays_silent_without_consuming_the_rotation() -> None:
+    memory = FallbackMemory()
+    entry = BookEntry("om-beta", "The beta launches on 14 October.", "owner_model")
+    proactive_gate = SpeechGate(lambda: FactBook({"om-beta": entry}), proactive=True)
+    planner = ReplyPlanner(
+        max_sentences=2,
+        language="en",
+        speech_gate=proactive_gate,
+        fallback_memory=memory,
+    )
+
+    assert planner.speak(plan_reply(claim("The beta moved."))) == []
+    raw = '{"language": "en", "intent": "answer", "text": "The beta is late."}'
+    assert blocked_planner(memory).speak(raw) == [fallback_lines("unsure", "en")[0]]
 
 
 def test_the_blocked_sentence_reaches_the_gate_handler() -> None:

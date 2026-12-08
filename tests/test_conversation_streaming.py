@@ -1018,7 +1018,7 @@ async def test_a_number_from_another_claim_is_refused_in_a_streamed_sentence() -
         max_sentences=2,
     )
 
-    assert spoken == ["I don't have anything I can point to that answers that, so I won't guess."]
+    assert spoken == ["I'm not sure about that, so I'd rather not guess."]
 
 
 async def test_a_claim_cut_off_by_the_cap_keeps_the_sentences_that_fit() -> None:
