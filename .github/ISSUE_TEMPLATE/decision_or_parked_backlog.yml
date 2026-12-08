@@ -1,0 +1,91 @@
+name: Decision or parked backlog
+description: An architecture, product, activation, or external-custody decision that must be proven before implementation.
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form when the next step is a decision or an external fact, not
+        code. Separate three things throughout: what is verified, what is
+        inferred, and what has not been checked. A parked issue is a tracking
+        record; by itself it authorizes no experiment, spend, deployment, or
+        implementation.
+  - type: dropdown
+    id: status
+    attributes:
+      label: Current status
+      options:
+        - Needs a named decision
+        - Blocked by an external fact or custody
+        - Parked by design
+        - Evidence ready for decision
+    validations:
+      required: true
+  - type: textarea
+    id: claim
+    attributes:
+      label: Claim or decision problem
+      description: State the conflict, unmet condition, or decision in terms another reviewer can test against the named sources.
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Authoritative sources
+      description: Link the contract, ADR, plan, report, issue, or code that governs this claim, with section or line references and the full commit SHA used.
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Verification
+      description: Give the exact command, test, artifact path, hash, or document passage that lets another person reproduce the claim from the current tree. List what was verified, what is inferred, and what could not be checked.
+    validations:
+      required: true
+  - type: textarea
+    id: decision
+    attributes:
+      label: Decision needed
+      description: Name the decision owner, the real options, the recommendation and its evidence, and what remains true if no decision is made.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: One falsifiable checkbox per outcome. Each criterion needs an observable artifact, test, metric, or signed-off document - not activity such as "investigate" or "improve".
+      placeholder: "- [ ] Observable outcome and the artifact that proves it"
+    validations:
+      required: true
+  - type: textarea
+    id: close_criteria
+    attributes:
+      label: What would close this without implementation
+      description: Evidence that would prove the claim invalid, already satisfied, obsolete, duplicated, or deliberately not planned.
+    validations:
+      required: true
+  - type: textarea
+    id: not_authorized
+    attributes:
+      label: Explicitly not authorized
+      description: Experiments, provider requests or spend, deployment, data movement, retention changes, or implementation that this issue does not authorize. Write "none identified" only after checking.
+    validations:
+      required: true
+  - type: textarea
+    id: custody
+    attributes:
+      label: Evidence custody
+      description: When artifacts matter, give each artifact name, byte size, SHA-256, current locations and failure domains, and who can independently retrieve it. Write "not applicable" otherwise.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before filing
+      options:
+        - label: I searched open and closed issues and the governing documents for the same claim
+          required: true
+        - label: Verified facts, inferences, and unchecked claims are explicitly separated above
+          required: true
+        - label: No API keys, tokens, `.env` contents, recordings or meeting transcripts are pasted here
+          required: true
