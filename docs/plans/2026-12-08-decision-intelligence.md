@@ -141,7 +141,10 @@ of the replacement.
   ordered oldest later meeting first, then the earlier record's position, then
   relationship with contradictions first. This is the raw review queue: no pair
   is hidden because a curated link also exists for it, so the queue and the
-  record page always agree.
+  record page always agree. Pending links of any relationship, including
+  `related_discussion`, appear here while pending; only settled (curated or
+  accepted) non-displayable links aggregate under coverage
+  `displayed_elsewhere`, while rejected links are tallied as rejected.
 
 Changes and Conflicts project stored links for display. If one ordered pair
 carries links from more than one source, each link is returned with its own

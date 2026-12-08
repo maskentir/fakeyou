@@ -5,11 +5,13 @@ from urllib.parse import quote
 
 import pytest
 
+from fakeyou.api.openapi_export import openapi_document
 from fakeyou.api.schemas import SessionCreate, build_snapshot
 from fakeyou.config.settings import Settings
+from fakeyou.debrief.lineage import BoundComparison, DecisionLineage, publish_lineage
 from fakeyou.debrief.lineage_suggest import LineagePorts, SuggestOutcome, suggest_lineage
 from fakeyou.debrief.lineage_suggestions import read_suggestions
-from fakeyou.debrief.register import MeetingScope
+from fakeyou.debrief.register import MeetingScope, RegisterQuery, build_register
 from fakeyou.persistence.layout import MeetingDir
 from tests.test_api_memory import MemoryHarness
 from tests.test_api_sessions import AT, SESSION_PAYLOAD, STATUS_AT
@@ -415,6 +417,264 @@ async def test_missing_and_invalid_sidecars_show_in_coverage(api: MemoryHarness)
     assert body["records"]["complete"] is False
     assert body["relations"]["suggestions_invalid"] == 1
     assert body["relations"]["status"] == "partial"
+
+
+async def test_a_supersession_chain_keeps_every_record_with_direct_annotations(
+    api: MemoryHarness,
+) -> None:
+    seed(
+        api,
+        "m-third",
+        "2026-09-30T12:00:00+00:00",
+        fixture=FIRST,
+        items=[stated_claim("Third claim.")],
+    )
+    ids = await record_ids(api)
+    await imported(
+        api, curated(SECOND, (ids[FIRST, POSTGRES], ids[SECOND, MYSQL], "potential_supersession"))
+    )
+    await imported(
+        api,
+        curated(
+            "m-third",
+            (ids[SECOND, MYSQL], ids["m-third", "Third claim."], "potential_supersession"),
+        ),
+    )
+
+    body = await intelligence(api)
+
+    assert body["changes"]["total_links"] == 2
+    assert [item["later"]["meeting_id"] for item in body["changes"]["items"]] == ["m-third", SECOND]
+    by_text = {item["text"]: item for item in body["current_claims"]["items"]}
+    assert by_text[POSTGRES]["may_be_replaced_by_record_ids"] == [ids[SECOND, MYSQL]]
+    assert by_text[MYSQL]["may_be_replaced_by_record_ids"] == [ids["m-third", "Third claim."]]
+    assert by_text[MYSQL]["may_replace_record_ids"] == [ids[FIRST, POSTGRES]]
+    assert by_text["Third claim."]["may_replace_record_ids"] == [ids[SECOND, MYSQL]]
+    assert by_text["Third claim."]["may_be_replaced_by_record_ids"] == []
+
+    from urllib.parse import quote
+
+    first = await intelligence(api, f"{SINCE}&limit=1")
+    assert first["changes"]["total_links"] == 2
+    assert len(first["changes"]["items"]) == 1
+    assert first["changes"]["next_cursor"] is not None
+    walked = await intelligence(
+        api, f"{SINCE}&limit=1&changes_cursor={quote(first['changes']['next_cursor'])}"
+    )
+    assert len(walked["changes"]["items"]) == 1
+    assert walked["changes"]["next_cursor"] is None
+    assert {
+        first["changes"]["items"][0]["later"]["record_id"],
+        walked["changes"]["items"][0]["later"]["record_id"],
+    } == {
+        ids["m-third", "Third claim."],
+        ids[SECOND, MYSQL],
+    }
+
+
+async def test_window_edges_include_since_and_exclude_as_of(api: MemoryHarness) -> None:
+    seed(
+        api,
+        "m-aug",
+        "2026-08-01T12:00:00+00:00",
+        fixture=FIRST,
+        items=[stated_claim("August claim.")],
+    )
+    seed(
+        api,
+        "m-sep1",
+        "2026-09-01T12:00:00+00:00",
+        fixture=FIRST,
+        items=[stated_claim("Edge claim.")],
+    )
+    seed(
+        api, "m-now", "2026-10-03T12:00:00+00:00", fixture=FIRST, items=[stated_claim("Now claim.")]
+    )
+    ids = await record_ids(api)
+    await imported(
+        api,
+        curated(
+            "m-sep1",
+            (ids["m-aug", "August claim."], ids["m-sep1", "Edge claim."], "potential_supersession"),
+        ),
+    )
+    await imported(
+        api,
+        curated(
+            "m-now",
+            (ids["m-sep1", "Edge claim."], ids["m-now", "Now claim."], "potential_supersession"),
+        ),
+    )
+
+    body = await intelligence(api)
+
+    assert [item["later"]["meeting_id"] for item in body["changes"]["items"]] == ["m-sep1"]
+    by_text = {item["text"]: item for item in body["current_claims"]["items"]}
+    assert by_text["Edge claim."]["may_replace_record_ids"] == [ids["m-aug", "August claim."]]
+    assert by_text["Edge claim."]["may_be_replaced_by_record_ids"] == [ids["m-now", "Now claim."]]
+
+
+async def test_age_buckets_change_at_documented_edges(api: MemoryHarness) -> None:
+    seed(
+        api, "m-7", "2026-09-26T12:00:00+00:00", fixture=FIRST, items=[stated_claim("Seven claim.")]
+    )
+    seed(
+        api, "m-8", "2026-09-25T12:00:00+00:00", fixture=FIRST, items=[stated_claim("Eight claim.")]
+    )
+    seed(
+        api,
+        "m-30",
+        "2026-09-03T12:00:00+00:00",
+        fixture=FIRST,
+        items=[stated_claim("Thirty claim.")],
+    )
+    seed(
+        api,
+        "m-31",
+        "2026-09-02T12:00:00+00:00",
+        fixture=FIRST,
+        items=[stated_claim("Thirty-one claim.")],
+    )
+    seed(
+        api,
+        "m-90",
+        "2026-07-05T12:00:00+00:00",
+        fixture=FIRST,
+        items=[stated_claim("Ninety claim.")],
+    )
+    seed(
+        api,
+        "m-91",
+        "2026-07-04T12:00:00+00:00",
+        fixture=FIRST,
+        items=[stated_claim("Ninety-one claim.")],
+    )
+
+    body = await intelligence(api, "since=2020-01-01T00:00:00%2B00:00")
+
+    buckets = {
+        item["text"]: (item["age_bucket"], item["age_days"])
+        for item in body["current_claims"]["items"]
+        if item["text"].endswith("claim.")
+        and item["text"]
+        in {
+            "Seven claim.",
+            "Eight claim.",
+            "Thirty claim.",
+            "Thirty-one claim.",
+            "Ninety claim.",
+            "Ninety-one claim.",
+        }
+    }
+    assert buckets == {
+        "Seven claim.": ("0_7", 7),
+        "Eight claim.": ("8_30", 8),
+        "Thirty claim.": ("8_30", 30),
+        "Thirty-one claim.": ("31_90", 31),
+        "Ninety claim.": ("31_90", 90),
+        "Ninety-one claim.": ("over_90", 91),
+    }
+
+
+async def test_a_pending_suggestion_survives_next_to_a_curated_link(api: MemoryHarness) -> None:
+    ids = await record_ids(api)
+    await imported(
+        api, curated(SECOND, (ids[FIRST, POSTGRES], ids[SECOND, MYSQL], "potential_contradiction"))
+    )
+    await suggest_here(api, "potential_contradiction")
+
+    body = await intelligence(api)
+
+    assert body["conflicts"]["total_links"] == 2
+    assert sorted(item["source"] for item in body["conflicts"]["items"]) == [
+        "machine_suggested",
+        "owner_curated",
+    ]
+    assert body["pending_review"]["total_links"] == 1
+
+
+async def test_records_and_relations_carry_their_evidence_quotes(api: MemoryHarness) -> None:
+    ids = await record_ids(api)
+    await imported(
+        api, curated(SECOND, (ids[FIRST, POSTGRES], ids[SECOND, MYSQL], "potential_supersession"))
+    )
+
+    body = await intelligence(api)
+
+    [postgres] = [item for item in body["current_claims"]["items"] if item["text"] == POSTGRES]
+    assert [evidence["quote"] for evidence in postgres["evidence"]] == [
+        "move the billing service to Postgres 17"
+    ]
+    [link] = body["changes"]["items"]
+    assert link["earlier"]["evidence"][0]["quote"] == "move the billing service to Postgres 17"
+    assert link["later"]["evidence"]
+
+
+async def test_a_time_inverted_stored_link_is_excluded(api: MemoryHarness) -> None:
+    seed(
+        api,
+        "m-new",
+        "2026-10-01T12:00:00+00:00",
+        fixture=FIRST,
+        items=[stated_claim("Newer claim.")],
+    )
+    m_new_scope = MeetingScope("demo_owner", "demo_twin", "m-new", "2026-10-01T12:00:00+00:00")
+    register = build_register([*scopes(), m_new_scope], paths(api), RegisterQuery())
+    records = {record.record_id: record for record in register.records}
+    [earlier] = [record for record in records.values() if record.scope.meeting_id == "m-new"]
+    [later] = [record for record in records.values() if record.text == MYSQL]
+    publish_lineage(
+        paths(api)(SECOND),
+        DecisionLineage(
+            schema_version="decision_lineage/v1",
+            owner_id="demo_owner",
+            twin_id="demo_twin",
+            meeting_id=SECOND,
+            method="manual_curated",
+            imported_at=NOW,
+            comparisons=(
+                BoundComparison(
+                    earlier_record_id=earlier.record_id,
+                    earlier_meeting_id="m-new",
+                    earlier_fingerprint=earlier.source_fingerprint,
+                    later_record_id=later.record_id,
+                    later_fingerprint=later.source_fingerprint,
+                    relationship="potential_supersession",
+                ),
+            ),
+        ),
+    )
+
+    digest = await api.get(f"/v1/decisions/digest?{SINCE}&until=2026-10-02T00:00:00%2B00:00")
+    assert digest.status_code == 200, digest.text
+    assert digest.json()["changes"] == []
+
+    body = await intelligence(api)
+    assert body["changes"]["total_links"] == 0
+    assert body["relations"]["invalidated"] == 1
+
+
+async def test_settled_non_displayable_links_count_as_displayed_elsewhere(
+    api: MemoryHarness,
+) -> None:
+    ids = await record_ids(api)
+    await imported(
+        api, curated(SECOND, (ids[FIRST, POSTGRES], ids[SECOND, MYSQL], "related_discussion"))
+    )
+    await suggest_here(api, "related_discussion")
+
+    body = await intelligence(api)
+
+    assert body["relations"]["displayed_elsewhere"] == 1
+    assert body["changes"]["total_links"] == 0
+    assert body["conflicts"]["total_links"] == 0
+    assert body["pending_review"]["total_links"] == 1
+
+
+def test_the_intelligence_route_is_read_only(settings: Settings) -> None:
+    document = openapi_document(settings)
+
+    assert set(document["paths"]["/v1/decisions/intelligence"]) == {"get"}
 
 
 async def test_another_owners_records_never_appear(api: MemoryHarness) -> None:

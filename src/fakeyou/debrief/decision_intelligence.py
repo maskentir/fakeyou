@@ -385,7 +385,10 @@ def _relations_coverage(
     for link in load.relations:
         if link.origin == "suggested":
             review[link.review] += 1
-        if link.relationship not in (_SUPERSESSION, _CONTRADICTION):
+        if link.relationship not in (_SUPERSESSION, _CONTRADICTION) and link.review in (
+            "curated",
+            "accepted",
+        ):
             displayed_elsewhere += 1
     return RelationsCoverage(
         meetings=len(scopes),
