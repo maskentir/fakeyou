@@ -30,6 +30,7 @@ from fakeyou.audio.voice_activity import MEET_AUDIO_SLOTS, SlotBinder
 from fakeyou.config.settings import DEFAULTS
 from fakeyou.foundation.invariants import POLL_TIMEOUT_MULTIPLIER
 from fakeyou.foundation.numbers import real_number
+from fakeyou.foundation.participation import normalize_name
 from fakeyou.foundation.polling import PageEvaluator, PollingLoop
 from fakeyou.foundation.publication import PublicationContext, SentenceBinding
 from fakeyou.foundation.resources import load_bridged_script
@@ -195,7 +196,7 @@ def parse_roster(payload: Mapping[str, Any], *, twin_name: str | None = None) ->
     roster = payload.get("roster")
     if not isinstance(roster, list):
         return ()
-    folded = twin_name.strip().casefold() if isinstance(twin_name, str) else ""
+    target = normalize_name(twin_name) if isinstance(twin_name, str) else ""
     found: list[tuple[str, Any]] = []
     for entry in roster:
         if not isinstance(entry, Mapping):
@@ -204,11 +205,11 @@ def parse_roster(payload: Mapping[str, Any], *, twin_name: str | None = None) ->
         if not isinstance(ident, str) or not ident:
             continue
         found.append((ident, entry.get("name")))
-    if folded:
+    if target:
         matches = [
             ident
             for ident, name in found
-            if isinstance(name, str) and name.strip().casefold() == folded
+            if isinstance(name, str) and normalize_name(name) == target
         ]
         if len(matches) == 1:
             return tuple(ident for ident, _ in found if ident != matches[0])

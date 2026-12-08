@@ -191,7 +191,12 @@ Closes [#388](https://github.com/maskentir/fakeyou/issues/388).
 
 ### C-3. Judge economy + input correctness
 Turn reset on transcript-finals, provider-confidence plumbing with a low-confidence
-final gate, prefetch throttle + cancellation, serial-lane relief for finals.
+final gate, prefetch throttle + cancellation, serial-lane relief for finals, and
+Principle 2's bounded deterministic override: a confident vocative address the judge
+still silences becomes reviewable here (findings 5–6), once C-1's unified identity
+makes "addressed" trustworthy. C-3 also lists owner names in the judge payload and
+explains them (finding 7); that changes the recorded judge shape, so it lands here
+with the simulator cassette re-record instead of in C-1.
 Re-measures the interim→final metric honestly. Runs the recorded-transcript
 judge comparison for both providers and files the verdict on
 [#390](https://github.com/maskentir/fakeyou/issues/390); C-3 is done only when that

@@ -9,10 +9,12 @@ from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.identifiers import parse_session_id
 from fakeyou.config.settings import Settings
 from fakeyou.conversation.session import SessionConfig
+from fakeyou.foundation.participation import TwinIdentity
 from fakeyou.memory.persona import (
     PersonaProfile,
     load_operator_persona,
     meeting_tool_names,
+    owner_names,
     persona_digest,
 )
 from fakeyou.observability.report import describe_session
@@ -38,6 +40,7 @@ class PreparedJoin:
     profile: PersonaProfile | None
     brief: MeetingBrief | None
     meeting_context: MeetingContext | None
+    identity: TwinIdentity
     owner_model: FrozenOwnerModel | None = None
 
 
@@ -53,7 +56,21 @@ async def prepare_join(request: JoinRequest) -> PreparedJoin:
         profile=profile,
         brief=brief,
         meeting_context=meeting_context,
+        identity=_twin_identity(config, profile, request),
         owner_model=request.owner_model,
+    )
+
+
+def _twin_identity(
+    config: SessionConfig, profile: PersonaProfile | None, request: JoinRequest
+) -> TwinIdentity:
+    return TwinIdentity(
+        roster_name=config.twin_name,
+        display_name=profile.display_name if profile is not None else None,
+        owner_names=owner_names(profile),
+        wake_phrases=tuple(
+            phrase.strip() for phrase in (request.wake_phrase or "").split(",") if phrase.strip()
+        ),
     )
 
 

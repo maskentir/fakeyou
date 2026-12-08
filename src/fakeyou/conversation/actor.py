@@ -237,7 +237,7 @@ def reply_mode(*, sentence_streaming: bool) -> ReplyMode:
 
 
 def addressing_phrases(phrases: Sequence[str]) -> tuple[str, ...]:
-    return tuple(phrase.strip().casefold() for phrase in phrases if phrase.strip())
+    return tuple(dict.fromkeys(phrase.strip().casefold() for phrase in phrases if phrase.strip()))
 
 
 def judge_yields_the_floor(judgement: TurnJudgement, thresholds: JudgeThresholds) -> bool:
@@ -300,8 +300,10 @@ class FloorActor:
         self._closed = False
         self._paused = False
         self._failure: ConversationError | None = None
-        self._addressing_names = addressing_phrases(ingress.addressing_names)
         self._wake_phrases = addressing_phrases(ingress.wake_phrases)
+        self._addressing_names = addressing_phrases(
+            (*ingress.addressing_names, *ingress.wake_phrases)
+        )
         self._participant_policy = False
         self._others_speaking_signal: Callable[[], bool] | None = None
         self._duck_grace_seconds = resolved.duck_grace_seconds
@@ -1448,20 +1450,18 @@ class FloorActor:
         return longer.startswith(shorter) or longer.endswith(shorter)
 
     def _mentioned(self, text: str) -> bool:
-        names = self._addressing_names or self._wake_phrases
-        return any(mentions_whole_phrase(text, name) for name in names)
+        return any(mentions_whole_phrase(text, name) for name in self._addressing_names)
 
     @property
     def _rules_admission(self) -> bool:
         return bool(self._addressing_names) or self._participant_policy
 
     def _vocative(self, text: str) -> bool:
-        names = self._wake_phrases or self._addressing_names
-        return is_vocative(text, names)
+        return is_vocative(text, self._addressing_names)
 
     def _addressed(self, text: str) -> bool:
         if self._participant_policy:
-            return is_vocative(text, self._wake_phrases or self._addressing_names)
+            return is_vocative(text, self._addressing_names)
         return any(mentions_whole_phrase(text, name) for name in self._addressing_names)
 
     def _others_speaking(self) -> bool:

@@ -19,6 +19,7 @@ from evals._replay_cassette import (
     SpeechMessage,
     TurnJudgeShape,
     canonical_request,
+    matching_digest,
     model_exchange,
     read_cassette,
     request_digest,
@@ -395,6 +396,19 @@ def test_every_recorded_turn_judge_request_has_the_production_judge_shape() -> N
 
     assert judged
     assert all(judge.latest(line.request) for line in judged)
+
+
+def test_empty_twin_names_do_not_change_the_canonical_judge_request() -> None:
+    recorded_body = json.loads(_window(SPOKEN))
+    window = json.loads(recorded_body["contents"][0]["parts"][0]["text"])
+    assert window["twin_names"][0] == ""
+    window["twin_names"] = [name for name in window["twin_names"] if name]
+    recorded_body["contents"][0]["parts"][0]["text"] = json.dumps(window, ensure_ascii=False)
+    incoming = json.dumps(recorded_body).encode()
+
+    assert request_digest(canonical_request(JUDGE_ROUTE, incoming)) == matching_digest(
+        {"route": JUDGE_ROUTE, "body": json.loads(_window(SPOKEN))}, VOLATILE_RULES
+    )
 
 
 def test_the_judge_shape_comes_from_exactly_one_recorded_production_frame() -> None:

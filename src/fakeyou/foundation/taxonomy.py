@@ -30,6 +30,7 @@ EventVerb = Literal[
     "detected",
     "disabled",
     "dismissed",
+    "diverged",
     "dropped",
     "ducked",
     "emitted",

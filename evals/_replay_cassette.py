@@ -59,7 +59,24 @@ def _image(part: Mapping[str, Any]) -> dict[str, str]:
     }
 
 
+def _without_empty_twin_names(text: str) -> str:
+    if '"twin_names"' not in text:
+        return text
+    try:
+        parsed = json.loads(text)
+    except ValueError:
+        return text
+    if not isinstance(parsed, dict) or not isinstance(parsed.get("twin_names"), list):
+        return text
+    names = [name for name in parsed["twin_names"] if isinstance(name, str) and name.strip()]
+    if names == parsed["twin_names"]:
+        return text
+    parsed["twin_names"] = names
+    return json.dumps(parsed, ensure_ascii=False)
+
+
 def _text(value: str, rules: Sequence[VolatileRule]) -> str:
+    value = _without_empty_twin_names(value)
     for rule in rules:
         value = rule.pattern.sub(rule.placeholder, value)
     return value

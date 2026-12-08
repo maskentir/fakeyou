@@ -229,8 +229,9 @@ def build_meeting_turns(
             speculative_replies=generation.speculative_replies,
             clock=timing.clock,
             ingress=IngressOptions(
-                addressing_names=wake_phrases
-                or addressing_phrases((*interaction.twin_names, *interaction.owner_names)),
+                addressing_names=addressing_phrases(
+                    (*interaction.wake_phrases, *interaction.twin_names, *interaction.owner_names)
+                ),
                 wake_phrases=wake_phrases,
                 timing=IngressTiming(clock=timing.clock),
                 barge_in_judge_enabled=interaction.barge_in_judge_enabled,

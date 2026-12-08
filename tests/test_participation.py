@@ -13,8 +13,10 @@ from fakeyou.conversation.participation_graph import (
 from fakeyou.conversation.turn_judge import JudgeLine, JudgeWindow, TurnJudgement
 from fakeyou.foundation.participation import (
     ParticipationContext,
+    TwinIdentity,
     is_vocative,
     mentions_whole_phrase,
+    normalize_name,
 )
 
 THRESHOLDS = JudgeThresholds(reply=0.6, clarify=0.5)
@@ -133,6 +135,49 @@ def test_a_name_counts_only_as_a_whole_phrase() -> None:
     assert mentions_whole_phrase("so Rani, what now?", "Rani")
     assert not mentions_whole_phrase("Ranita said so", "Rani")
     assert not mentions_whole_phrase("anything", " ")
+
+
+def test_names_match_across_speech_recognition_punctuation() -> None:
+    assert mentions_whole_phrase("Hello Fakeyou Twin DI3 AI.", "Fakeyou Twin DI-3")
+    assert mentions_whole_phrase("Hello, Fakeyou Twin DI-3 AI.", "Fakeyou Twin DI3")
+    assert is_vocative("Fakeyou Twin DI3, hello", ["Fakeyou Twin DI-3"])
+    assert not mentions_whole_phrase("hello fakeyou twin di30", "Fakeyou Twin DI-3")
+    assert normalize_name("Fakeyou Twin DI-3") == normalize_name("fakeyou twin di3")
+
+
+def test_the_twin_identity_unites_every_name_it_answers_to() -> None:
+    identity = TwinIdentity(
+        roster_name="Fakeyou Twin DI-3",
+        display_name="Harun Nur Rasyid",
+        owner_names=("Harun Nur Rasyid",),
+        wake_phrases=("Hey Twin",),
+    )
+
+    assert identity.twin_names == (
+        "Hey Twin",
+        "Fakeyou Twin DI-3",
+        "Harun Nur Rasyid",
+    )
+    assert identity.diverges
+
+
+def test_a_vocative_at_the_start_still_needs_a_following_break() -> None:
+    assert not is_vocative("Rani's twin agreements differ", ["Rani"])
+    assert not is_vocative("(Rani Twin) hello", ["Rani Twin"])
+    assert is_vocative("Rani Twin: hello", ["Rani"])
+
+
+def test_names_match_across_resplit_tokens() -> None:
+    assert mentions_whole_phrase("ranit win is here", "Rani Twin")
+    assert mentions_whole_phrase("hello rani_twin there", "Rani Twin")
+    assert mentions_whole_phrase("FakeyouTwin, are you there?", "Fakeyou Twin")
+
+
+def test_the_twin_identity_dedupes_names_that_normalize_equal() -> None:
+    identity = TwinIdentity(roster_name="Fakeyou Twin DI3", display_name="Fakeyou Twin DI-3")
+
+    assert identity.twin_names == ("Fakeyou Twin DI3",)
+    assert not identity.diverges
 
 
 @pytest.mark.parametrize("addressee", ["everyone", "unclear", "someone_else"])
