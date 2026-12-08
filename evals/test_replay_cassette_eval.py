@@ -398,6 +398,19 @@ def test_every_recorded_turn_judge_request_has_the_production_judge_shape() -> N
     assert all(judge.latest(line.request) for line in judged)
 
 
+def test_the_owner_listing_does_not_change_the_canonical_judge_request() -> None:
+    recorded_body = json.loads(_window(SPOKEN))
+    window = json.loads(recorded_body["contents"][0]["parts"][0]["text"])
+    window["owner_names"] = ["Rani"]
+    window["owner_names_note"] = "people the twin stands in for"
+    recorded_body["contents"][0]["parts"][0]["text"] = json.dumps(window, ensure_ascii=False)
+    incoming = json.dumps(recorded_body).encode()
+
+    assert request_digest(canonical_request(JUDGE_ROUTE, incoming)) == matching_digest(
+        {"route": JUDGE_ROUTE, "body": json.loads(_window(SPOKEN))}, VOLATILE_RULES
+    )
+
+
 def test_empty_twin_names_do_not_change_the_canonical_judge_request() -> None:
     recorded_body = json.loads(_window(SPOKEN))
     window = json.loads(recorded_body["contents"][0]["parts"][0]["text"])

@@ -272,13 +272,17 @@ class TurnBehavior:
 
 
 def build_turn_judge(
-    settings: Settings, twin_names: Sequence[str], journal: Journal | None = None
+    settings: Settings,
+    twin_names: Sequence[str],
+    journal: Journal | None = None,
+    owner_names: Sequence[str] = (),
 ) -> TurnJudge | None:
     model = create_turn_judge_model(settings)
     judge = ModelTurnJudge(
         journal_model_inputs(model, journal, "judge"),
         twin_names=twin_names,
         timeout_seconds=settings.turn_judge.timeout_seconds,
+        owner_names=owner_names,
     )
     if journal is not None:
         role = settings.turn_judge.model
@@ -503,7 +507,9 @@ class _ConversationBuilder:
         judge = (
             factory(names)
             if factory is not None
-            else build_turn_judge(self._settings, names, self._diagnostics.journal)
+            else build_turn_judge(
+                self._settings, names, self._diagnostics.journal, self._behavior.owner_names
+            )
         )
         kernel = self._behavior.kernel
         if judge is None:

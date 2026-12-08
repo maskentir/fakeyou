@@ -198,7 +198,7 @@ async def test_the_model_judge_reads_its_structured_output() -> None:
             )
         ]
     )
-    judge = ModelTurnJudge(model, twin_names=("Rani",), timeout_seconds=1.0)
+    judge = ModelTurnJudge(model, twin_names=("Rani",), timeout_seconds=1.0, owner_names=("Rani",))
 
     result = await judge.judge(
         JudgeWindow((JudgeLine("twin", "Hi.", twin=True),), JudgeLine("ayu", "Rani, beta?"))
@@ -207,6 +207,8 @@ async def test_the_model_judge_reads_its_structured_output() -> None:
     assert result.action == "reply"
     sent = json.loads(model.seen[-1][-1].text)
     assert sent["twin_names"] == ["Rani"]
+    assert sent["owner_names"] == ["Rani"]
+    assert sent["owner_names_note"].startswith("owner_names are the people")
     assert sent["earlier"] == [{"speaker": "twin", "text": "Hi.", "by_twin": True}]
     assert sent["latest"] == {"speaker": "ayu", "text": "Rani, beta?"}
 
