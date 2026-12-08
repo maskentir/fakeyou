@@ -1,8 +1,11 @@
 import type {
+  AgedRecordView,
   DecisionDigestView,
+  DecisionIntelligenceView,
   DecisionLineageView,
   DecisionRecordView,
   DecisionRegisterView,
+  IntelligenceRelationView,
   LineageSuggestionView,
 } from "@/api/types.gen";
 
@@ -68,6 +71,151 @@ export const DIGEST: DecisionDigestView = {
   changes: [],
   pending_review: [],
   meetings: [],
+};
+
+export function agedRecord(id: string, overrides: Partial<AgedRecordView> = {}): AgedRecordView {
+  return {
+    ...record(id),
+    age_days: 6,
+    age_bucket: "0_7",
+    may_be_replaced_by_record_ids: [],
+    may_replace_record_ids: [],
+    ...overrides,
+  };
+}
+
+export function intelligenceRelation(
+  earlier: string,
+  later: string,
+  overrides: Partial<IntelligenceRelationView> = {},
+): IntelligenceRelationView {
+  return {
+    relationship: "potential_supersession",
+    source: "owner_curated",
+    review: "curated",
+    earlier: record(earlier),
+    later: record(later),
+    suggestion_id: null,
+    sidecar_revision: "rev_1",
+    stored_at: "2026-12-08T11:00:00Z",
+    ...overrides,
+  };
+}
+
+export const INTELLIGENCE: DecisionIntelligenceView = {
+  as_of: "2026-12-08T12:00:00Z",
+  since: "2026-12-01T00:00:00Z",
+  owner_approved: false,
+  needs_owner: {
+    total: 1,
+    subtotals: [
+      { bucket: "over_90", total: 0 },
+      { bucket: "31_90", total: 0 },
+      { bucket: "8_30", total: 0 },
+      { bucket: "0_7", total: 1 },
+      { bucket: "unknown", total: 0 },
+    ],
+    items: [agedRecord("b", { text: "Decision b", status: "needs_owner" })],
+    next_cursor: null,
+  },
+  current_claims: {
+    total: 2,
+    subtotals: [
+      { bucket: "over_90", total: 0 },
+      { bucket: "31_90", total: 1 },
+      { bucket: "8_30", total: 0 },
+      { bucket: "0_7", total: 1 },
+      { bucket: "unknown", total: 0 },
+    ],
+    items: [
+      agedRecord("a", {
+        text: "Decision a",
+        age_days: 40,
+        age_bucket: "31_90",
+        may_be_replaced_by_record_ids: ["c"],
+      }),
+      agedRecord("c", {
+        text: "Decision c",
+        age_days: 2,
+        age_bucket: "0_7",
+        may_replace_record_ids: ["a"],
+      }),
+    ],
+    next_cursor: null,
+  },
+  unclear: {
+    total: 0,
+    subtotals: [
+      { bucket: "over_90", total: 0 },
+      { bucket: "31_90", total: 0 },
+      { bucket: "8_30", total: 0 },
+      { bucket: "0_7", total: 0 },
+      { bucket: "unknown", total: 0 },
+    ],
+    items: [],
+    next_cursor: null,
+  },
+  changes: {
+    total_links: 1,
+    items: [intelligenceRelation("a", "c")],
+    next_cursor: null,
+  },
+  conflicts: {
+    total_links: 1,
+    items: [
+      intelligenceRelation("old", "new", {
+        relationship: "potential_contradiction",
+        source: "machine_suggested",
+        review: "pending",
+        suggestion_id: "sug_1",
+      }),
+    ],
+    next_cursor: null,
+  },
+  pending_review: {
+    total_links: 1,
+    items: [
+      intelligenceRelation("old", "new", {
+        relationship: "potential_contradiction",
+        source: "machine_suggested",
+        review: "pending",
+        suggestion_id: "sug_1",
+      }),
+    ],
+    next_cursor: null,
+  },
+  records: {
+    meetings: 2,
+    available: 2,
+    source_expired: 0,
+    stale: 0,
+    missing: 0,
+    invalid: 0,
+    unknown_meeting_time: 0,
+    future_meeting_time: 0,
+    source_limitations: [],
+    complete: true,
+  },
+  relations: {
+    meetings: 2,
+    curated_available: 2,
+    curated_missing: 0,
+    curated_invalid: 0,
+    suggestions_available: 2,
+    suggestions_missing: 0,
+    suggestions_invalid: 0,
+    current: 2,
+    invalidated: 0,
+    unresolved: 0,
+    pending: 1,
+    accepted: 0,
+    rejected: 0,
+    displayed_elsewhere: 0,
+    lineage_enabled: false,
+    comparison_window_meetings: 20,
+    comparison_window_records: 200,
+    status: "partial",
+  },
 };
 
 const ACCOUNTING = {
