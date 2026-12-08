@@ -10,7 +10,7 @@ from fakeyou.conversation.participation_graph import (
     judge_failure_code,
     participate,
 )
-from fakeyou.conversation.turn_judge import JudgeLine, JudgeWindow, TurnJudgement
+from fakeyou.conversation.turn_judge import JudgeCache, JudgeLine, JudgeWindow, TurnJudgement
 from fakeyou.foundation.participation import (
     ParticipationContext,
     TwinIdentity,
@@ -72,6 +72,89 @@ def test_staying_silent_needs_no_confidence() -> None:
     assert (decision.decision, decision.reason_code) == ("silent", "judge_stay_silent")
 
 
+def test_a_named_stay_silent_is_overridden_by_deterministic_addressing() -> None:
+    exact = judgement(action="stay_silent", addressee="twin", confidence=0.95)
+    room = judgement(action="stay_silent", addressee="everyone", confidence=0.95)
+
+    assert (d := decision_of(exact, THRESHOLDS, named=True)).decision == "speak"
+    assert d.reason_code == "addressed_override"
+    assert decision_of(room, THRESHOLDS, named=True).decision == "speak"
+    assert decision_of(exact, THRESHOLDS).decision == "silent"
+
+
+def test_the_addressed_override_respects_its_bounds() -> None:
+    silent = {"action": "stay_silent", "confidence": 0.95}
+
+    assert (
+        decision_of(judgement(addressee="someone_else", **silent), THRESHOLDS, named=True).decision
+        == "silent"
+    )
+    assert (
+        decision_of(judgement(finished=False, **silent), THRESHOLDS, named=True).decision
+        == "silent"
+    )
+    assert (
+        decision_of(judgement(backchannel=True, **silent), THRESHOLDS, named=True).decision
+        == "silent"
+    )
+    assert (
+        decision_of(judgement(**silent), THRESHOLDS, named=True, twin_busy=True).decision
+        == "silent"
+    )
+    assert (
+        decision_of(
+            judgement(action="stay_silent", addressee="twin", confidence=0.1),
+            THRESHOLDS,
+            named=True,
+        ).decision
+        == "speak"
+    )
+    assert (
+        decision_of(
+            judgement(action="clarify", addressee="everyone", confidence=0.95),
+            THRESHOLDS,
+            named=True,
+        ).reason_code
+        == "addressed_override"
+    )
+    assert (
+        decision_of(
+            judgement(action="stay_silent", addressee="unclear", confidence=0.95),
+            THRESHOLDS,
+            named=True,
+        ).decision
+        == "speak"
+    )
+    assert (
+        decision_of(
+            judgement(action="stay_silent", logistics_check=True, confidence=0.95),
+            THRESHOLDS,
+            named=True,
+        ).decision
+        == "speak"
+    )
+
+
+def test_the_addressed_override_carries_the_judgement_fields() -> None:
+    decision = decision_of(
+        judgement(action="stay_silent", meet_action="raise_hand", confidence=0.95),
+        THRESHOLDS,
+        named=True,
+    )
+
+    assert decision.decision == "speak"
+    assert decision.meet_action == "raise_hand"
+
+
+def test_a_named_reply_to_the_room_is_not_downgraded_but_someone_else_is() -> None:
+    room = judgement(addressee="everyone", confidence=0.95)
+    other = judgement(addressee="someone_else", confidence=0.95)
+
+    decision = decision_of(room, THRESHOLDS, named=True)
+    assert (decision.decision, decision.reason_code) == ("speak", "addressed_override")
+    assert decision_of(other, THRESHOLDS, named=True).reason_code == "judge_not_addressed"
+
+
 def test_a_backchannel_is_carried_to_the_decision() -> None:
     decision = decision_of(judgement(action="stay_silent", backchannel=True), THRESHOLDS)
 
@@ -119,6 +202,14 @@ def test_vocative_matches_a_name_right_after_one_opening_word() -> None:
     assert is_vocative("Hey Rani Twin: one question", ["Rani Twin"])
     assert not is_vocative("Ask Rani about it", ["Rani"])
     assert not is_vocative("I told Rani, and she agreed", ["Rani"])
+
+
+def test_vocative_matches_a_greeted_name_in_a_live_exact_name_line() -> None:
+    assert is_vocative("Hello, Fakeyou Twin DI-3 AI.", ["Fakeyou Twin DI-3"])
+    assert is_vocative("Uh hello Fakeyou Twin DI-3 AI.", ["Fakeyou Twin DI-3"])
+    assert is_vocative("Or hello Harun.", ["Harun"])
+    assert not is_vocative("Hello said Rani Twin agrees", ["Rani Twin"])
+    assert not is_vocative("He said Rani Twin agrees", ["Rani Twin"])
 
 
 def test_a_name_closing_the_line_is_not_a_vocative() -> None:
@@ -279,3 +370,43 @@ async def test_a_window_without_a_judge_cache_falls_back_instead_of_judging() ->
 
     assert verdict["decision_source"] == "fallback"
     assert [event for event, _ in journal.events] == ["policy_decided"]
+
+
+class _StubJudge:
+    def __init__(self, verdict: TurnJudgement) -> None:
+        self._verdict = verdict
+
+    async def judge(self, window: JudgeWindow) -> TurnJudgement:
+        del window
+        return self._verdict
+
+
+async def test_an_addressed_line_compels_a_reply_when_the_judge_stays_silent() -> None:
+    journal = RecordingJournal()
+    silent_judgement = judgement(action="stay_silent", addressee="twin", confidence=0.95)
+    window = JudgeWindow(
+        earlier=(),
+        latest=JudgeLine(speaker="ayu", text="Hello, Fakeyou Twin DI-3 AI."),
+        names_twin=True,
+    )
+    state = ParticipationState(
+        window=window,
+        context=ParticipationContext(addressed=True),
+        transcript_id="t1",
+        last_participation=None,
+        decision_source=None,
+    )
+
+    verdict = await participate(
+        state,
+        ParticipationRuntime(
+            journal=journal,
+            thresholds=JudgeThresholds(reply=0.6, clarify=0.5),
+            cache=JudgeCache(_StubJudge(silent_judgement)),
+        ),
+    )
+
+    decision = verdict["last_participation"]
+    assert isinstance(decision, ParticipationDecision)
+    assert (decision.decision, decision.reason_code) == ("speak", "addressed_override")
+    assert journal.events[0][1]["reason"] == "addressed_override"

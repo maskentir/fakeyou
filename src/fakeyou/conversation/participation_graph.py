@@ -43,6 +43,7 @@ class ParticipationRuntime:
     journal: JournalSink
     thresholds: JudgeThresholds
     cache: JudgeCache | None = None
+    twin_busy: bool = False
 
 
 class ParticipationState(TypedDict):
@@ -74,19 +75,34 @@ def _silenced(judgement: TurnJudgement, reason_code: str) -> ParticipationDecisi
     )
 
 
+def _addressed_override(judgement: TurnJudgement, *, named: bool, twin_busy: bool) -> bool:
+    return (
+        named
+        and not twin_busy
+        and judgement.finished
+        and not judgement.backchannel
+        and judgement.addressee != "someone_else"
+    )
+
+
 def decision_of(
     judgement: TurnJudgement,
     thresholds: JudgeThresholds,
     *,
     named: bool = False,
     sole_human_responder: bool = False,
+    twin_busy: bool = False,
 ) -> ParticipationDecision:
     decision = _DECISION_OF_ACTION[judgement.action]
     if judgement.logistics_check and not named and not sole_human_responder:
         return _silenced(judgement, "judge_room_check")
+    overridden = _addressed_override(judgement, named=named, twin_busy=twin_busy)
+    applied = False
     if decision != "silent":
         if judgement.addressee != "twin":
-            return _silenced(judgement, "judge_not_addressed")
+            if not overridden:
+                return _silenced(judgement, "judge_not_addressed")
+            applied = True
         if judgement.backchannel or not judgement.finished:
             return _silenced(judgement, "judge_not_finished")
     floor = {"speak": thresholds.reply, "clarify": thresholds.clarify}.get(decision)
@@ -94,10 +110,13 @@ def decision_of(
         floor = thresholds.unnamed_reply
     if floor is not None and judgement.confidence < floor:
         return _silenced(judgement, "judge_below_threshold")
+    if decision == "silent" and overridden:
+        decision = "speak"
+        applied = True
     return ParticipationDecision(
         decision=decision,
         confidence=judgement.confidence,
-        reason_code=f"judge_{judgement.action}",
+        reason_code="addressed_override" if applied else f"judge_{judgement.action}",
         addressee=judgement.addressee,
         backchannel=judgement.backchannel,
         requests_chat=judgement.requests_chat,
@@ -174,6 +193,7 @@ async def _judge(state: ParticipationState, runtime: ParticipationRuntime) -> Pa
         runtime.thresholds,
         named=state["context"].addressed,
         sole_human_responder=window.sole_human_responder,
+        twin_busy=window.twin_speaking or runtime.twin_busy,
     )
     return _record(runtime.journal, state, verdict, "judge", judgement)
 

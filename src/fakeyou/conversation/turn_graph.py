@@ -583,6 +583,7 @@ async def _participate(
                 journal=runtime.journal,
                 thresholds=judging.thresholds if judging is not None else _NO_THRESHOLDS,
                 cache=judging.cache if judging is not None else None,
+                twin_busy=_busy(runtime) or (judging is not None and runtime.speaker.is_speaking),
             ),
         )
         decision = result["last_participation"]
@@ -1504,6 +1505,7 @@ async def _chat_reading(runtime: TurnContext, event: TranscriptEvent) -> tuple[R
         judging.thresholds,
         named=window.names_twin,
         sole_human_responder=window.sole_human_responder,
+        twin_busy=window.twin_speaking,
     )
     return reading_of(verdict), verdict.owner_claim
 

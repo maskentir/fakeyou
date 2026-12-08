@@ -992,7 +992,12 @@ class FloorActor:
             return "judge_failed"
         if not judgement.finished:
             return "judge_unfinished"
-        verdict = decision_of(judgement, judging.thresholds, named=self._addressed(text))
+        verdict = decision_of(
+            judgement,
+            judging.thresholds,
+            named=self._addressed(text),
+            twin_busy=self.is_busy or self.speaker.is_speaking,
+        )
         if verdict.decision not in _ADMITTED:
             return "judge_not_admitted"
         options = self._early_options
