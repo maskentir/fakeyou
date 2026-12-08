@@ -808,7 +808,9 @@ CATALOG: dict[ErrorCode, ErrorSpec] = {
     ErrorCode.API_UNREACHABLE: ErrorSpec(
         "api unreachable at {url}: {reason}", ExitCode.INFRA_FAILURE
     ),
-    ErrorCode.API_JOB_FAILED: ErrorSpec("{kind} job {job_id} did not succeed", ExitCode.FAILURE),
+    ErrorCode.API_JOB_FAILED: ErrorSpec(
+        "{kind} job {job_id} did not succeed ({status})", ExitCode.FAILURE
+    ),
     ErrorCode.WORKER_JOB_KEYS_MISSING: ErrorSpec(
         "{scope} was started with model keys in its request; resubmit the job with the same "
         "X-Fakeyou-Key-* headers",

@@ -56,6 +56,7 @@ async def _wait_for_available(
                 ErrorCode.API_JOB_FAILED,
                 kind="debrief",
                 job_id=str(view.get("job_id") or meeting_id),
+                status=job_status,
             )
         if job_status == "succeeded":
             raise api_failure(

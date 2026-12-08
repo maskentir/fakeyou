@@ -143,6 +143,27 @@ async def test_debrief_view_reports_the_latest_job_state(api: MemoryHarness) -> 
     assert failed_view["writing"] is False
 
 
+async def test_debrief_view_reports_the_newest_job_after_failure_and_resubmit(
+    api: MemoryHarness,
+) -> None:
+    from procrastinate.jobs import Status
+
+    api.seed_session("m-1")
+    _seed_record(api, "m-1")
+    await api.post("/v1/sessions/m-1/debriefs", json={"force": False})
+    [first] = await api.jobs.jobs_for("debrief_meeting")
+    await api.jobs.open()
+    await api.jobs.app.job_manager.finish_job_by_id_async(first.id, Status.FAILED, delete_job=False)
+
+    await api.post("/v1/sessions/m-1/debriefs", json={"force": True})
+    await api.post("/v1/sessions/m-1/debriefs", json={"force": True})
+    jobs = await api.jobs.jobs_for("debrief_meeting")
+    view = (await api.get("/v1/sessions/m-1/debrief")).json()
+
+    assert len(jobs) == 2
+    assert (view["job_id"], view["job_status"]) == (jobs[-1].id, "todo")
+
+
 async def test_debrief_without_an_artifact_is_missing_and_null(api: MemoryHarness) -> None:
     api.seed_session("m-1")
     response = await api.get("/v1/sessions/m-1/debrief")

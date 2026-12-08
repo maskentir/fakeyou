@@ -980,6 +980,28 @@
             "title": "Cached",
             "type": "boolean"
           },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "job_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Status"
+          },
           "record_available": {
             "title": "Record Available",
             "type": "boolean"
@@ -1021,7 +1043,9 @@
           "cached",
           "report",
           "record_available",
-          "writing"
+          "writing",
+          "job_id",
+          "job_status"
         ],
         "title": "DebriefView",
         "type": "object"
