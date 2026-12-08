@@ -95,7 +95,6 @@ def build_job(
     container: dict[str, Any] = {
         "name": "session",
         "image": sessions.image,
-        # Keep the image entrypoint so PulseAudio starts before the session worker.
         "args": ["python", "-m", "fakeyou.worker", "sessions", "--meeting", status.meeting_id],
         "resources": {
             "requests": {"cpu": sessions.cpu_request, "memory": sessions.memory_request},
