@@ -415,7 +415,7 @@ async def test_an_own_device_out_of_the_meeting_takes_its_reason_from_the_end_sc
     )
 
 
-async def test_lobby_admission_comes_from_a_fresh_sync_without_the_drain(
+async def test_lobby_admission_holds_after_the_last_sync_ages(
     journal: RecordingJournal,
 ) -> None:
     clock = FakeClock()
@@ -435,7 +435,7 @@ async def test_lobby_admission_comes_from_a_fresh_sync_without_the_drain(
     clock.now += DRAIN_STALE_SECONDS + 1
     stale = worker.protocol_admitted()
 
-    assert (waiting, admitted, stale) == (False, True, False)
+    assert (waiting, admitted, stale) == (False, True, True)
 
 
 async def test_each_browser_epoch_releases_its_perception_listeners(
