@@ -88,8 +88,9 @@ Every record belongs to exactly one record section, by its stored status:
 
 - **Needs owner**: `status == needs_owner`, every kind.
 - **Current claims**: `status in {stated, proposed}`, every kind those statuses
-  allow, including `decision_claim`. A claim in this section is a positive recorded
-  statement, never a verified or completed one.
+  allow: the recorded decision claims, proposals, action items, open questions,
+  and owner decisions carrying that status. Items in this section are recorded
+  statements and requests, never verified, completed, or resolved ones.
 - **Unclear**: `status == uncertain`, every kind. This status deliberately keeps
   disputed, ambiguous, withdrawn, or superseded-in-the-meeting content, so these
   records are never presented as standing.
@@ -137,9 +138,10 @@ of the replacement.
   review state is curated, accepted, or pending. Rejected suggestions and
   invalidated or unresolved stored links never appear.
 - **Pending review**: every current suggestion still `pending`, all time,
-  ordered contradiction, then supersession, then related discussion, oldest
-  later meeting first. This is the raw review queue: no pair is hidden because a
-  curated link also exists for it, so the queue and the record page always agree.
+  ordered oldest later meeting first, then the earlier record's position, then
+  relationship with contradictions first. This is the raw review queue: no pair
+  is hidden because a curated link also exists for it, so the queue and the
+  record page always agree.
 
 Changes and Conflicts project stored links for display. If one ordered pair
 carries links from more than one source, each link is returned with its own
@@ -158,8 +160,11 @@ Each record section also returns exact per-bucket subtotals.
 Relation sections order by their section priority above, then the later record's
 register position descending for Changes and Conflicts (newest first) and
 ascending for Pending review (oldest first), then the earlier record's position,
-source (`owner_curated`, `owner_accepted`, `machine_suggested`), relationship,
-and finally `suggestion_id` or the ordered record-id pair for curated links.
+then relationship with contradictions first, then the `suggestion_id` or the
+ordered record-id pair for curated links. `source` is not a sort key: within a
+relation section it is fixed or covered by review state. Section-relative total
+phrasing is fixed to what each section shows: Changes counts supersessions,
+Conflicts counts contradictions, and Pending review counts pending suggestions.
 
 Each section paginates independently with an opaque cursor in the existing
 register style: it encodes the last returned item's full sort key plus query and
@@ -183,10 +188,15 @@ Coverage is reported in two independent parts and never as one boolean:
   availability (`available`, `missing`, `invalid`), counts of stored links by
   resolution state (current, invalidated, unresolved), current suggestions by
   review state, whether lineage generation is enabled in the running settings,
-  and the generation comparison window (20 meetings, 200 records). Its status is
-  the literal `partial` in v1: stored artifacts cannot prove that every eligible
-  pair was ever compared, so absence of a link is never presented as proof that
-  two records are unrelated. An invalid sidecar additionally names its meeting.
+  and the generation comparison window (20 meetings, 200 records). Only current
+  `potential_supersession` and `potential_contradiction` links are displayable
+  (Changes and Conflicts); stored `related_discussion` and
+  `no_established_relationship` links count toward coverage totals but aggregate
+  under a `displayed_elsewhere: false` banner rather than appearing in any
+  section. Its status is the literal `partial` in v1: stored artifacts cannot
+  prove that every eligible pair was ever compared, so absence of a link is never
+  presented as proof that two records are unrelated. An invalid sidecar
+  additionally names its meeting.
 
 An unknown `twin_id` narrows to zero scopes, so `records_complete` is false and
 relation status stays `partial`; an empty view never reads as a settled one.
@@ -240,7 +250,8 @@ for malformed stored links. The digest response shape does not change.
   source, review state (`curated`, `pending`, or `accepted`), `suggestion_id` and
   sidecar revision when suggested, and `imported_at` or `reviewed_at` when stored.
   The top-level view also carries `owner_approved: false`.
-- The digest endpoint and response do not change. OpenAPI artifacts regenerate
+- The digest's endpoint and response shape do not change; exclusion tests may
+  change its content on malformed stored links by design. OpenAPI artifacts regenerate
   through the existing flow
   (`uv run python -m fakeyou.api.openapi_export`, then `npm run api --workspace web`);
   the shape snapshot test is the breaking-change guard.
@@ -302,7 +313,9 @@ suggestion, and digest tests; no real meeting content is committed.
   mutation requests.
 - Existing digest and register suites must pass after the shared relation-loading
   refactor, extended by the characterization tests described above; together they
-  are the regression contract.
+  are the regression contract. The view models carry per-statement record-id and
+  quote citations for every record and relation shown, verified by fixtures with
+  synthetic meeting content that pin both present and dropped citations.
 
 ## Alternatives considered
 
