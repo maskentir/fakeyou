@@ -2,6 +2,12 @@ name: Live session report
 description: How the twin did in a real Google Meet, measured from its journal.
 labels: ["question"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Report what the journal and observers establish, and keep inferences
+        labelled as inferences. Every metric names the artifact and method
+        behind it so it can be recomputed later.
   - type: input
     id: session
     attributes:
@@ -12,8 +18,23 @@ body:
   - type: input
     id: commit
     attributes:
-      label: Commit or branch
-      placeholder: "main @ 1a2b3c4"
+      label: Commit and runtime image
+      description: Full commit SHA, plus the container image tag or digest when the session ran in Kubernetes or Docker.
+      placeholder: "5cfcb490eff856198239ef5962586e67aa406f5d, fakeyou-meeting-worker:kind-smoke-v4"
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence sources and methods
+      description: Journal path, database or pod-log source, screenshot files, and the exact command or query behind each reported number. Say which claims are direct observations and which are inferences.
+    validations:
+      required: true
+  - type: textarea
+    id: configuration
+    attributes:
+      label: Configuration differences
+      description: Non-secret settings that differed from `.env.example` or production defaults, including disabled audio, perception, memory, or conversation paths. Write "none" when defaults were used; never paste secret values.
     validations:
       required: true
   - type: input
@@ -35,17 +56,22 @@ body:
     id: latency
     attributes:
       label: Reply latency
-      description: From the end of the speaker's turn to the first audio of the reply, p50 and p95, and how many replies were spoken versus cancelled.
+      description: From the end of the speaker's turn to the first audio of the reply, p50 and p95, and how many replies were spoken versus cancelled. Write "no replies" when that is what the journal establishes.
       placeholder: "p50 3.1 s, p95 4.4 s, 11 spoken, 2 cancelled"
+    validations:
+      required: true
   - type: textarea
     id: faults
     attributes:
       label: Faults and recoveries
-      description: STT reconnects, watchdog failures, provider faults, thinking cues skipped or rejected.
+      description: Journal-backed counts for STT reconnects, watchdog failures, provider faults, and thinking cues skipped or rejected. Write "none in journal" when absent.
+    validations:
+      required: true
   - type: textarea
     id: worked
     attributes:
       label: What worked
+      description: Observed behaviour only; name the journal event or observer report behind each important claim.
   - type: textarea
     id: failed
     attributes:
@@ -53,10 +79,21 @@ body:
       description: Moments where a human would have done better, and what the people in the call said about it.
     validations:
       required: true
-  - type: checkboxes
-    id: privacy
+  - type: textarea
+    id: unverified
     attributes:
-      label: Privacy
+      label: Unverified or missing evidence
+      description: Claims that the available journal, logs, screenshots, or observers do not establish, and what artifact would be needed to establish them.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Evidence and privacy
       options:
+        - label: Metrics were computed from the named artifacts, not estimated from memory
+          required: true
         - label: Participants agreed to the twin being in the call, and no transcript text or recording is pasted here
+          required: true
+        - label: Screenshots are cropped or redacted for participant names, faces, meeting codes, and unrelated desktop content
           required: true

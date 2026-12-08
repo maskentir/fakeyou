@@ -2,6 +2,12 @@ name: Feature request
 description: Something the twin should be able to do in a meeting, or something operators need.
 labels: ["enhancement"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Start from an observed problem, not a solution looking for one. Every
+        baseline number needs a source another person can inspect or recompute;
+        mark estimates as estimates.
   - type: textarea
     id: problem
     attributes:
@@ -12,8 +18,10 @@ body:
   - type: textarea
     id: evidence
     attributes:
-      label: Evidence
-      description: The live session, journal, eval or report where this showed up.
+      label: Evidence and baseline
+      description: The live session, journal, eval, report, or user observation where this showed up. Name its path or link, relevant timestamps or rows, and the measured baseline with its denominator.
+    validations:
+      required: true
   - type: textarea
     id: proposal
     attributes:
@@ -22,11 +30,34 @@ body:
     validations:
       required: true
   - type: textarea
+    id: proof
+    attributes:
+      label: How we will prove it works
+      description: The falsifiable acceptance check - test, eval, journal metric, or live-session outcome - and the threshold that separates success from failure.
+    validations:
+      required: true
+  - type: textarea
     id: alternatives
     attributes:
       label: Alternatives considered
+      description: Include doing nothing. For each alternative, state why it does or does not solve the evidenced problem.
+    validations:
+      required: true
   - type: textarea
     id: risks
     attributes:
-      label: Risks
-      description: Authority, privacy, latency or cost the change could affect.
+      label: Risks and non-goals
+      description: Authority, privacy, latency, cost, or behaviour this could affect, plus what this request deliberately leaves out.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before filing
+      options:
+        - label: I searched open and closed issues for the same problem or proposal
+          required: true
+        - label: Every number above has a named source, or is explicitly marked as an estimate
+          required: true
+        - label: No API keys, tokens, `.env` contents, recordings or meeting transcripts are pasted here
+          required: true

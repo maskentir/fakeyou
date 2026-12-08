@@ -2,6 +2,12 @@ name: Bug report
 description: The twin, the API, the CLI or a worker did something wrong.
 labels: ["bug"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Evidence first. A number, timestamp, or causal claim needs a source another
+        person can inspect or recompute. If the report is still a theory, select
+        that below instead of presenting it as a confirmed bug.
   - type: dropdown
     id: area
     attributes:
@@ -16,6 +22,18 @@ body:
         - Debrief
         - API, CLI or workers
         - Deploy and configuration
+    validations:
+      required: true
+  - type: dropdown
+    id: evidence_strength
+    attributes:
+      label: Evidence strength
+      description: Pick the strongest claim the linked evidence actually supports.
+      options:
+        - Reproduced on current main
+        - Failing test or CI run
+        - Observed live with journal or logs
+        - Theory, not reproduced yet
     validations:
       required: true
   - type: textarea
@@ -35,7 +53,39 @@ body:
     id: reproduce
     attributes:
       label: How to reproduce
-      description: Command, meeting shape (participants, language, length) and configuration that differs from `.env.example`.
+      description: Exact command or test, meeting shape (participants, language, length), image or deployment, and configuration that differs from `.env.example`. If it is not reproducible yet, list what was tried and what happened each time.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence and sources
+      description: Link or name the inspectable source for each decisive claim - journal path and timestamps, log lines, failing test or CI run, report, screenshot, or exact command used to derive each number. A summary without its source is not evidence.
+    validations:
+      required: true
+  - type: input
+    id: impact
+    attributes:
+      label: Measured impact
+      description: Frequency, denominator, user-visible effect, and sample behind the claim. Write "unknown" when it has not been measured.
+      placeholder: "2 of 5 live joins timed out after host admission; twin left both calls"
+    validations:
+      required: true
+  - type: textarea
+    id: ruled_out
+    attributes:
+      label: Alternatives already ruled out
+      description: Other explanations already checked and the evidence against each. Write "none yet" if no alternative has been checked.
+    validations:
+      required: true
+  - type: textarea
+    id: validation
+    attributes:
+      label: How this will be proven fixed or invalid
+      description: Name the new or existing test, journal events, metric, or live-session outcome that would prove the fix. Also name the result that would show this report was wrong.
+    validations:
+      required: true
   - type: input
     id: session
     attributes:
@@ -45,17 +95,24 @@ body:
     id: journal
     attributes:
       label: Journal excerpt
-      description: The events around the failure from `.runtime/audio/journals/<meeting>.jsonl`. Paste events, not transcript text.
+      description: The events around the failure from `.runtime/audio/journals/<meeting>.jsonl`, when a session is involved. Paste events, not transcript text.
       render: json
   - type: input
     id: commit
     attributes:
-      label: Commit or branch
-      placeholder: "main @ 1a2b3c4"
+      label: Commit
+      description: Full commit SHA that produced the evidence. Add the deployed image tag or digest when the evidence came from a container.
+      placeholder: "5cfcb490eff856198239ef5962586e67aa406f5d"
+    validations:
+      required: true
   - type: checkboxes
-    id: privacy
+    id: checks
     attributes:
-      label: Privacy
+      label: Before filing
       options:
+        - label: I searched open and closed issues for the same behaviour or evidence
+          required: true
+        - label: Every number or causal claim above has a named source, or is explicitly marked unmeasured or theoretical
+          required: true
         - label: No API keys, tokens, `.env` contents, recordings or meeting transcripts are pasted here
           required: true
