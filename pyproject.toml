@@ -241,6 +241,9 @@ source_modules = [
     "fakeyou.debrief.lineage_suggest",
     "fakeyou.debrief.lineage_suggestions",
     "fakeyou.debrief.decision_answers",
+    "fakeyou.debrief.decision_digest",
+    "fakeyou.debrief.decision_intelligence",
+    "fakeyou.debrief.stored_relations",
 ]
 forbidden_modules = [
     "langchain",
