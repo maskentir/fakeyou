@@ -391,6 +391,34 @@ async def test_terminal_snapshot_synthesizes_one_session_ended(api: ApiEventsHar
     assert frames[0].data["terminal_reason"] == "left_by_owner"
 
 
+async def test_open_stream_ends_when_only_postgres_records_the_terminal_phase(
+    api: ApiEventsHarness,
+) -> None:
+    meeting_id = "m-1"
+    await api.seed_events(
+        meeting_id, [("5-0", "phase_changed", {"phase": "active"})], phase="active"
+    )
+    stream = api.stream_events(meeting_id)
+    try:
+        async with asyncio.timeout(CANCEL_TIMEOUT_SECONDS):
+            assert (await anext(stream)).id == "5-0"
+            api.seeded.seed_events(
+                meeting_id,
+                [("6-0", "transcript.final", {"transcript_id": "last", "text": "See you."})],
+            )
+            await api.status.record_phase(
+                meeting_id, PhaseUpdate("ended", STATUS_AT, terminal_reason="left_by_owner")
+            )
+            assert (await anext(stream)).data["text"] == "See you."
+            final = await anext(stream)
+            assert final.event == "session_ended"
+            assert final.data["terminal_reason"] == "left_by_owner"
+            with pytest.raises(StopAsyncIteration):
+                await anext(stream)
+    finally:
+        await stream.aclose()
+
+
 async def test_keepalive_comment_when_the_stream_is_idle(api: ApiEventsHarness) -> None:
     await api.seed_events("m-1", [])
     seen = ""

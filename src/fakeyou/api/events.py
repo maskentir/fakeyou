@@ -110,13 +110,12 @@ async def _session_events(
     request: Request,
     status: SessionStatus,
     transport: EventTransport,
+    repository: SessionStatusRepository,
     *,
     after: str,
-    at: str,
 ) -> AsyncIterator[str]:
     keepalive_seconds = _keepalive_seconds(request)
     poll_seconds = min(keepalive_seconds, _POLL_SECONDS)
-    terminal = status.terminal
     cursor = after
     last_sent = time.monotonic()
     while True:
@@ -129,7 +128,8 @@ async def _session_events(
                     validated = validate_event(fields, meeting_id=status.meeting_id)
                 except ValueError as error:
                     yield _event_frame(
-                        entry_id, _fault_fields(status.meeting_id, at=at, reason=str(error))
+                        entry_id,
+                        _fault_fields(status.meeting_id, at=_now(request), reason=str(error)),
                     )
                     return
                 cursor = entry_id
@@ -138,11 +138,16 @@ async def _session_events(
                     return
             last_sent = time.monotonic()
             continue
-        if terminal:
-            yield _event_frame(None, _terminal_fields(status, at=at))
+        if status.terminal:
+            yield _event_frame(None, _terminal_fields(status, at=_now(request)))
             return
         await asyncio.sleep(poll_seconds)
         if time.monotonic() - last_sent >= keepalive_seconds:
+            # The worker can settle Postgres without delivering the Redis terminal event.
+            current = await repository.get(status.meeting_id)
+            if current is None or current.owner_id != status.owner_id:
+                return
+            status = current
             yield ": keepalive\n\n"
             last_sent = time.monotonic()
 
@@ -179,7 +184,7 @@ async def stream_session_events(
                 details={"reason": "cursor_expired"},
             )
     return StreamingResponse(
-        _session_events(request, status, _event_transport(request), after=after, at=_now(request)),
+        _session_events(request, status, _event_transport(request), repository, after=after),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache"},
     )
