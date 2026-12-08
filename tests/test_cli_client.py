@@ -220,6 +220,44 @@ async def test_debrief_submits_then_polls_until_the_report_is_available(
     }
 
 
+async def test_debrief_gives_up_fast_when_the_job_failed(monkeypatch: pytest.MonkeyPatch) -> None:
+    import fakeyou.cli.debrief as cli_debrief
+
+    monkeypatch.setattr(cli_debrief, "DEBRIEF_POLL_INTERVAL_SECONDS", 0.0)
+    seen: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.append(f"{request.method} {request.url.path}")
+        if request.method == "POST":
+            return httpx2.Response(202, json={"meeting_id": "m1", "status": "queued"})
+        return httpx2.Response(
+            200,
+            json={
+                "status": "missing",
+                "review_status": "unreviewed",
+                "cached": False,
+                "report": None,
+                "writing": False,
+                "job_id": 36,
+                "job_status": "failed",
+            },
+        )
+
+    settings = ClientSettings(base_url="http://api.test", token="o")
+
+    with pytest.raises(ApiFailure) as caught:
+        await cli_debrief.debrief_meeting(
+            meeting_id="m1",
+            force=False,
+            settings=settings,
+            limit_seconds=30.0,
+            transport=httpx2.MockTransport(handler),
+        )
+
+    assert caught.value.code == ErrorCode.API_JOB_FAILED
+    assert seen == ["POST /v1/sessions/m1/debriefs", "GET /v1/sessions/m1/debrief"]
+
+
 async def test_debrief_gives_up_with_a_named_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     import fakeyou.cli.debrief as cli_debrief
 

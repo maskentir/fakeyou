@@ -55,6 +55,8 @@ class DebriefView(BaseModel):
     report: DebriefReport | None
     record_available: bool
     writing: bool
+    job_id: int | None
+    job_status: str | None
 
 
 def _settings(request: Request) -> Settings:
@@ -136,6 +138,7 @@ async def read_debrief_artifact(
 ) -> DebriefView:
     record_path = _record_path(request, meeting_id)
     report = _served_report(record_path)
+    latest = await queue.latest_debrief_job(meeting_id) if queue is not None else None
     return DebriefView(
         status=debrief_report_status(record_path),
         review_status="unreviewed",
@@ -143,6 +146,8 @@ async def read_debrief_artifact(
         report=report,
         record_available=record_path.is_file(),
         writing=queue is not None and await queue.debrief_in_flight(meeting_id),
+        job_id=latest.id if latest is not None else None,
+        job_status=latest.status if latest is not None else None,
     )
 
 
