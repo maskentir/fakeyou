@@ -87,7 +87,7 @@ async def test_a_conversation_without_a_brief_gets_no_invented_brief(
     assert prepared.meeting_context is None
 
 
-async def test_the_identity_unites_roster_display_and_default_names(
+async def test_the_identity_unites_roster_display_and_wake_names(
     settings: Settings, tmp_path: Path
 ) -> None:
     request = replace(
@@ -105,7 +105,6 @@ async def test_the_identity_unites_roster_display_and_default_names(
         "yo",
         "Fakeyou Twin DI-3",
         "Rani Twin",
-        "Settings Twin",
     )
     assert identity.diverges
 
@@ -115,5 +114,5 @@ async def test_the_roster_defaults_to_the_display_name(settings: Settings, tmp_p
 
     assert prepared.config.twin_name == "Rani Twin"
     assert prepared.identity.roster_name == "Rani Twin"
-    assert prepared.identity.twin_names == ("Rani Twin", "Settings Twin")
+    assert prepared.identity.twin_names == ("Rani Twin",)
     assert not prepared.identity.diverges

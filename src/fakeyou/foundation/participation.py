@@ -23,12 +23,11 @@ class TwinIdentity:
     display_name: str | None = None
     owner_names: tuple[str, ...] = ()
     wake_phrases: tuple[str, ...] = ()
-    default_name: str | None = None
 
     @property
     def twin_names(self) -> tuple[str, ...]:
         seen: dict[str, str] = {}
-        for name in (*self.wake_phrases, self.roster_name, self.display_name, self.default_name):
+        for name in (*self.wake_phrases, self.roster_name, self.display_name):
             if name and (key := normalize_name(name)):
                 seen.setdefault(key, name.strip())
         return tuple(seen.values())
@@ -70,7 +69,12 @@ def is_vocative(text: str, aliases: Sequence[str]) -> bool:
         squashed = normalize_name(alias)
         if not squashed:
             continue
-        if _match_at(tokens, squashed, 0) is not None:
+        start_end = _match_at(tokens, squashed, 0)
+        if start_end is not None and (
+            start_end == len(folded)
+            or folded[start_end].isspace()
+            or folded[start_end] in _VOCATIVE_FOLLOW
+        ):
             return True
         end = _match_at(tokens, squashed, 1)
         if end is not None and (end == len(folded) or folded[end] in _VOCATIVE_FOLLOW):

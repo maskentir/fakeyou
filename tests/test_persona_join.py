@@ -526,21 +526,50 @@ async def test_join_passes_persona_vocabulary_as_speech_keywords(
 
     assert captured["open_audio"].keywords["policy"].speech.stt_keywords == (
         "Rani Twin",
-        "Settings Twin",
         "Orchid",
         "Budi",
         *number_keywords("id"),
     )
 
 
-async def test_join_without_persona_has_no_speech_keywords(
+async def test_join_without_persona_still_biases_the_roster_name(
     audio_join: AudioJoin,
     session_run: SessionRun,
 ) -> None:
     captured = session_run
     await audio_join()
 
-    assert captured["open_audio"].keywords["policy"].speech.stt_keywords is None
+    assert captured["open_audio"].keywords["policy"].speech.stt_keywords == ("Settings Twin",)
+
+
+@pytest.mark.usefixtures("session_run")
+async def test_join_journals_the_resolved_twin_identity(
+    audio_join: AudioJoin,
+    settings: Settings,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(assembly, "create_meeting_agent", lambda *_args, **_kwargs: object())
+    await audio_join(
+        conversation_enabled=True,
+        persona_path=write_persona(tmp_path),
+        twin_name="Fakeyou Twin DI-3",
+    )
+
+    rows = [
+        json.loads(line)
+        for line in (settings.paths.journal_dir / "meeting-9.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ]
+    resolved = [row for row in rows if row.get("event") == "twin_identity_resolved"]
+    diverged = [row for row in rows if row.get("event") == "twin_identity_diverged"]
+
+    assert len(resolved) == 1
+    assert resolved[0]["roster_name"] == "Fakeyou Twin DI-3"
+    assert resolved[0]["display_name"] == "Rani Twin"
+    assert resolved[0]["twin_names"] == ["Fakeyou Twin DI-3", "Rani Twin"]
+    assert len(diverged) == 1
 
 
 async def test_join_rejects_persona_language_mismatch_before_resources(

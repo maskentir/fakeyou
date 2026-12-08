@@ -151,16 +151,26 @@ def test_the_twin_identity_unites_every_name_it_answers_to() -> None:
         display_name="Harun Nur Rasyid",
         owner_names=("Harun Nur Rasyid",),
         wake_phrases=("Hey Twin",),
-        default_name="Fakeyou Twin",
     )
 
     assert identity.twin_names == (
         "Hey Twin",
         "Fakeyou Twin DI-3",
         "Harun Nur Rasyid",
-        "Fakeyou Twin",
     )
     assert identity.diverges
+
+
+def test_a_vocative_at_the_start_still_needs_a_following_break() -> None:
+    assert not is_vocative("Rani's twin agreements differ", ["Rani"])
+    assert not is_vocative("(Rani Twin) hello", ["Rani Twin"])
+    assert is_vocative("Rani Twin: hello", ["Rani"])
+
+
+def test_names_match_across_resplit_tokens() -> None:
+    assert mentions_whole_phrase("ranit win is here", "Rani Twin")
+    assert mentions_whole_phrase("hello rani_twin there", "Rani Twin")
+    assert mentions_whole_phrase("FakeyouTwin, are you there?", "Fakeyou Twin")
 
 
 def test_the_twin_identity_dedupes_names_that_normalize_equal() -> None:

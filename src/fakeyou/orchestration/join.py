@@ -494,8 +494,8 @@ def _build_audio_factory(
         return
     stt_keywords = (
         speech_keywords(prepared.profile, prepared.identity.twin_names)
-        if prepared.profile
-        else None
+        if prepared.profile is not None
+        else prepared.identity.twin_names or None
     )
     audio_callbacks = StreamCallbacks(
         transcript, transcript.on_interim, transcript.on_vad, log_playback

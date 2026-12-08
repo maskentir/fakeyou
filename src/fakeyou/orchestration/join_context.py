@@ -71,7 +71,6 @@ def _twin_identity(
         wake_phrases=tuple(
             phrase.strip() for phrase in (request.wake_phrase or "").split(",") if phrase.strip()
         ),
-        default_name=request.settings.identity.twin_name,
     )
 
 
