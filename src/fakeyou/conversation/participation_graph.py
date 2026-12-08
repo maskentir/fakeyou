@@ -74,19 +74,34 @@ def _silenced(judgement: TurnJudgement, reason_code: str) -> ParticipationDecisi
     )
 
 
+def _addressed_override(judgement: TurnJudgement, *, named: bool, twin_speaking: bool) -> bool:
+    return (
+        named
+        and not twin_speaking
+        and judgement.finished
+        and not judgement.backchannel
+        and judgement.addressee != "someone_else"
+    )
+
+
 def decision_of(
     judgement: TurnJudgement,
     thresholds: JudgeThresholds,
     *,
     named: bool = False,
     sole_human_responder: bool = False,
+    twin_speaking: bool = False,
 ) -> ParticipationDecision:
     decision = _DECISION_OF_ACTION[judgement.action]
     if judgement.logistics_check and not named and not sole_human_responder:
         return _silenced(judgement, "judge_room_check")
+    overridden = _addressed_override(judgement, named=named, twin_speaking=twin_speaking)
+    applied = False
     if decision != "silent":
         if judgement.addressee != "twin":
-            return _silenced(judgement, "judge_not_addressed")
+            if not overridden:
+                return _silenced(judgement, "judge_not_addressed")
+            applied = True
         if judgement.backchannel or not judgement.finished:
             return _silenced(judgement, "judge_not_finished")
     floor = {"speak": thresholds.reply, "clarify": thresholds.clarify}.get(decision)
@@ -94,10 +109,13 @@ def decision_of(
         floor = thresholds.unnamed_reply
     if floor is not None and judgement.confidence < floor:
         return _silenced(judgement, "judge_below_threshold")
+    if decision == "silent" and overridden:
+        decision = "speak"
+        applied = True
     return ParticipationDecision(
         decision=decision,
         confidence=judgement.confidence,
-        reason_code=f"judge_{judgement.action}",
+        reason_code="addressed_override" if applied else f"judge_{judgement.action}",
         addressee=judgement.addressee,
         backchannel=judgement.backchannel,
         requests_chat=judgement.requests_chat,
@@ -172,8 +190,9 @@ async def _judge(state: ParticipationState, runtime: ParticipationRuntime) -> Pa
     verdict = decision_of(
         judgement,
         runtime.thresholds,
-        named=state["context"].addressed,
+        named=state["context"].addressed or window.names_twin,
         sole_human_responder=window.sole_human_responder,
+        twin_speaking=window.twin_speaking,
     )
     return _record(runtime.journal, state, verdict, "judge", judgement)
 
