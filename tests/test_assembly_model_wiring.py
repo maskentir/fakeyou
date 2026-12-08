@@ -161,6 +161,7 @@ async def test_without_the_wiring_the_real_factories_are_used(
 
     def capture_judge(model_settings: Settings, *_args: Any) -> Any:
         built["judge"] = model_settings
+        built["args"] = _args
         return None
 
     monkeypatch.setattr(assembly_module, "create_meeting_agent", lambda *_args, **_kwargs: None)
@@ -169,8 +170,9 @@ async def test_without_the_wiring_the_real_factories_are_used(
     async with assembly_module.open_conversation(
         settings,
         _config(),
-        behavior=TurnBehavior(on_transition=lambda *_args: None),
+        behavior=TurnBehavior(on_transition=lambda *_args: None, owner_names=("Rani",)),
     ):
         pass
 
     assert built["judge"] is settings
+    assert built["args"][-1] == ("Rani",)

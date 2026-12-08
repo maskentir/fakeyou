@@ -398,6 +398,45 @@ def test_every_recorded_turn_judge_request_has_the_production_judge_shape() -> N
     assert all(judge.latest(line.request) for line in judged)
 
 
+def test_a_moments_payload_keeps_its_owner_names_under_canonicalization() -> None:
+    moments = json.dumps(
+        {
+            "twin_names": ["Rani Twin"],
+            "owner_names": ["Rani"],
+            "lines": [{"speaker": "ayu", "text": "hello"}],
+            "candidate_sources": [],
+        }
+    )
+    body = {"contents": [{"role": "user", "parts": [{"text": moments}]}]}
+
+    canonical = canonical_request(JUDGE_ROUTE, json.dumps(body).encode())
+
+    assert '"owner_names": ["Rani"]' in canonical["body"]["contents"][0]["parts"][0]["text"]
+
+
+def test_the_judge_shape_latest_tolerates_the_owner_listing() -> None:
+    body = json.loads(_window(SPOKEN))
+    window = json.loads(body["contents"][0]["parts"][0]["text"])
+    window["owner_names"] = ["Rani"]
+    window["owner_names_note"] = "people the twin stands in for"
+    body["contents"][0]["parts"][0]["text"] = json.dumps(window, ensure_ascii=False)
+
+    assert JUDGE_SHAPE.latest({"route": JUDGE_ROUTE, "body": body}) == SPOKEN
+
+
+def test_the_owner_listing_does_not_change_the_canonical_judge_request() -> None:
+    recorded_body = json.loads(_window(SPOKEN))
+    window = json.loads(recorded_body["contents"][0]["parts"][0]["text"])
+    window["owner_names"] = ["Rani"]
+    window["owner_names_note"] = "people the twin stands in for"
+    recorded_body["contents"][0]["parts"][0]["text"] = json.dumps(window, ensure_ascii=False)
+    incoming = json.dumps(recorded_body).encode()
+
+    assert request_digest(canonical_request(JUDGE_ROUTE, incoming)) == matching_digest(
+        {"route": JUDGE_ROUTE, "body": json.loads(_window(SPOKEN))}, VOLATILE_RULES
+    )
+
+
 def test_empty_twin_names_do_not_change_the_canonical_judge_request() -> None:
     recorded_body = json.loads(_window(SPOKEN))
     window = json.loads(recorded_body["contents"][0]["parts"][0]["text"])

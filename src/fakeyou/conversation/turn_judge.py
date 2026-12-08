@@ -310,8 +310,20 @@ def _participants_payload(presence: PresenceFact | None) -> list[dict[str, str]]
     ]
 
 
-def _rendered(window: JudgeWindow, twin_names: Sequence[str]) -> str:
-    return json.dumps({"twin_names": list(twin_names), **window.reading}, ensure_ascii=False)
+OWNER_NAMES_NOTE = (
+    "owner_names are the people the twin stands in for: a line that vocatively addresses an "
+    "owner name may be meant for the twin as their proxy, while talk about the owner addressed "
+    "to someone else is someone_else"
+)
+
+
+def _rendered(
+    window: JudgeWindow, twin_names: Sequence[str], owner_names: Sequence[str] = ()
+) -> str:
+    payload: dict[str, object] = {"twin_names": list(twin_names), "owner_names": list(owner_names)}
+    if owner_names:
+        payload["owner_names_note"] = OWNER_NAMES_NOTE
+    return json.dumps({**payload, **window.reading}, ensure_ascii=False)
 
 
 class _PrioritySlots:
@@ -376,18 +388,20 @@ class ModelTurnJudge:
         twin_names: Sequence[str],
         timeout_seconds: float,
         concurrency: int = JUDGE_CONCURRENCY,
+        owner_names: Sequence[str] = (),
     ) -> None:
         self._structured: Runnable[Sequence[BaseMessage], object] = model.with_structured_output(
             TurnJudgement
         )
         self._twin_names = tuple(twin_names)
+        self._owner_names = tuple(owner_names)
         self._timeout_seconds = timeout_seconds
         self._slots = _PrioritySlots(concurrency)
 
     async def judge(self, window: JudgeWindow) -> TurnJudgement:
         messages: list[BaseMessage] = [
             SystemMessage(content=_JUDGE_RULES),
-            HumanMessage(content=_rendered(window, self._twin_names)),
+            HumanMessage(content=_rendered(window, self._twin_names, self._owner_names)),
         ]
         await self._slots.acquire(high=window.purpose not in SPECULATIVE_PURPOSES)
         try:

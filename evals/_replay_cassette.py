@@ -59,24 +59,33 @@ def _image(part: Mapping[str, Any]) -> dict[str, str]:
     }
 
 
-def _without_empty_twin_names(text: str) -> str:
-    if '"twin_names"' not in text:
+def _without_owner_listing(text: str) -> str:
+    if '"twin_names"' not in text and '"owner_names"' not in text:
         return text
     try:
         parsed = json.loads(text)
     except ValueError:
         return text
-    if not isinstance(parsed, dict) or not isinstance(parsed.get("twin_names"), list):
+    if not isinstance(parsed, dict):
         return text
-    names = [name for name in parsed["twin_names"] if isinstance(name, str) and name.strip()]
-    if names == parsed["twin_names"]:
+    changed = False
+    if isinstance(parsed.get("twin_names"), list):
+        names = [name for name in parsed["twin_names"] if isinstance(name, str) and name.strip()]
+        if names != parsed["twin_names"]:
+            parsed["twin_names"] = names
+            changed = True
+    if set(parsed) <= JUDGE_WINDOW_KEYS | {"owner_names", "owner_names_note"}:
+        for key in ("owner_names", "owner_names_note"):
+            if key in parsed:
+                del parsed[key]
+                changed = True
+    if not changed:
         return text
-    parsed["twin_names"] = names
     return json.dumps(parsed, ensure_ascii=False)
 
 
 def _text(value: str, rules: Sequence[VolatileRule]) -> str:
-    value = _without_empty_twin_names(value)
+    value = _without_owner_listing(value)
     for rule in rules:
         value = rule.pattern.sub(rule.placeholder, value)
     return value
@@ -260,7 +269,11 @@ class TurnJudgeShape:
             window = json.loads(text)
         except ValueError:
             return None
-        if not isinstance(window, dict) or set(window) != JUDGE_WINDOW_KEYS:
+        if not isinstance(window, dict):
+            return None
+        window.pop("owner_names", None)
+        window.pop("owner_names_note", None)
+        if set(window) != JUDGE_WINDOW_KEYS:
             return None
         latest = window["latest"]
         if not isinstance(latest, dict) or set(latest) != JUDGE_LATEST_KEYS:
