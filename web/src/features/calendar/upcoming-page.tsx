@@ -24,6 +24,36 @@ const TONES: Record<Tone, string> = {
   warn: "bg-red text-ink",
 };
 
+function TechnicalDetail({
+  detail,
+  className = "text-muted-foreground",
+}: {
+  detail: string;
+  className?: string;
+}) {
+  return (
+    <details>
+      <summary
+        className={`cursor-pointer py-1 text-xs font-bold underline underline-offset-4 ${className}`}
+      >
+        Technical detail
+      </summary>
+      <p className={`mt-1 font-mono text-xs break-all ${className}`}>{detail}</p>
+    </details>
+  );
+}
+
+function syncFailure(calendar: CalendarView): string {
+  const error = calendar.last_error ?? "";
+  if (error.includes("revoked") || error.includes("unreadable")) {
+    return "The calendar connection no longer works, so auto-join has nothing to read.";
+  }
+  if (calendar.auto_join) {
+    return "The last calendar sync failed. FakeYou keeps retrying while auto-join is on.";
+  }
+  return "The last calendar sync failed.";
+}
+
 export function UpcomingPage() {
   const { calendar, notConnected } = useCalendar();
   if (calendar.isPending) {
@@ -68,7 +98,7 @@ function ConnectCalendar() {
   );
 }
 
-function CalendarStrip({
+export function CalendarStrip({
   calendar,
   twinName,
   ready,
@@ -92,9 +122,15 @@ function CalendarStrip({
         <Link to="/setup">{ready ? "Change setup" : "Finish setup"}</Link>
       </Button>
       {calendar.last_error ? (
-        <p role="alert" className="w-full rounded-sm bg-red px-3 py-2 font-bold text-ink">
-          The last calendar sync failed: {calendar.last_error}
-        </p>
+        <div className="w-full rounded-sm bg-red px-3 py-2 font-bold text-ink">
+          <p role="alert">
+            {syncFailure(calendar)}{" "}
+            <a href={RECONNECT_CALENDAR_PATH} className="underline underline-offset-4">
+              Reconnect Google Calendar
+            </a>
+          </p>
+          <TechnicalDetail detail={calendar.last_error} className="text-ink" />
+        </div>
       ) : null}
     </section>
   );
@@ -170,9 +206,7 @@ export function MeetingRow({
           <p className="font-bold">{meeting.title}</p>
         )}
         {status.detail ? <p className="text-sm text-muted-foreground">{status.detail}</p> : null}
-        {status.code ? (
-          <p className="font-mono text-xs text-muted-foreground">Code: {status.code}</p>
-        ) : null}
+        {status.code ? <TechnicalDetail detail={`Code: ${status.code}`} /> : null}
         {failed ? (
           <p role="alert" className="text-sm font-bold text-red-text">
             {asApiError(failed).message}
