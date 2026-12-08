@@ -432,10 +432,12 @@ async def test_lobby_admission_holds_after_the_last_sync_ages(
     waiting = worker.protocol_admitted()
     stack.sensors.accept_sync(sync_body([user_info(TWIN_DEVICE, "Twin", status=1, current=True)]))
     admitted = worker.protocol_admitted()
-    clock.now += DRAIN_STALE_SECONDS + 1
+    clock.now += 600
     stale = worker.protocol_admitted()
+    stack.sensors.accept_sync(sync_body([user_info(TWIN_DEVICE, "Twin", status=3, current=True)]))
+    removed = worker.protocol_admitted()
 
-    assert (waiting, admitted, stale) == (False, True, True)
+    assert (waiting, admitted, stale, removed) == (False, True, True, False)
 
 
 async def test_each_browser_epoch_releases_its_perception_listeners(
