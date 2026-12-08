@@ -526,6 +526,32 @@ async def test_turn_recording_reports_interim_count_and_latency() -> None:
     await harness.client.close()
 
 
+async def test_a_transcript_final_resets_the_turn_before_the_next_utterance() -> None:
+    socket = FakeSocket()
+    harness = Harness([socket])
+    await harness.client.start()
+
+    socket.push({"type": "speechStart", "turnId": 0, "audioProcessedMs": 0})
+    socket.push({"type": "speaker", "label": "A", "audioProcessedMs": 0})
+    socket.push({"type": "transcript", "final": False, "transcript": "Good", "audioProcessedMs": 1})
+    socket.push(
+        {"type": "transcript", "final": True, "transcript": "Good day.", "audioProcessedMs": 2}
+    )
+    socket.push({"type": "transcript", "final": False, "transcript": "Next", "audioProcessedMs": 3})
+    socket.push(
+        {"type": "speechComplete", "turnId": 1, "transcript": "Next one.", "audioProcessedMs": 0}
+    )
+    for event in _turn(2, text="Third.", partials=["Th"]):
+        socket.push(event)
+    await _settle()
+
+    assert [update.text for update in harness.finals] == ["Good day.", "Next one.", "Third."]
+    assert harness.finals[0].voice_clusters == ("A",)
+    recorded = [fields for name, fields in harness.journal.events if name == "stt_turn_recorded"]
+    assert [row["interims"] for row in recorded] == [1, 1]
+    await harness.client.close()
+
+
 async def test_unknown_message_types_are_journaled_and_do_not_break_the_stream() -> None:
     socket = FakeSocket()
     harness = Harness([socket])
