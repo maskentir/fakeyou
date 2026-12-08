@@ -31,6 +31,7 @@ from fakeyou.conversation.meeting_messages import (
 from fakeyou.conversation.middleware import SPEECH_MARK, SpeechMark
 from fakeyou.conversation.reply_draft import HeldEffects
 from fakeyou.conversation.reply_planner import (
+    FallbackMemory,
     IntentHandler,
     PlanRead,
     ReplyHandlers,
@@ -43,6 +44,7 @@ from fakeyou.conversation.reply_planner import (
 )
 from fakeyou.conversation.sentence_stream import SentenceStream
 from fakeyou.conversation.speech_book import BookSource, TurnEvidence, fact_book
+from fakeyou.conversation.state_speech import FallbackKind
 from fakeyou.foundation.clock import monotonic
 from fakeyou.foundation.protocols import SupportsAclose
 from fakeyou.foundation.sentences import split_sentences
@@ -400,6 +402,7 @@ class StreamTrace:
     on_language: Callable[[str], None] | None = None
     speech_gate: SpeechGate | None = None
     review: ClaimReview | None = None
+    fallback_memory: FallbackMemory | None = None
 
 
 REPLY_STREAM_ATTEMPTS = 2
@@ -571,21 +574,40 @@ def _record_reply_plan(
 
 
 def _record_speech_rejected(
-    journal: Journal | None,
-    request_id: str,
-    transcript_id: str | None,
+    trace: StreamTrace,
     verdict: SpeechVerdict,
     claim: ClaimHeader | None,
+    sentence: str | None = None,
 ) -> None:
-    if journal is None:
+    if trace.journal is None:
         return
-    journal.record(
+    trace.journal.record(
         "speech_rejected",
         source="agent",
-        request_id=request_id,
-        transcript_id=transcript_id,
+        request_id=trace.request_id,
+        transcript_id=trace.transcript_id,
         reason=verdict,
         claim=claim.model_dump(mode="json") if claim is not None else None,
+        sentence_sha256=(
+            hashlib.sha256(" ".join(sentence.split()).encode()).hexdigest() if sentence else None
+        ),
+    )
+
+
+def _record_fallback_emitted(
+    trace: StreamTrace,
+    kind: FallbackKind,
+    line: str,
+) -> None:
+    if trace.journal is None:
+        return
+    trace.journal.record(
+        "speech_fallback_emitted",
+        source="agent",
+        request_id=trace.request_id,
+        transcript_id=trace.transcript_id,
+        fallback_kind=kind,
+        line=line,
     )
 
 
@@ -605,12 +627,11 @@ def _handlers(trace: StreamTrace) -> ReplyHandlers:
         on_intent=trace.on_intent,
         on_plan=partial(_record_reply_plan, trace.journal, trace.request_id, trace.transcript_id),
         on_language=trace.on_language,
-        on_gate=partial(
-            _record_speech_rejected, trace.journal, trace.request_id, trace.transcript_id
-        ),
+        on_gate=partial(_record_speech_rejected, trace),
         on_sentence=lambda index, sentence, allowed: _record_validated_sentence(
             trace, index, sentence, authorized=allowed
         ),
+        on_fallback=partial(_record_fallback_emitted, trace),
     )
 
 
@@ -635,6 +656,7 @@ def _reply_planner(max_sentences: int, trace: StreamTrace) -> ReplyPlanner:
         language=trace.language,
         handlers=_handlers(trace),
         speech_gate=trace.speech_gate,
+        fallback_memory=trace.fallback_memory,
     )
 
 
@@ -718,6 +740,7 @@ class MeetingResponder:
     critic: ContributionCritic | None = None
     critic_threshold: float = 0.7
     recall_feed: RecallFeed | None = None
+    fallback_memory: FallbackMemory = field(default_factory=FallbackMemory)
 
     def __post_init__(self) -> None:
         if self.max_sentences <= 0:
@@ -818,6 +841,7 @@ class MeetingResponder:
             on_language=on_language,
             speech_gate=gate,
             review=self._review(gate, events, request_id),
+            fallback_memory=self.fallback_memory,
         )
 
     def _review(
@@ -887,6 +911,7 @@ class MeetingResponder:
             language=self.language,
             handlers=_handlers(trace),
             speech_gate=trace.speech_gate,
+            fallback_memory=trace.fallback_memory,
         )
         pieces = [*planner.feed(reply), *planner.finish()]
         empty = SpokenChunk(text="", language=planner.language)
