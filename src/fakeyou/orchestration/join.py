@@ -40,7 +40,7 @@ from fakeyou.identity.identity import SpeakerRegistry
 from fakeyou.meet.browser import profile_lock
 from fakeyou.meet.command_ledger import CommandRecord
 from fakeyou.memory.ingestion import meeting_windows
-from fakeyou.memory.persona import owner_names, speech_keywords
+from fakeyou.memory.persona import speech_keywords
 from fakeyou.observability.diagnostics import Diagnostics
 from fakeyou.observability.faults import FaultReporter
 from fakeyou.observability.journal import Journal, JournalFile, journal_path
@@ -336,11 +336,9 @@ async def _open_join_conversation(
             ),
             behavior=TurnBehavior(
                 on_transition=log_transition,
-                wake_phrases=[
-                    phrase.strip() for phrase in (prepared.request.wake_phrase or "").split(",")
-                ],
-                twin_names=[prepared.config.twin_name],
-                owner_names=owner_names(prepared.profile),
+                wake_phrases=list(prepared.identity.wake_phrases),
+                twin_names=list(prepared.identity.twin_names),
+                owner_names=prepared.identity.owner_names,
                 barge_in=prepared.request.barge_in,
                 commands=run.commands,
                 kernel=run.kernel,
@@ -355,7 +353,28 @@ async def _open_join_conversation(
             diagnostics=Diagnostics(faults=run.faults, journal=run.journal),
         )
     )
+    _record_twin_identity(prepared, run)
     await _open_moment_detector(prepared, run)
+
+
+def _record_twin_identity(prepared: PreparedJoin, run: _JoinRun) -> None:
+    identity = prepared.identity
+    run.journal.record(
+        "twin_identity_resolved",
+        source="agent",
+        roster_name=identity.roster_name,
+        display_name=identity.display_name,
+        twin_names=list(identity.twin_names),
+        owner_names=list(identity.owner_names),
+        wake_phrases=list(identity.wake_phrases),
+    )
+    if identity.diverges:
+        run.journal.record(
+            "twin_identity_diverged",
+            source="agent",
+            roster_name=identity.roster_name,
+            display_name=identity.display_name,
+        )
 
 
 async def _open_moment_detector(prepared: PreparedJoin, run: _JoinRun) -> None:
@@ -376,8 +395,8 @@ async def _open_moment_detector(prepared: PreparedJoin, run: _JoinRun) -> None:
             timeout_seconds=settings.turn_judge.timeout_seconds,
         ),
         embed=embed_texts if embedder is not None else None,
-        twin_names=(prepared.config.twin_name,),
-        owner_names=owner_names(prepared.profile),
+        twin_names=prepared.identity.twin_names,
+        owner_names=prepared.identity.owner_names,
         similarity_threshold=attention.similarity_threshold,
         moment_confidence=attention.moment_confidence,
         unanswered_seconds=attention.unanswered_seconds,
@@ -474,7 +493,9 @@ def _build_audio_factory(
     if not prepared.request.audio_enabled:
         return
     stt_keywords = (
-        speech_keywords(prepared.profile, prepared.config.twin_name) if prepared.profile else None
+        speech_keywords(prepared.profile, prepared.identity.twin_names)
+        if prepared.profile
+        else None
     )
     audio_callbacks = StreamCallbacks(
         transcript, transcript.on_interim, transcript.on_vad, log_playback

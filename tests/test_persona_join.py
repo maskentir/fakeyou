@@ -526,6 +526,7 @@ async def test_join_passes_persona_vocabulary_as_speech_keywords(
 
     assert captured["open_audio"].keywords["policy"].speech.stt_keywords == (
         "Rani Twin",
+        "Settings Twin",
         "Orchid",
         "Budi",
         *number_keywords("id"),

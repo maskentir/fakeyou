@@ -154,12 +154,18 @@ class EngineAudio:
 def recorded_behavior(session_path: Path) -> RecordedBehavior:
     session = json.loads(session_path.read_text(encoding="utf-8"))
     persona = session.get("persona") or {}
-    name = session.get("twin_name") or persona.get("display_name")
+    names = tuple(
+        dict.fromkeys(
+            name
+            for name in (session.get("twin_name"), persona.get("display_name"))
+            if isinstance(name, str) and name
+        )
+    )
     phrases = str(session.get("wake_phrase") or "")
     return RecordedBehavior(
         owner_id=str(session.get("owner_id") or REPLAY_OWNER_ID),
         twin_id=str(session.get("twin_id") or REPLAY_TWIN_ID),
-        twin_names=(name,) if isinstance(name, str) and name else (),
+        twin_names=names,
         wake_phrases=tuple(phrase.strip() for phrase in phrases.split(",") if phrase.strip()),
         barge_in=bool(session.get("barge_in")),
         participant_policy_enabled=bool(session.get("participant_policy_enabled")),

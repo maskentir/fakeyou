@@ -1,5 +1,6 @@
 import asyncio
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -248,7 +249,13 @@ def number_keywords(language: str) -> tuple[str, ...]:
     return tuple(_NUMBER_VOCABULARY.get(language, ()))
 
 
-def speech_keywords(profile: PersonaProfile, twin_name: str) -> tuple[str, ...]:
+def speech_keywords(profile: PersonaProfile, names: Sequence[str]) -> tuple[str, ...]:
     return tuple(
-        dict.fromkeys((twin_name, *profile.vocabulary, *number_keywords(profile.language)))
+        dict.fromkeys(
+            (
+                *(name for name in names if name),
+                *profile.vocabulary,
+                *number_keywords(profile.language),
+            )
+        )
     )
