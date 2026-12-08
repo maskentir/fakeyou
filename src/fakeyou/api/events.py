@@ -143,7 +143,6 @@ async def _session_events(
             return
         await asyncio.sleep(poll_seconds)
         if time.monotonic() - last_sent >= keepalive_seconds:
-            # The worker can settle Postgres without delivering the Redis terminal event.
             current = await repository.get(status.meeting_id)
             if current is None or current.owner_id != status.owner_id:
                 return
