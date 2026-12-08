@@ -21,7 +21,9 @@ from fakeyou.api.auth import account_store
 from fakeyou.api.schemas import BriefDocument, SessionCreate, SessionSnapshot, build_snapshot
 from fakeyou.api.sessions import SessionStore
 from fakeyou.api.status import session_status
+from fakeyou.audio.playback import PlaybackEvent, Utterance
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
+from fakeyou.catalog.exit_codes import ExitCode
 from fakeyou.config.identifiers import SessionId
 from fakeyou.config.settings import Settings
 from fakeyou.conversation.session import SessionConfig, SessionResult
@@ -49,6 +51,7 @@ from fakeyou.persistence.layout import MeetingDir, meeting_profile_dir
 from fakeyou.persistence.owner_model import FrozenOwnerModel
 from fakeyou.persistence.record import MeetingRecord
 from fakeyou.persistence.segments import ObjectStore
+from fakeyou.speech.contract import PlaybackReceipt
 from fakeyou.transport.streams import StreamTransport
 from fakeyou.worker.__main__ import run_consumers, verify_boot_dependencies
 from fakeyou.worker.consumer import (
@@ -507,6 +510,59 @@ async def test_one_join_runs_one_session_and_acks_after_phase_persisted(harness:
         ("phase_changed", "ended"),
         ("session_ended", "ended"),
     ]
+
+
+async def test_live_transcript_and_twin_speech_reach_the_event_stream_in_order(
+    harness: Harness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def live_join(request: JoinRequest, _ports: object) -> JoinOutcome:
+        assert request.on_transcript_final is not None
+        assert request.on_playback is not None
+        await request.on_transcript_final(_transcript("final-1", "When does beta ship?"))
+        utterance = Utterance("final-1", 0)
+        request.on_playback(PlaybackEvent("playback_started", "In October.", utterance=utterance))
+        request.on_playback(
+            PlaybackEvent(
+                "playback_finished",
+                "In October.",
+                utterance=utterance,
+                receipt=PlaybackReceipt("attempt-1", "completed", "In October."),
+            )
+        )
+        return JoinOutcome(
+            meeting_id=SessionId("m-1"),
+            session=SessionResult(phase="ended", terminal_reason="left_by_owner", detail="harness"),
+            error_code=None,
+            session_completed=True,
+            ingestion_outcome="not_requested",
+            record_error=None,
+            brief_sha256=None,
+            context_path=None,
+            ingest_resume=None,
+            exit_code=ExitCode.SUCCESS,
+        )
+
+    monkeypatch.setattr("fakeyou.worker.consumer.run_join_session", live_join)
+    await harness.enqueue("m-1", "join")
+    await harness.consumer.run_once()
+    await harness.consumer.wait_session()
+
+    assert _timeline(harness) == [
+        ("phase_changed", "joining"),
+        ("transcript.final", None),
+        ("twin.speech_started", None),
+        ("twin.speech_finished", None),
+        ("phase_changed", "ended"),
+        ("session_ended", "ended"),
+    ]
+    final, started, finished = harness.events[1], harness.events[2], harness.events[3]
+    assert (final["transcript_id"], final["text"], final["participant_id"]) == (
+        "final-1",
+        "When does beta ship?",
+        "device-ayu",
+    )
+    assert (started["transcript_id"], started["sentence_index"]) == ("final-1", "0")
+    assert finished["text"] == "In October."
 
 
 async def test_a_join_that_fails_before_the_session_starts_settles_as_failed(

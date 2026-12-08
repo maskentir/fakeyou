@@ -1,13 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { sessionEventsPath, useSessionEvents } from "./live-events";
+import { sessionEventsPath, speakerLabel, useSessionEvents } from "./live-events";
 
 class FakeEventSource {
   static readonly CLOSED = 2;
   static opened: FakeEventSource[] = [];
-  readonly listeners = new Map<string, (() => void)[]>();
+  readonly listeners = new Map<string, ((event: MessageEvent) => void)[]>();
   onerror: (() => void) | null = null;
   readyState = 1;
   closed = false;
@@ -16,13 +16,13 @@ class FakeEventSource {
     FakeEventSource.opened.push(this);
   }
 
-  addEventListener(name: string, listener: () => void) {
+  addEventListener(name: string, listener: (event: MessageEvent) => void) {
     this.listeners.set(name, [...(this.listeners.get(name) ?? []), listener]);
   }
 
-  emit(name: string) {
+  emit(name: string, data = "", lastEventId = "") {
     for (const listener of this.listeners.get(name) ?? []) {
-      listener();
+      listener({ data, lastEventId } as MessageEvent);
     }
   }
 
@@ -71,6 +71,58 @@ describe("useSessionEvents", () => {
     stream.onerror?.();
 
     expect(invalidate).toHaveBeenCalledTimes(2);
+  });
+
+  it("collects transcript finals and twin speech, merging one reply's sentences", () => {
+    const { hook, source } = watch("cal_2", true);
+    const stream = source();
+    if (stream === undefined) {
+      throw new Error("no stream opened");
+    }
+    const final = JSON.stringify({
+      transcript_id: "final-1",
+      participant_id: "speaker-a",
+      speaker: "Harun",
+      text: "When does beta ship?",
+    });
+    act(() => stream.emit("transcript.final", final, "10-0"));
+    act(() => stream.emit("transcript.final", final, "10-0"));
+    act(() => stream.emit("twin.speech_started", "{}", "11-0"));
+    expect(hook.result.current.twinSpeaking).toBe(true);
+    act(() =>
+      stream.emit(
+        "twin.speech_finished",
+        JSON.stringify({ transcript_id: "final-1", sentence_index: "0", text: "In October." }),
+        "12-0",
+      ),
+    );
+    act(() => stream.emit("twin.speech_started", "{}", "13-0"));
+    act(() =>
+      stream.emit(
+        "twin.speech_finished",
+        JSON.stringify({ transcript_id: "final-1", sentence_index: "1", text: "On the 14th." }),
+        "14-0",
+      ),
+    );
+
+    expect(hook.result.current.twinSpeaking).toBe(false);
+    expect(hook.result.current.lines).toEqual([
+      { key: "10-0", speaker: "Harun", text: "When does beta ship?", twin: false, group: null },
+      {
+        key: "12-0",
+        speaker: "Your twin",
+        text: "In October. On the 14th.",
+        twin: true,
+        group: "final-1",
+      },
+    ]);
+  });
+
+  it("labels speakers the way the server names them", () => {
+    expect(speakerLabel("speaker-b", null)).toBe("Speaker B");
+    expect(speakerLabel("speaker-b", "Harun")).toBe("Harun");
+    expect(speakerLabel("unknown", null)).toBe("Unknown speaker");
+    expect(speakerLabel(null, null)).toBe("Unknown speaker");
   });
 
   it("closes the stream when the meeting stops being live and opens none for a finished one", () => {

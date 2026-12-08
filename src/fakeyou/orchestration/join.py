@@ -113,6 +113,7 @@ class _JoinRun:
     exit_code: ExitCode = ExitCode.FAILURE
     final_exit: ExitCode = ExitCode.FAILURE
     kernel: KernelPort | None = None
+    on_playback: Callable[[PlaybackEvent], None] | None = None
     spoken: SpokenLog = field(init=False)
 
     def __post_init__(self) -> None:
@@ -188,6 +189,7 @@ def _open_join_resources(
         ingest_requested=ingest_requested,
         ingestion_outcome=ingestion_outcome,
         record_error=record_error,
+        on_playback=prepared.request.on_playback,
     )
 
 
@@ -394,6 +396,8 @@ def _log_playback_event(run: _JoinRun, event: PlaybackEvent) -> None:
     if run.voice_activity is not None and event.kind != "playback_audio_started":
         run.voice_activity.observe_self_speech(active=event.kind == "playback_started")
     run.spoken.observe(event)
+    if run.on_playback is not None:
+        run.on_playback(event)
 
 
 def _moment_observer(run: _JoinRun) -> Callable[[TranscriptEvent], Awaitable[None]] | None:
@@ -426,7 +430,11 @@ def _build_audio_factory(
     per_stream = prepared.request.settings.conversation.per_stream_enabled
     transcript = build_transcript_callback(
         sinks=TranscriptSinks(
-            journal=run.journal, record=run.record, faults=run.faults, kernel=run.kernel
+            journal=run.journal,
+            record=run.record,
+            faults=run.faults,
+            kernel=run.kernel,
+            live=prepared.request.on_transcript_final,
         ),
         binder=stream_binder,
         voice_activity=run.voice_activity,

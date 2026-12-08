@@ -85,7 +85,9 @@ company address cannot act as an admin. The last admin cannot lose the admin fla
 A session may carry a `title`; calendar sessions take the event's title (blank and
 "Untitled" events have none). `GET /v1/sessions/{id}/events` streams a `phase_changed`
 event each time the worker stores a phase (joining, lobby, admitted, active, leaving and
-the terminal phase), then `session_ended`. `GET /v1/sessions/{id}/debrief` reports
+the terminal phase), a `transcript.final` for each finalized participant line, and
+`twin.speech_started` / `twin.speech_finished` around the twin's sentences (the finished
+event carries the words actually written to the meeting audio), then `session_ended`. `GET /v1/sessions/{id}/debrief` reports
 whether the meeting record still exists (`record_available`) and whether a debrief job is
 queued or running (`writing`). `POST /v1/sessions/{id}/debriefs` answers
 `debrief.record_missing` without spending the daily debrief allowance when no record was
