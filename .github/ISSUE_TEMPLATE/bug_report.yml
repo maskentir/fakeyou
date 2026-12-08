@@ -21,7 +21,10 @@ body:
         - Memory and ingestion
         - Debrief
         - API, CLI or workers
+        - Web UI
         - Deploy and configuration
+        - Documentation or repository process
+        - Other
     validations:
       required: true
   - type: dropdown
@@ -54,17 +57,16 @@ body:
     attributes:
       label: How to reproduce
       description: Exact command or test, meeting shape (participants, language, length), image or deployment, and configuration that differs from `.env.example`. If it is not reproducible yet, list what was tried and what happened each time.
-      render: shell
     validations:
       required: true
   - type: textarea
     id: evidence
     attributes:
       label: Evidence and sources
-      description: Link or name the inspectable source for each decisive claim - journal path and timestamps, log lines, failing test or CI run, report, screenshot, or exact command used to derive each number. A summary without its source is not evidence.
+      description: Link or name the inspectable source for each decisive claim - journal path and timestamps, log lines, failing test or CI run, report, screenshot, or exact command used to derive each number. A summary without its source is not evidence. For an unreproduced theory, cite the source that prompted it and name the decisive artifact that is still missing.
     validations:
       required: true
-  - type: input
+  - type: textarea
     id: impact
     attributes:
       label: Measured impact
@@ -101,7 +103,7 @@ body:
     id: commit
     attributes:
       label: Commit
-      description: Full commit SHA that produced the evidence. Add the deployed image tag or digest when the evidence came from a container.
+      description: Full commit SHA that produced the evidence, appending `+dirty` and naming the uncommitted paths when the tree was dirty. Add the deployed image tag or digest when the evidence came from a container. If the exact SHA cannot be identified, give the best-known version, branch, or image and say why.
       placeholder: "5cfcb490eff856198239ef5962586e67aa406f5d"
     validations:
       required: true

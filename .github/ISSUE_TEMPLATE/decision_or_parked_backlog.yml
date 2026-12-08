@@ -18,7 +18,7 @@ body:
         - Needs a named decision
         - Blocked by an external fact or custody
         - Parked by design
-        - Ready to implement after evidence review
+        - Evidence ready for decision
     validations:
       required: true
   - type: textarea
@@ -54,9 +54,7 @@ body:
     attributes:
       label: Acceptance criteria
       description: One falsifiable checkbox per outcome. Each criterion needs an observable artifact, test, metric, or signed-off document - not activity such as "investigate" or "improve".
-      value: |
-        - [ ]
-        - [ ]
+      placeholder: "- [ ] Observable outcome and the artifact that proves it"
     validations:
       required: true
   - type: textarea

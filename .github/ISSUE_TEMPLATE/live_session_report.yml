@@ -19,7 +19,7 @@ body:
     id: commit
     attributes:
       label: Commit and runtime image
-      description: Full commit SHA, plus the container image tag or digest when the session ran in Kubernetes or Docker.
+      description: Full commit SHA, appending `+dirty` and naming the uncommitted paths when the tree was dirty, plus the container image tag or digest when the session ran in Kubernetes or Docker. If the exact SHA cannot be identified, give the best-known version, branch, or image and say why.
       placeholder: "5cfcb490eff856198239ef5962586e67aa406f5d, fakeyou-meeting-worker:kind-smoke-v4"
     validations:
       required: true
@@ -83,7 +83,19 @@ body:
     id: unverified
     attributes:
       label: Unverified or missing evidence
-      description: Claims that the available journal, logs, screenshots, or observers do not establish, and what artifact would be needed to establish them.
+      description: Claims that the available journal, logs, screenshots, or observers do not establish, and what artifact would be needed to establish them. Write "none" when every claim above is established by the named sources.
+    validations:
+      required: true
+  - type: dropdown
+    id: consent
+    attributes:
+      label: Participant agreement
+      description: State the actual status. A status other than agreement is reportable here and should also appear under faults or what did not work.
+      options:
+        - All participants agreed
+        - Solo or owner-only test session
+        - Agreement was not obtained
+        - Agreement status is unknown
     validations:
       required: true
   - type: checkboxes
@@ -93,7 +105,7 @@ body:
       options:
         - label: Metrics were computed from the named artifacts, not estimated from memory
           required: true
-        - label: Participants agreed to the twin being in the call, and no transcript text or recording is pasted here
+        - label: No transcript text or recording is pasted here
           required: true
-        - label: Screenshots are cropped or redacted for participant names, faces, meeting codes, and unrelated desktop content
+        - label: Screenshots, if any, are cropped or redacted for participant names, faces, meeting codes, and unrelated desktop content
           required: true

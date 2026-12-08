@@ -19,7 +19,7 @@ body:
     id: evidence
     attributes:
       label: Evidence and baseline
-      description: The live session, journal, eval, report, or user observation where this showed up. Name its path or link, relevant timestamps or rows, and the measured baseline with its denominator.
+      description: The live session, journal, eval, report, or user observation where this showed up. Name its path or link, relevant timestamps or rows, and the measured baseline with its denominator. If no numeric baseline exists, say it is unmeasured and identify the qualitative observation instead.
     validations:
       required: true
   - type: textarea
