@@ -37,6 +37,8 @@ ReactionEmoji = Literal[
 ]
 Addressee = Literal["twin", "someone_else", "everyone", "unclear"]
 JUDGE_CONCURRENCY = 4
+SPECULATIVE_PURPOSES: frozenset[str] = frozenset({"interim", "early_hold"})
+MAX_SPECULATIVE_PENDING = 4
 
 _JUDGE_RULES = (
     "You read a live meeting for a digital twin and decide what the latest line means for it. "
@@ -310,6 +312,37 @@ def _rendered(window: JudgeWindow, twin_names: Sequence[str]) -> str:
     return json.dumps({"twin_names": list(twin_names), **window.reading}, ensure_ascii=False)
 
 
+class _PrioritySlots:
+    def __init__(self, capacity: int) -> None:
+        self._capacity = max(1, capacity)
+        self._running = 0
+        self._waiting_high = 0
+        self._condition = asyncio.Condition()
+
+    async def acquire(self, *, high: bool) -> None:
+        async with self._condition:
+            if high:
+                self._waiting_high += 1
+            try:
+                await self._condition.wait_for(
+                    lambda: (
+                        self._running < self._capacity
+                        and (high or self._waiting_high == 0 or self._running < self._capacity - 1)
+                    )
+                )
+            finally:
+                if high:
+                    self._waiting_high -= 1
+            self._running += 1
+            if high:
+                self._condition.notify_all()
+
+    async def release(self) -> None:
+        async with self._condition:
+            self._running -= 1
+            self._condition.notify_all()
+
+
 class ModelTurnJudge:
     def __init__(
         self,
@@ -324,18 +357,21 @@ class ModelTurnJudge:
         )
         self._twin_names = tuple(twin_names)
         self._timeout_seconds = timeout_seconds
-        self._slots = asyncio.Semaphore(max(1, concurrency))
+        self._slots = _PrioritySlots(concurrency)
 
     async def judge(self, window: JudgeWindow) -> TurnJudgement:
         messages: list[BaseMessage] = [
             SystemMessage(content=_JUDGE_RULES),
             HumanMessage(content=_rendered(window, self._twin_names)),
         ]
-        async with self._slots:
+        await self._slots.acquire(high=window.purpose not in SPECULATIVE_PURPOSES)
+        try:
             result = await asyncio.wait_for(
                 self._structured.ainvoke(messages, config={"metadata": _call_metadata(window)}),
                 timeout=self._timeout_seconds,
             )
+        finally:
+            await self._slots.release()
         return TurnJudgement.model_validate(result)
 
 
@@ -351,6 +387,7 @@ class JudgeCache:
         self._judge = judge
         self._keep = max(1, keep)
         self._tasks: dict[str, asyncio.Task[TurnJudgement]] = {}
+        self._purposes: dict[str, JudgePurpose] = {}
 
     def prefetch(self, window: JudgeWindow) -> bool:
         key = window.key
@@ -358,9 +395,23 @@ class JudgeCache:
             return False
         task = asyncio.create_task(self._judge.judge(window))
         self._tasks[key] = task
+        self._purposes[key] = window.purpose
         task.add_done_callback(_consume_failure)
+        self._bound_speculative()
         self._prune()
         return True
+
+    def _bound_speculative(self) -> None:
+        pending = [
+            key
+            for key, task in self._tasks.items()
+            if self._purposes.get(key) in SPECULATIVE_PURPOSES and not task.done()
+        ]
+        while len(pending) > MAX_SPECULATIVE_PENDING:
+            oldest = pending.pop(0)
+            self._purposes.pop(oldest, None)
+            task = self._tasks.pop(oldest)
+            task.cancel()
 
     async def judgement(self, window: JudgeWindow) -> TurnJudgement:
         key = window.key
@@ -381,6 +432,7 @@ class JudgeCache:
     def cancel(self) -> None:
         tasks = list(self._tasks.values())
         self._tasks.clear()
+        self._purposes.clear()
         for task in tasks:
             if not task.done():
                 task.cancel()
@@ -398,6 +450,7 @@ class JudgeCache:
                 break
             if task.done():
                 del self._tasks[key]
+                self._purposes.pop(key, None)
 
 
 def _consume_failure(task: asyncio.Task[TurnJudgement]) -> None:
