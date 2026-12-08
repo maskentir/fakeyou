@@ -1,6 +1,8 @@
 import asyncio
 import json
+from collections import deque
 from collections.abc import Callable, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
@@ -37,6 +39,8 @@ ReactionEmoji = Literal[
 ]
 Addressee = Literal["twin", "someone_else", "everyone", "unclear"]
 JUDGE_CONCURRENCY = 4
+SPECULATIVE_PURPOSES: frozenset[str] = frozenset({"interim", "early_hold"})
+MAX_SPECULATIVE_PENDING = 4
 
 _JUDGE_RULES = (
     "You read a live meeting for a digital twin and decide what the latest line means for it. "
@@ -310,6 +314,60 @@ def _rendered(window: JudgeWindow, twin_names: Sequence[str]) -> str:
     return json.dumps({"twin_names": list(twin_names), **window.reading}, ensure_ascii=False)
 
 
+class _PrioritySlots:
+    def __init__(self, capacity: int) -> None:
+        self._capacity = max(1, capacity)
+        self._running = 0
+        self._high: deque[asyncio.Future[None]] = deque()
+        self._low: deque[asyncio.Future[None]] = deque()
+
+    def _admissible(self, *, high: bool) -> bool:
+        return self._running < self._capacity and (
+            high or not self._high or self._running < self._capacity - 1
+        )
+
+    async def acquire(self, *, high: bool) -> None:
+        if self._admissible(high=high):
+            self._running += 1
+            return
+        waiter: asyncio.Future[None] = asyncio.get_running_loop().create_future()
+        queue = self._high if high else self._low
+        queue.append(waiter)
+        try:
+            await waiter
+        except BaseException:
+            if waiter.done() and not waiter.cancelled():
+                self.release()
+            else:
+                with suppress(ValueError):
+                    queue.remove(waiter)
+                self._grant()
+            raise
+
+    def release(self) -> None:
+        self._running -= 1
+        self._grant()
+
+    def _grant(self) -> None:
+        while self._running < self._capacity:
+            waiter = self._next_waiter()
+            if waiter is None:
+                return
+            self._running += 1
+            waiter.set_result(None)
+
+    def _next_waiter(self) -> asyncio.Future[None] | None:
+        while self._high:
+            waiter = self._high.popleft()
+            if not waiter.done():
+                return waiter
+        while self._low:
+            waiter = self._low.popleft()
+            if not waiter.done():
+                return waiter
+        return None
+
+
 class ModelTurnJudge:
     def __init__(
         self,
@@ -324,18 +382,21 @@ class ModelTurnJudge:
         )
         self._twin_names = tuple(twin_names)
         self._timeout_seconds = timeout_seconds
-        self._slots = asyncio.Semaphore(max(1, concurrency))
+        self._slots = _PrioritySlots(concurrency)
 
     async def judge(self, window: JudgeWindow) -> TurnJudgement:
         messages: list[BaseMessage] = [
             SystemMessage(content=_JUDGE_RULES),
             HumanMessage(content=_rendered(window, self._twin_names)),
         ]
-        async with self._slots:
+        await self._slots.acquire(high=window.purpose not in SPECULATIVE_PURPOSES)
+        try:
             result = await asyncio.wait_for(
                 self._structured.ainvoke(messages, config={"metadata": _call_metadata(window)}),
                 timeout=self._timeout_seconds,
             )
+        finally:
+            self._slots.release()
         return TurnJudgement.model_validate(result)
 
 
@@ -351,16 +412,39 @@ class JudgeCache:
         self._judge = judge
         self._keep = max(1, keep)
         self._tasks: dict[str, asyncio.Task[TurnJudgement]] = {}
+        self._purposes: dict[str, JudgePurpose] = {}
+        self._awaited: dict[str, int] = {}
+
+    def _promote(self, key: str, window: JudgeWindow) -> None:
+        if window.purpose not in SPECULATIVE_PURPOSES:
+            self._purposes[key] = window.purpose
 
     def prefetch(self, window: JudgeWindow) -> bool:
         key = window.key
         if key in self._tasks:
+            self._promote(key, window)
             return False
         task = asyncio.create_task(self._judge.judge(window))
         self._tasks[key] = task
+        self._purposes[key] = window.purpose
         task.add_done_callback(_consume_failure)
+        self._bound_speculative()
         self._prune()
         return True
+
+    def _bound_speculative(self) -> None:
+        pending = [
+            key
+            for key, task in self._tasks.items()
+            if self._purposes.get(key) in SPECULATIVE_PURPOSES
+            and not task.done()
+            and not self._awaited.get(key)
+        ]
+        while len(pending) > MAX_SPECULATIVE_PENDING:
+            oldest = pending.pop(0)
+            self._purposes.pop(oldest, None)
+            task = self._tasks.pop(oldest)
+            task.cancel()
 
     async def judgement(self, window: JudgeWindow) -> TurnJudgement:
         key = window.key
@@ -370,7 +454,16 @@ class JudgeCache:
             task = self._tasks.get(key)
         if task is None:
             raise RuntimeError("the judge task starts before it is awaited")
-        return await asyncio.shield(task)
+        self._promote(key, window)
+        self._awaited[key] = self._awaited.get(key, 0) + 1
+        try:
+            return await asyncio.shield(task)
+        finally:
+            remaining = self._awaited.get(key, 1) - 1
+            if remaining > 0:
+                self._awaited[key] = remaining
+            else:
+                self._awaited.pop(key, None)
 
     def completed(self, window: JudgeWindow) -> TurnJudgement | None:
         task = self._tasks.get(window.key)
@@ -381,6 +474,8 @@ class JudgeCache:
     def cancel(self) -> None:
         tasks = list(self._tasks.values())
         self._tasks.clear()
+        self._purposes.clear()
+        self._awaited.clear()
         for task in tasks:
             if not task.done():
                 task.cancel()
@@ -398,6 +493,7 @@ class JudgeCache:
                 break
             if task.done():
                 del self._tasks[key]
+                self._purposes.pop(key, None)
 
 
 def _consume_failure(task: asyncio.Task[TurnJudgement]) -> None:
