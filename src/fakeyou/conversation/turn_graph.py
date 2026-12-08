@@ -583,7 +583,7 @@ async def _participate(
                 journal=runtime.journal,
                 thresholds=judging.thresholds if judging is not None else _NO_THRESHOLDS,
                 cache=judging.cache if judging is not None else None,
-                twin_busy=_busy(runtime) or runtime.speaker.is_speaking,
+                twin_busy=_busy(runtime) or (judging is not None and runtime.speaker.is_speaking),
             ),
         )
         decision = result["last_participation"]

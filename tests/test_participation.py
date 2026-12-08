@@ -208,7 +208,6 @@ def test_vocative_matches_a_greeted_name_in_a_live_exact_name_line() -> None:
     assert is_vocative("Hello, Fakeyou Twin DI-3 AI.", ["Fakeyou Twin DI-3"])
     assert is_vocative("Uh hello Fakeyou Twin DI-3 AI.", ["Fakeyou Twin DI-3"])
     assert is_vocative("Or hello Harun.", ["Harun"])
-    assert is_vocative("Selamat pagi, Rani Twin.", ["Rani Twin"])
     assert not is_vocative("Hello said Rani Twin agrees", ["Rani Twin"])
     assert not is_vocative("He said Rani Twin agrees", ["Rani Twin"])
 

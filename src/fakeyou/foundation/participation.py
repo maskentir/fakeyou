@@ -1,30 +1,16 @@
+import json
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from fakeyou.foundation.resources import read_package_text
+
 _TOKEN = re.compile(r"[^\W_]+")
 _VOCATIVE_FOLLOW = ",.!?;:"
 _CLAUSE_END = ".!?"
-_GREETING_TOKENS = frozenset(
-    {
-        "hello",
-        "hi",
-        "hey",
-        "hallo",
-        "halo",
-        "hai",
-        "hei",
-        "uh",
-        "um",
-        "eh",
-        "selamat",
-        "pagi",
-        "siang",
-        "sore",
-        "malam",
-    }
-)
-_CLAUSE_CONNECTORS = frozenset({"or", "and", "atau", "dan"})
+_GREETINGS = json.loads(read_package_text("assets", "greetings.json"))
+_GREETING_TOKENS = frozenset(_GREETINGS["greetings"])
+_CLAUSE_CONNECTORS = frozenset(_GREETINGS["connectors"])
 
 
 @dataclass(frozen=True, slots=True)
