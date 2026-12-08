@@ -1,6 +1,8 @@
 import asyncio
 import json
+from collections import deque
 from collections.abc import Callable, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
@@ -316,31 +318,54 @@ class _PrioritySlots:
     def __init__(self, capacity: int) -> None:
         self._capacity = max(1, capacity)
         self._running = 0
-        self._waiting_high = 0
-        self._condition = asyncio.Condition()
+        self._high: deque[asyncio.Future[None]] = deque()
+        self._low: deque[asyncio.Future[None]] = deque()
+
+    def _admissible(self, *, high: bool) -> bool:
+        return self._running < self._capacity and (
+            high or not self._high or self._running < self._capacity - 1
+        )
 
     async def acquire(self, *, high: bool) -> None:
-        async with self._condition:
-            if high:
-                self._waiting_high += 1
-            try:
-                await self._condition.wait_for(
-                    lambda: (
-                        self._running < self._capacity
-                        and (high or self._waiting_high == 0 or self._running < self._capacity - 1)
-                    )
-                )
-            finally:
-                if high:
-                    self._waiting_high -= 1
+        if self._admissible(high=high):
             self._running += 1
-            if high:
-                self._condition.notify_all()
+            return
+        waiter: asyncio.Future[None] = asyncio.get_running_loop().create_future()
+        queue = self._high if high else self._low
+        queue.append(waiter)
+        try:
+            await waiter
+        except BaseException:
+            if waiter.done() and not waiter.cancelled():
+                self.release()
+            else:
+                with suppress(ValueError):
+                    queue.remove(waiter)
+                self._grant()
+            raise
 
-    async def release(self) -> None:
-        async with self._condition:
-            self._running -= 1
-            self._condition.notify_all()
+    def release(self) -> None:
+        self._running -= 1
+        self._grant()
+
+    def _grant(self) -> None:
+        while self._running < self._capacity:
+            waiter = self._next_waiter()
+            if waiter is None:
+                return
+            self._running += 1
+            waiter.set_result(None)
+
+    def _next_waiter(self) -> asyncio.Future[None] | None:
+        while self._high:
+            waiter = self._high.popleft()
+            if not waiter.done():
+                return waiter
+        while self._low:
+            waiter = self._low.popleft()
+            if not waiter.done():
+                return waiter
+        return None
 
 
 class ModelTurnJudge:
@@ -371,7 +396,7 @@ class ModelTurnJudge:
                 timeout=self._timeout_seconds,
             )
         finally:
-            await self._slots.release()
+            self._slots.release()
         return TurnJudgement.model_validate(result)
 
 
@@ -388,10 +413,16 @@ class JudgeCache:
         self._keep = max(1, keep)
         self._tasks: dict[str, asyncio.Task[TurnJudgement]] = {}
         self._purposes: dict[str, JudgePurpose] = {}
+        self._awaited: dict[str, int] = {}
+
+    def _promote(self, key: str, window: JudgeWindow) -> None:
+        if window.purpose not in SPECULATIVE_PURPOSES:
+            self._purposes[key] = window.purpose
 
     def prefetch(self, window: JudgeWindow) -> bool:
         key = window.key
         if key in self._tasks:
+            self._promote(key, window)
             return False
         task = asyncio.create_task(self._judge.judge(window))
         self._tasks[key] = task
@@ -405,7 +436,9 @@ class JudgeCache:
         pending = [
             key
             for key, task in self._tasks.items()
-            if self._purposes.get(key) in SPECULATIVE_PURPOSES and not task.done()
+            if self._purposes.get(key) in SPECULATIVE_PURPOSES
+            and not task.done()
+            and not self._awaited.get(key)
         ]
         while len(pending) > MAX_SPECULATIVE_PENDING:
             oldest = pending.pop(0)
@@ -421,7 +454,16 @@ class JudgeCache:
             task = self._tasks.get(key)
         if task is None:
             raise RuntimeError("the judge task starts before it is awaited")
-        return await asyncio.shield(task)
+        self._promote(key, window)
+        self._awaited[key] = self._awaited.get(key, 0) + 1
+        try:
+            return await asyncio.shield(task)
+        finally:
+            remaining = self._awaited.get(key, 1) - 1
+            if remaining > 0:
+                self._awaited[key] = remaining
+            else:
+                self._awaited.pop(key, None)
 
     def completed(self, window: JudgeWindow) -> TurnJudgement | None:
         task = self._tasks.get(window.key)
@@ -433,6 +475,7 @@ class JudgeCache:
         tasks = list(self._tasks.values())
         self._tasks.clear()
         self._purposes.clear()
+        self._awaited.clear()
         for task in tasks:
             if not task.done():
                 task.cancel()

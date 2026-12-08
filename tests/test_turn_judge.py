@@ -479,3 +479,70 @@ async def test_a_final_judgement_is_not_queued_behind_speculative_work() -> None
     await asyncio.gather(first, second, final_task)
 
     assert structured.entered == ["low one", "final one", "low two"]
+
+
+async def test_a_final_sharing_an_interim_window_is_promoted_past_the_bound() -> None:
+    judge = ScriptedJudge(lambda _window: judged("reply"), delay=0.05)
+    cache = JudgeCache(judge)
+    interim = JudgeWindow((), JudgeLine(UNIDENTIFIED_PARTICIPANT, "Rani, when is it"))
+    final = JudgeWindow(
+        (),
+        JudgeLine(UNIDENTIFIED_PARTICIPANT, "Rani, when is it"),
+        purpose="final",
+        transcript_id="t1",
+    )
+
+    assert cache.prefetch(interim) is True
+    assert cache.prefetch(final) is False
+    for index in range(6):
+        cache.prefetch(
+            JudgeWindow((), JudgeLine(UNIDENTIFIED_PARTICIPANT, f"Rani when is it {index}"))
+        )
+    await asyncio.sleep(0.1)
+
+    assert cache.completed(interim) is not None
+
+
+async def test_the_bound_never_cancels_an_awaited_speculative_judgement() -> None:
+    judge = ScriptedJudge(lambda _window: judged("reply"), delay=0.2)
+    cache = JudgeCache(judge)
+    early = JudgeWindow(
+        (), JudgeLine(UNIDENTIFIED_PARTICIPANT, "Rani, when is it"), purpose="early_hold"
+    )
+
+    awaiting = asyncio.create_task(cache.judgement(early))
+    await asyncio.sleep(0)
+    for index in range(6):
+        cache.prefetch(
+            JudgeWindow((), JudgeLine(UNIDENTIFIED_PARTICIPANT, f"Rani when is it {index}"))
+        )
+
+    result = await awaiting
+    assert result.action == "reply"
+
+
+async def test_a_cancelled_speculative_waiter_does_not_block_a_final() -> None:
+    structured = _GatedStructured()
+    judge = ModelTurnJudge(
+        cast(ToolCallingFakeModel, _GatedModel(structured)),
+        twin_names=("Rani",),
+        timeout_seconds=5.0,
+        concurrency=1,
+    )
+    low_first = JudgeWindow((), JudgeLine(UNIDENTIFIED_PARTICIPANT, "low one"))
+    low_second = JudgeWindow((), JudgeLine(UNIDENTIFIED_PARTICIPANT, "low two"))
+    final = JudgeWindow((), JudgeLine("ayu", "final one"), purpose="final", transcript_id="t9")
+
+    first = asyncio.create_task(judge.judge(low_first))
+    await structured.started.wait()
+    second = asyncio.create_task(judge.judge(low_second))
+    await asyncio.sleep(0)
+    second.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await second
+    final_task = asyncio.create_task(judge.judge(final))
+    await asyncio.sleep(0)
+    structured.release.set()
+    await asyncio.gather(first, final_task)
+
+    assert structured.entered == ["low one", "final one"]
