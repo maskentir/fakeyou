@@ -665,7 +665,10 @@ def architecture() -> None:
     )
     body += stamp("04", "ARCHITECTURE", (56, 44), (CREAM, INK, INK))
     body += node(
-        (56, 150, 250, 106), "OPERATOR", ["fakeyou CLI", "or any HTTP client"], ident="operator"
+        (56, 150, 250, 106),
+        "OPERATOR",
+        ["web app, fakeyou CLI", "or any HTTP client"],
+        ident="operator",
     )
     body += node(
         (924, 150, 236, 106),
@@ -690,7 +693,7 @@ def architecture() -> None:
     body += node(
         (316, 350, 312, 108),
         "api",
-        ["REST and event stream,", "account tokens"],
+        ["web UI, REST and", "event stream"],
         ident="api",
         fill=LIME,
         font=MONO,
@@ -698,20 +701,21 @@ def architecture() -> None:
     )
     body += node(
         (76, 504, 768, 58),
-        "REDIS STREAMS · jobs and live session commands",
+        "POSTGRES JOBS + STATE · REDIS LIVE EVENTS",
         [],
         ident="redis",
         size=19,
     )
     workers = (
-        ("worker-ingestion", ["record → memory", "graph episodes"], PAPER),
-        ("worker-debrief", ["record → debrief,", "decision claims"], PAPER),
-        ("worker-reembed", ["memory graph", "embeddings"], PAPER),
-        ("worker-sessions", ["browser, audio,", "judge and voice"], RED),
+        ("ingestion", ["record to", "memory graph"], PAPER),
+        ("debrief", ["debrief +", "claims"], PAPER),
+        ("reembed", ["memory graph", "embeddings"], PAPER),
+        ("lineage", ["suggestions,", "owner-reviewed"], PAPER),
+        ("sessions", ["browser, audio,", "judge and voice"], RED),
     )
     for index, (title, rows, fill) in enumerate(workers):
         body += node(
-            (76 + index * 196, 612, 180, 122),
+            (76 + index * 156, 612, 140, 122),
             title,
             rows,
             ident=f"w{index}",
@@ -725,7 +729,7 @@ def architecture() -> None:
         ("PostgreSQL", ["sessions, jobs,", "owner model"], SHADE),
         ("Neo4j", ["Graphiti", "memory graph"], SHADE),
         ("Records", ["transcript,", "debrief, lineage"], SHADE),
-        ("RustFS", ["S3 audio", "segments"], SHADE),
+        ("RustFS", ["S3 session", "segments"], SHADE),
         ("Embeddings", ["local", "inference"], LIME),
     )
     for index, (title, rows, fill) in enumerate(stores):
@@ -735,7 +739,7 @@ def architecture() -> None:
     body += wire("306,203 472,203 472,342", both=True)
     body += tag((389, 203), "HTTPS")
     body += wire("472,458 472,498")
-    body += "".join(wire(f"{166 + i * 196},562 {166 + i * 196},604") for i in range(4))
+    body += "".join(wire(f"{146 + i * 156},562 {146 + i * 156},604") for i in range(5))
     body += f'<polyline points="844,640 896,640 896,203 918,203" fill="none" stroke="{RED}" stroke-width="5" stroke-linejoin="round" marker-end="url(#head-ink)"/>'
     body += wire("844,706 912,706 912,394 918,394")
     body += tag((1042, 292), "BROWSER + AUDIO", fill=RED, ink=PAPER)
@@ -743,12 +747,14 @@ def architecture() -> None:
     svg(
         "architecture",
         (width, height),
-        "Fakeyou architecture. An operator calls the token-authenticated api over HTTPS and follows its event stream. Inside your "
-        "infrastructure the api hands jobs and live session commands to four worker roles over Redis streams. worker-sessions runs the "
-        "browser, audio, turn judge and voice and joins Google Meet as a named guest; worker-ingestion turns the meeting record into memory "
-        "graph episodes; worker-debrief writes debriefs and decision claims; worker-reembed refreshes memory graph embeddings. The api and "
-        "workers share PostgreSQL, Neo4j with Graphiti, the meeting record files, RustFS object storage and a local embeddings service. "
-        "The workers call the speech-to-text, voice, reply and memory model providers you configure.",
+        "Fakeyou architecture. An operator uses the web app, fakeyou CLI or any HTTP client over HTTPS and follows the api event stream. Inside "
+        "your infrastructure the api serves the web UI and REST API; background jobs and session state live in PostgreSQL and live session events "
+        "stream from the workers over Redis to the api. Five long-lived worker roles are shown; under Kubernetes a sixth, launcher, starts the "
+        "sessions role as one Job per meeting. The sessions role runs the browser, audio, turn judge and voice and joins Google Meet as a named "
+        "guest; ingestion turns the meeting record into memory graph episodes; debrief writes debriefs and decision claims; reembed refreshes memory "
+        "graph embeddings; lineage suggests decision relationships for owner review while enabled. The api and workers share PostgreSQL, Neo4j with "
+        "Graphiti, the meeting records, RustFS object storage and a local embeddings service. The workers call the speech-to-text, voice, reply and "
+        "memory model providers you configure.",
         body,
         dot_defs(),
     )

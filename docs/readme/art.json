@@ -209,9 +209,9 @@
       {
         "head": "SHIPPED",
         "notes": [
-          "Decision register",
-          "Curated decision lineage",
+          "Decision register + lineage",
           "Owner model approvals",
+          "Calendar + web app",
           "Forget and retention"
         ]
       },
@@ -219,8 +219,8 @@
         "head": "EVALUATING",
         "notes": [
           "Model-classified lineage",
-          "Offline benchmark first",
-          "No provider calls yet"
+          "Pilot run, gate not passed",
+          "Held-out data needed"
         ]
       },
       {
