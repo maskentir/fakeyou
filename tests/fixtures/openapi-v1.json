@@ -49,6 +49,9 @@
     "/v1/decisions/digest": [
       "get"
     ],
+    "/v1/decisions/intelligence": [
+      "get"
+    ],
     "/v1/decisions/lineage/review-statistics": [
       "get"
     ],
@@ -178,9 +181,11 @@
     "AccountCreate",
     "AccountView",
     "AdminFlag",
+    "AgedRecordView",
     "AnswerStatementView",
     "BriefDocument",
     "BriefItem",
+    "BucketCountView",
     "CalendarMeetingView",
     "CalendarPreferences",
     "CalendarView",
@@ -196,6 +201,7 @@
     "DecisionAnswerView",
     "DecisionDigestView",
     "DecisionEvidenceView",
+    "DecisionIntelligenceView",
     "DecisionLineageView",
     "DecisionQuestion",
     "DecisionRecordView",
@@ -210,6 +216,7 @@
     "HTTPValidationError",
     "IngestionSubmit",
     "IngestionView",
+    "IntelligenceRelationView",
     "InvitationView",
     "IssuedTokenView",
     "JobView",
@@ -238,6 +245,10 @@
     "PersonaProfile-Input",
     "PersonaProfile-Output",
     "ProposalEvidenceView",
+    "RecordSectionView",
+    "RecordsCoverageView",
+    "RelationSectionView",
+    "RelationsCoverageView",
     "ReviewTallyView",
     "RevisionEvidenceView",
     "SessionCreate",

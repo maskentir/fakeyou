@@ -94,6 +94,164 @@
         "title": "AdminFlag",
         "type": "object"
       },
+      "AgedRecordView": {
+        "additionalProperties": false,
+        "properties": {
+          "age_bucket": {
+            "enum": [
+              "0_7",
+              "8_30",
+              "31_90",
+              "over_90",
+              "unknown"
+            ],
+            "title": "Age Bucket",
+            "type": "string"
+          },
+          "age_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age Days"
+          },
+          "assignee_claim": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Claim"
+          },
+          "authority": {
+            "const": "meeting_claim",
+            "title": "Authority",
+            "type": "string"
+          },
+          "due_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Text"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionEvidenceView"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "decision_claim",
+              "proposal",
+              "action_item",
+              "open_question",
+              "owner_decision"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "may_be_replaced_by_record_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "May Be Replaced By Record Ids",
+            "type": "array"
+          },
+          "may_replace_record_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "May Replace Record Ids",
+            "type": "array"
+          },
+          "meeting_created_at": {
+            "title": "Meeting Created At",
+            "type": "string"
+          },
+          "meeting_id": {
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "owner_approved": {
+            "const": false,
+            "title": "Owner Approved",
+            "type": "boolean"
+          },
+          "owner_id": {
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "record_id": {
+            "title": "Record Id",
+            "type": "string"
+          },
+          "review_status": {
+            "const": "unreviewed",
+            "title": "Review Status",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "stated",
+              "proposed",
+              "needs_owner",
+              "uncertain"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "twin_id": {
+            "title": "Twin Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "owner_id",
+          "twin_id",
+          "meeting_id",
+          "meeting_created_at",
+          "kind",
+          "status",
+          "text",
+          "assignee_claim",
+          "due_text",
+          "authority",
+          "owner_approved",
+          "review_status",
+          "generated_at",
+          "evidence",
+          "age_days",
+          "age_bucket",
+          "may_be_replaced_by_record_ids",
+          "may_replace_record_ids"
+        ],
+        "title": "AgedRecordView",
+        "type": "object"
+      },
       "AnswerStatementView": {
         "additionalProperties": false,
         "properties": {
@@ -241,6 +399,32 @@
           "text"
         ],
         "title": "BriefItem",
+        "type": "object"
+      },
+      "BucketCountView": {
+        "additionalProperties": false,
+        "properties": {
+          "bucket": {
+            "enum": [
+              "0_7",
+              "8_30",
+              "31_90",
+              "over_90",
+              "unknown"
+            ],
+            "title": "Bucket",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bucket",
+          "total"
+        ],
+        "title": "BucketCountView",
         "type": "object"
       },
       "CalendarMeetingView": {
@@ -1012,6 +1196,65 @@
         "title": "DecisionEvidenceView",
         "type": "object"
       },
+      "DecisionIntelligenceView": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "changes": {
+            "$ref": "#/components/schemas/RelationSectionView"
+          },
+          "conflicts": {
+            "$ref": "#/components/schemas/RelationSectionView"
+          },
+          "current_claims": {
+            "$ref": "#/components/schemas/RecordSectionView"
+          },
+          "needs_owner": {
+            "$ref": "#/components/schemas/RecordSectionView"
+          },
+          "owner_approved": {
+            "const": false,
+            "title": "Owner Approved",
+            "type": "boolean"
+          },
+          "pending_review": {
+            "$ref": "#/components/schemas/RelationSectionView"
+          },
+          "records": {
+            "$ref": "#/components/schemas/RecordsCoverageView"
+          },
+          "relations": {
+            "$ref": "#/components/schemas/RelationsCoverageView"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "unclear": {
+            "$ref": "#/components/schemas/RecordSectionView"
+          }
+        },
+        "required": [
+          "as_of",
+          "since",
+          "needs_owner",
+          "current_claims",
+          "unclear",
+          "changes",
+          "conflicts",
+          "pending_review",
+          "records",
+          "relations",
+          "owner_approved"
+        ],
+        "title": "DecisionIntelligenceView",
+        "type": "object"
+      },
       "DecisionLineageView": {
         "additionalProperties": false,
         "properties": {
@@ -1515,6 +1758,84 @@
           "succeeded"
         ],
         "title": "IngestionView",
+        "type": "object"
+      },
+      "IntelligenceRelationView": {
+        "additionalProperties": false,
+        "properties": {
+          "earlier": {
+            "$ref": "#/components/schemas/DecisionRecordView"
+          },
+          "later": {
+            "$ref": "#/components/schemas/DecisionRecordView"
+          },
+          "relationship": {
+            "enum": [
+              "related_discussion",
+              "potential_contradiction",
+              "potential_supersession",
+              "no_established_relationship"
+            ],
+            "title": "Relationship",
+            "type": "string"
+          },
+          "review": {
+            "enum": [
+              "curated",
+              "pending",
+              "accepted"
+            ],
+            "title": "Review",
+            "type": "string"
+          },
+          "sidecar_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sidecar Revision"
+          },
+          "source": {
+            "enum": [
+              "owner_curated",
+              "owner_accepted",
+              "machine_suggested"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "stored_at": {
+            "format": "date-time",
+            "title": "Stored At",
+            "type": "string"
+          },
+          "suggestion_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggestion Id"
+          }
+        },
+        "required": [
+          "relationship",
+          "source",
+          "review",
+          "earlier",
+          "later",
+          "suggestion_id",
+          "sidecar_revision",
+          "stored_at"
+        ],
+        "title": "IntelligenceRelationView",
         "type": "object"
       },
       "InvitationView": {
@@ -3123,6 +3444,244 @@
         "title": "ProposalEvidenceView",
         "type": "object"
       },
+      "RecordSectionView": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AgedRecordView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "subtotals": {
+            "items": {
+              "$ref": "#/components/schemas/BucketCountView"
+            },
+            "title": "Subtotals",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "subtotals",
+          "items",
+          "next_cursor"
+        ],
+        "title": "RecordSectionView",
+        "type": "object"
+      },
+      "RecordsCoverageView": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "integer"
+          },
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "future_meeting_time": {
+            "title": "Future Meeting Time",
+            "type": "integer"
+          },
+          "invalid": {
+            "title": "Invalid",
+            "type": "integer"
+          },
+          "meetings": {
+            "title": "Meetings",
+            "type": "integer"
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "integer"
+          },
+          "source_expired": {
+            "title": "Source Expired",
+            "type": "integer"
+          },
+          "source_limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Limitations",
+            "type": "array"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "integer"
+          },
+          "unknown_meeting_time": {
+            "title": "Unknown Meeting Time",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "meetings",
+          "available",
+          "source_expired",
+          "stale",
+          "missing",
+          "invalid",
+          "unknown_meeting_time",
+          "future_meeting_time",
+          "source_limitations",
+          "complete"
+        ],
+        "title": "RecordsCoverageView",
+        "type": "object"
+      },
+      "RelationSectionView": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/IntelligenceRelationView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "total_links": {
+            "title": "Total Links",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_links",
+          "items",
+          "next_cursor"
+        ],
+        "title": "RelationSectionView",
+        "type": "object"
+      },
+      "RelationsCoverageView": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "integer"
+          },
+          "comparison_window_meetings": {
+            "title": "Comparison Window Meetings",
+            "type": "integer"
+          },
+          "comparison_window_records": {
+            "title": "Comparison Window Records",
+            "type": "integer"
+          },
+          "curated_available": {
+            "title": "Curated Available",
+            "type": "integer"
+          },
+          "curated_invalid": {
+            "title": "Curated Invalid",
+            "type": "integer"
+          },
+          "curated_missing": {
+            "title": "Curated Missing",
+            "type": "integer"
+          },
+          "current": {
+            "title": "Current",
+            "type": "integer"
+          },
+          "displayed_elsewhere": {
+            "title": "Displayed Elsewhere",
+            "type": "integer"
+          },
+          "invalidated": {
+            "title": "Invalidated",
+            "type": "integer"
+          },
+          "lineage_enabled": {
+            "title": "Lineage Enabled",
+            "type": "boolean"
+          },
+          "meetings": {
+            "title": "Meetings",
+            "type": "integer"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "rejected": {
+            "title": "Rejected",
+            "type": "integer"
+          },
+          "status": {
+            "const": "partial",
+            "title": "Status",
+            "type": "string"
+          },
+          "suggestions_available": {
+            "title": "Suggestions Available",
+            "type": "integer"
+          },
+          "suggestions_invalid": {
+            "title": "Suggestions Invalid",
+            "type": "integer"
+          },
+          "suggestions_missing": {
+            "title": "Suggestions Missing",
+            "type": "integer"
+          },
+          "unresolved": {
+            "title": "Unresolved",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "meetings",
+          "curated_available",
+          "curated_missing",
+          "curated_invalid",
+          "suggestions_available",
+          "suggestions_missing",
+          "suggestions_invalid",
+          "current",
+          "invalidated",
+          "unresolved",
+          "pending",
+          "accepted",
+          "rejected",
+          "displayed_elsewhere",
+          "lineage_enabled",
+          "comparison_window_meetings",
+          "comparison_window_records",
+          "status"
+        ],
+        "title": "RelationsCoverageView",
+        "type": "object"
+      },
       "ReviewTallyView": {
         "additionalProperties": false,
         "properties": {
@@ -4654,6 +5213,194 @@
           }
         },
         "summary": "Read Decision Digest",
+        "tags": [
+          "decisions"
+        ]
+      }
+    },
+    "/v1/decisions/intelligence": {
+      "get": {
+        "operationId": "read_decision_intelligence",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "twin_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Twin Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "needs_owner_cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Needs Owner Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "current_claims_cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Current Claims Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "unclear_cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Unclear Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "changes_cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Changes Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "conflicts_cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Conflicts Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pending_review_cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pending Review Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionIntelligenceView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Decision Intelligence",
         "tags": [
           "decisions"
         ]
