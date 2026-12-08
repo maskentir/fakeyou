@@ -1965,6 +1965,28 @@ export type RelationSectionView = {
 };
 
 /**
+ * RelationSidecarView
+ */
+export type RelationSidecarView = {
+    /**
+     * Curated
+     */
+    curated: 'available' | 'missing' | 'invalid';
+    /**
+     * Meeting Id
+     */
+    meeting_id: string;
+    /**
+     * Suggestions
+     */
+    suggestions: 'available' | 'missing' | 'invalid';
+    /**
+     * Twin Id
+     */
+    twin_id: string;
+};
+
+/**
  * RelationsCoverageView
  */
 export type RelationsCoverageView = {
@@ -2020,6 +2042,10 @@ export type RelationsCoverageView = {
      * Rejected
      */
     rejected: number;
+    /**
+     * Sidecars
+     */
+    sidecars: Array<RelationSidecarView>;
     /**
      * Status
      */

@@ -1,7 +1,13 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { type Exchange, json, renderInRouter, stubApi } from "@/test-support";
-import { agedRecord, INTELLIGENCE, register } from "./decision-fixtures";
+import {
+  agedRecord,
+  INTELLIGENCE,
+  intelligenceRelation,
+  record,
+  register,
+} from "./decision-fixtures";
 import { DecisionsPage } from "./decisions-page";
 
 const SESSIONS = [{ meeting_id: "cal_1", title: "Weekly eng sync" }];
@@ -49,13 +55,13 @@ describe("IntelligenceSection", () => {
     ).toBeTruthy();
     expect(within(section).getByText("1 total")).toBeTruthy();
     expect(
-      within(section).getByText(
-        "Relation links cover compared pairs only; absence of a link is not proof two records are unrelated.",
-      ),
+      within(section).getByText(/absence of a link is not proof two records are unrelated/),
     ).toBeTruthy();
+    expect(within(section).getByText(/machine suggestions off/)).toBeTruthy();
+    expect(within(section).getByText(/last 20 meetings and 200 records per meeting/)).toBeTruthy();
   });
 
-  it("refetches only the windowed sections when the preset changes", async () => {
+  it("refetches with a new since when the preset changes and keeps showing all-time sections", async () => {
     const exchanges = stubIntelligence();
 
     await renderInRouter(<DecisionsPage filters={{}} />, { at: "/decisions" });
@@ -148,6 +154,45 @@ describe("IntelligenceSection", () => {
     ).toBe(false);
   });
 
+  it("pages a truncated relation section without writing anything", async () => {
+    const firstLink = intelligenceRelation("a", "c");
+    const secondLink = {
+      ...intelligenceRelation("old", "paged"),
+      later: record("paged", { text: "Paged-in decision" }),
+    };
+    const first = { total_links: 2, items: [firstLink], next_cursor: "page-2" };
+    const second = { total_links: 2, items: [secondLink], next_cursor: null };
+    const exchanges = stubApi(({ path, query }) => {
+      if (path === "/v1/sessions") {
+        return json(SESSIONS);
+      }
+      if (path === "/v1/twins") {
+        return json([]);
+      }
+      if (path === "/v1/decisions/intelligence") {
+        return json({ ...INTELLIGENCE, changes: query.changes_cursor ? second : first });
+      }
+      return json(register([]));
+    });
+
+    await renderInRouter(<DecisionsPage filters={{}} />, { at: "/decisions" });
+    const section = await screen.findByRole("region", { name: "Decision intelligence" });
+    const changes = within(section).getByRole("heading", { name: "Changes" }).closest("section");
+    if (!changes) {
+      throw new Error("changes section missing");
+    }
+    expect(within(changes).getByText("Decision a")).toBeTruthy();
+    expect(within(changes).queryByText("Paged-in decision")).toBeNull();
+
+    fireEvent.click(await within(changes).findByRole("button", { name: /Show 1 more/ }));
+    await within(changes).findByText("Paged-in decision");
+    expect(
+      exchanges.some(
+        (exchange) => exchange.method !== "GET" && exchange.path.startsWith("/v1/decisions"),
+      ),
+    ).toBe(false);
+  });
+
   it("warns when the picture is incomplete", async () => {
     stubApi(({ path }) => {
       if (path === "/v1/sessions") {
@@ -175,6 +220,49 @@ describe("IntelligenceSection", () => {
     expect(await screen.findByText("This picture is incomplete.")).toBeTruthy();
     expect(screen.getByText(/1 missing/)).toBeTruthy();
     expect(screen.getByText(/Captions only\./)).toBeTruthy();
+  });
+
+  it("names meetings whose relation data is unreadable", async () => {
+    stubApi(({ path }) => {
+      if (path === "/v1/sessions") {
+        return json([...SESSIONS, { meeting_id: "cal_2", title: "Hiring sync" }]);
+      }
+      if (path === "/v1/twins") {
+        return json([]);
+      }
+      if (path === "/v1/decisions/intelligence") {
+        return json({
+          ...INTELLIGENCE,
+          relations: {
+            ...INTELLIGENCE.relations,
+            suggestions_invalid: 1,
+            sidecars: [
+              {
+                meeting_id: "cal_1",
+                twin_id: "twin_1",
+                curated: "available",
+                suggestions: "available",
+              },
+              {
+                meeting_id: "cal_2",
+                twin_id: "twin_1",
+                curated: "missing",
+                suggestions: "invalid",
+              },
+            ],
+          },
+        });
+      }
+      return json(register([]));
+    });
+
+    await renderInRouter(<DecisionsPage filters={{}} />, { at: "/decisions" });
+    const section = await screen.findByRole("region", { name: "Decision intelligence" });
+
+    expect(await within(section).findByText("This picture is incomplete.")).toBeTruthy();
+    expect(
+      within(section).getByRole("link", { name: "Relation data unreadable for Hiring sync" }),
+    ).toBeTruthy();
   });
 
   it("says when intelligence could not be read", async () => {

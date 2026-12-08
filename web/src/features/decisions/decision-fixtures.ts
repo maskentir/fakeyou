@@ -1,6 +1,5 @@
 import type {
   AgedRecordView,
-  DecisionDigestView,
   DecisionIntelligenceView,
   DecisionLineageView,
   DecisionRecordView,
@@ -53,25 +52,6 @@ export function register(
     ...overrides,
   };
 }
-
-export const DIGEST: DecisionDigestView = {
-  since: "2026-12-01T00:00:00Z",
-  until: "2026-12-08T00:00:00Z",
-  owner_approved: false,
-  records: [record("a"), record("b")],
-  needs_owner: [record("b", { status: "needs_owner" })],
-  conflicts: [
-    {
-      earlier: record("old", { text: "Keep billing on MySQL" }),
-      later: record("new", { text: "Move billing to Postgres" }),
-      relationship: "potential_contradiction",
-      source: "machine_suggested",
-    },
-  ],
-  changes: [],
-  pending_review: [],
-  meetings: [],
-};
 
 export function agedRecord(id: string, overrides: Partial<AgedRecordView> = {}): AgedRecordView {
   return {
@@ -198,6 +178,10 @@ export const INTELLIGENCE: DecisionIntelligenceView = {
   },
   relations: {
     meetings: 2,
+    sidecars: [
+      { meeting_id: "cal_1", twin_id: "twin_1", curated: "available", suggestions: "available" },
+      { meeting_id: "cal_2", twin_id: "twin_1", curated: "available", suggestions: "available" },
+    ],
     curated_available: 2,
     curated_missing: 0,
     curated_invalid: 0,

@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { listTwinsOptions, readDecisionIntelligenceOptions } from "@/api/@tanstack/react-query.gen";
 import { readDecisionIntelligence } from "@/api/sdk.gen";
 import type {
@@ -71,6 +71,7 @@ export function IntelligenceSection({
   const [extra, setExtra] = useState<Partial<Record<SectionKey, SectionItem[]>>>({});
   const [cursors, setCursors] = useState<Partial<Record<SectionKey, string | null>>>({});
   const [moreError, setMoreError] = useState<string | null>(null);
+  const epoch = useRef(0);
 
   const since = useMemo(
     () => new Date(Date.now() - windowDays * 86_400_000).toISOString(),
@@ -82,6 +83,7 @@ export function IntelligenceSection({
   );
 
   const resetPages = () => {
+    epoch.current += 1;
     setExtra({});
     setCursors({});
     setMoreError(null);
@@ -90,6 +92,7 @@ export function IntelligenceSection({
   const baseQuery = { since, twin_id: twinId, limit: LIMIT };
   const more = useMutation({
     mutationFn: async (section: SectionKey) => {
+      const seen = epoch.current;
       const cursor = cursors[section] ?? intelligence.data?.[section].next_cursor;
       const { data, error } = await readDecisionIntelligence({
         query: { ...baseQuery, [CURSOR_PARAMS[section]]: cursor ?? undefined },
@@ -100,9 +103,12 @@ export function IntelligenceSection({
           "Could not load more";
         throw new Error(message);
       }
-      return { section, view: data };
+      return { section, view: data, seen };
     },
-    onSuccess: ({ section, view }) => {
+    onSuccess: ({ section, view, seen }) => {
+      if (seen !== epoch.current) {
+        return;
+      }
       const page = view[section];
       const items: SectionItem[] = "items" in page ? [...page.items] : [];
       setExtra((current) => ({
@@ -210,7 +216,7 @@ export function IntelligenceSection({
           Twin list could not be read: {asApiError(twins.error).message}
         </p>
       ) : null}
-      <Coverage view={view} />
+      <Coverage view={view} meetingTitle={meetingTitle} />
       <RecordSection
         id="needs-you"
         title="Needs you"
@@ -303,33 +309,62 @@ export function IntelligenceSection({
 
 type SectionItem = AgedRecordView | IntelligenceRelationView;
 
-function Coverage({ view }: { view: DecisionIntelligenceView }) {
+function Coverage({
+  view,
+  meetingTitle,
+}: {
+  view: DecisionIntelligenceView;
+  meetingTitle: (meetingId: string) => string;
+}) {
   const records = view.records;
+  const relations = view.relations;
+  const unreadable = relations.sidecars.filter(
+    (sidecar) => sidecar.curated === "invalid" || sidecar.suggestions === "invalid",
+  );
   return (
     <div className="space-y-2">
-      {records.complete ? null : (
+      {records.complete && unreadable.length === 0 ? null : (
         <div role="alert" className="rounded-md border-2 border-ink bg-shade p-3 text-sm">
           <p className="font-bold">This picture is incomplete.</p>
-          <p>
-            {records.meetings} meetings in scope: {records.available} readable
-            {records.missing > 0 ? `, ${records.missing} missing` : ""}
-            {records.invalid > 0 ? `, ${records.invalid} invalid` : ""}
-            {records.unknown_meeting_time > 0
-              ? `, ${records.unknown_meeting_time} without a meeting date`
-              : ""}
-            {records.future_meeting_time > 0
-              ? `, ${records.future_meeting_time} dated in the future`
-              : ""}
-            .
-            {records.source_limitations.length > 0
-              ? ` Source limits: ${records.source_limitations.join("; ")}.`
-              : ""}
-          </p>
+          {!records.complete ? (
+            <p>
+              {records.meetings} meetings in scope: {records.available} readable
+              {records.missing > 0 ? `, ${records.missing} missing` : ""}
+              {records.invalid > 0 ? `, ${records.invalid} invalid` : ""}
+              {records.unknown_meeting_time > 0
+                ? `, ${records.unknown_meeting_time} without a meeting date`
+                : ""}
+              {records.future_meeting_time > 0
+                ? `, ${records.future_meeting_time} dated in the future`
+                : ""}
+              .
+              {records.source_limitations.length > 0
+                ? ` Source limits: ${records.source_limitations.join("; ")}.`
+                : ""}
+            </p>
+          ) : null}
+          {unreadable.length > 0 ? (
+            <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+              {unreadable.map((sidecar) => (
+                <li key={`${sidecar.meeting_id}:${sidecar.twin_id}`}>
+                  <Link
+                    to="/meetings/$meetingId"
+                    params={{ meetingId: sidecar.meeting_id }}
+                    className="font-mono text-xs font-bold underline underline-offset-4"
+                  >
+                    Relation data unreadable for {meetingTitle(sidecar.meeting_id)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </div>
       )}
       <p className="text-sm">
-        Relation links cover compared pairs only; absence of a link is not proof two records are
-        unrelated.
+        Relation links cover compared pairs only — the last {relations.comparison_window_meetings}{" "}
+        meetings and {relations.comparison_window_records} records per meeting, with machine
+        suggestions {relations.lineage_enabled ? "on" : "off"} — and absence of a link is not proof
+        two records are unrelated.
       </p>
     </div>
   );
@@ -386,6 +421,7 @@ function RecordSection({
                       key={recordId}
                       to="/decisions/$recordId"
                       params={{ recordId }}
+                      aria-label={`May be replaced by record ${recordId}`}
                       className="mr-2 font-mono text-xs font-bold underline underline-offset-4"
                     >
                       {recordId.slice(0, 8)}
@@ -401,6 +437,7 @@ function RecordSection({
                       key={recordId}
                       to="/decisions/$recordId"
                       params={{ recordId }}
+                      aria-label={`May replace record ${recordId}`}
                       className="mr-2 font-mono text-xs font-bold underline underline-offset-4"
                     >
                       {recordId.slice(0, 8)}
