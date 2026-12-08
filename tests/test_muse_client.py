@@ -547,8 +547,10 @@ async def test_a_transcript_final_resets_the_turn_before_the_next_utterance() ->
 
     assert [update.text for update in harness.finals] == ["Good day.", "Next one.", "Third."]
     assert harness.finals[0].voice_clusters == ("A",)
+    assert harness.finals[1].voice_clusters == ()
     recorded = [fields for name, fields in harness.journal.events if name == "stt_turn_recorded"]
     assert [row["interims"] for row in recorded] == [1, 1]
+    assert recorded[0]["first_interim_to_final_ms"] is not None
     await harness.client.close()
 
 
