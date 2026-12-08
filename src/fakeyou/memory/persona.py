@@ -47,8 +47,8 @@ IDENTITY_RULE = (
 DISCLOSURE_RULES: dict[AiDisclosure, str] = {
     "when_asked": "",
     "upfront": (
-        "The first time you speak in this meeting, before anything else, say in one short "
-        "clause that you are the owner's AI twin. This first-speech disclosure overrides the "
+        "In your first reply in this meeting, before anything else, say in one short "
+        "clause that you are the owner's AI twin. This first-reply disclosure overrides the "
         "general rule not to bring it up."
     ),
 }

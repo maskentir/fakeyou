@@ -114,4 +114,19 @@ describe("JoinProfileForm", () => {
 
     expect(await screen.findByText(/save it again/)).toBeTruthy();
   });
+
+  it("keeps the persona disclosure default when saving a stale profile again", async () => {
+    const exchanges = stubApi(({ method, body }) =>
+      method === "GET"
+        ? json({ error: { code: "twin.join_profile_stale", message: "stale profile" } }, 409)
+        : json(body),
+    );
+
+    renderWithQueries(<JoinProfileForm owner={OWNER} />);
+    expect(await screen.findByText(/save it again/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Create profile" }));
+
+    await waitFor(() => expect(saved(exchanges)).toBeDefined());
+    expect(saved(exchanges)).toMatchObject({ persona: { ai_disclosure: "when_asked" } });
+  });
 });

@@ -59,22 +59,24 @@ export function JoinProfileForm({ owner }: { owner: ProfileOwner }) {
   if (profile.isError && !missing && !stale) {
     return <ErrorPanel error={profile.error} />;
   }
-  return <ProfileFields owner={owner} current={profile.data} stale={stale} />;
+  return <ProfileFields owner={owner} current={profile.data} stale={stale} missing={missing} />;
 }
 
 function ProfileFields({
   owner,
   current,
   stale,
+  missing,
 }: {
   owner: ProfileOwner;
   current: JoinProfileOutput | undefined;
   stale: boolean;
+  missing: boolean;
 }) {
   const queryClient = useQueryClient();
   const form = useForm<JoinProfileFields, unknown, JoinProfileValues>({
     resolver: zodResolver(joinProfileSchema),
-    defaultValues: fieldsFrom(current, owner),
+    defaultValues: fieldsFrom(current, owner, missing),
   });
   const save = useMutation({
     ...saveJoinProfileMutation(),
@@ -127,7 +129,7 @@ function ProfileFields({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="upfront">First time it speaks (recommended)</SelectItem>
+                  <SelectItem value="upfront">In its first reply (recommended)</SelectItem>
                   <SelectItem value="when_asked">Only when asked</SelectItem>
                 </SelectContent>
               </Select>

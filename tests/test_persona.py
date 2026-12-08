@@ -279,9 +279,9 @@ def test_upfront_disclosure_asks_the_twin_to_say_it_first() -> None:
     upfront_prompt = build_persona_prompt(upfront, language="en")
     when_asked_prompt = build_persona_prompt(when_asked, language="en")
 
-    assert "The first time you speak" in upfront_prompt
+    assert "In your first reply" in upfront_prompt
     assert "overrides the general rule not to bring it up" in upfront_prompt
-    assert "The first time you speak" not in when_asked_prompt
+    assert "In your first reply" not in when_asked_prompt
     assert "otherwise never bring it up" in when_asked_prompt
     assert when_asked.ai_disclosure == "when_asked"
 

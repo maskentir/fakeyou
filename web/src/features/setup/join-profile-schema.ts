@@ -39,6 +39,7 @@ export type ProfileOwner = {
 export function fieldsFrom(
   profile: JoinProfileOutput | undefined,
   owner: ProfileOwner,
+  missing = false,
 ): JoinProfileFields {
   const persona = profile?.persona;
   return {
@@ -46,7 +47,7 @@ export function fieldsFrom(
     owner_name: persona?.owner_name ?? owner.ownerName,
     role: persona?.role ?? `${owner.ownerName}'s notetaker for engineering meetings`,
     vocabulary: (persona?.vocabulary ?? []).join(", "),
-    ai_disclosure: persona?.ai_disclosure ?? "upfront",
+    ai_disclosure: persona?.ai_disclosure ?? (missing ? "upfront" : "when_asked"),
     conversation: profile?.conversation ?? false,
     remember: persona?.ingest_transcripts ?? true,
   };
