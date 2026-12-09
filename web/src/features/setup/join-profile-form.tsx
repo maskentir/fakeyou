@@ -59,22 +59,24 @@ export function JoinProfileForm({ owner }: { owner: ProfileOwner }) {
   if (profile.isError && !missing && !stale) {
     return <ErrorPanel error={profile.error} />;
   }
-  return <ProfileFields owner={owner} current={profile.data} stale={stale} />;
+  return <ProfileFields owner={owner} current={profile.data} stale={stale} missing={missing} />;
 }
 
 function ProfileFields({
   owner,
   current,
   stale,
+  missing,
 }: {
   owner: ProfileOwner;
   current: JoinProfileOutput | undefined;
   stale: boolean;
+  missing: boolean;
 }) {
   const queryClient = useQueryClient();
   const form = useForm<JoinProfileFields, unknown, JoinProfileValues>({
     resolver: zodResolver(joinProfileSchema),
-    defaultValues: fieldsFrom(current, owner),
+    defaultValues: fieldsFrom(current, owner, missing),
   });
   const save = useMutation({
     ...saveJoinProfileMutation(),
@@ -112,7 +114,11 @@ function ProfileFields({
         <p className="flex h-9 items-center font-bold">{LANGUAGES[owner.language]}</p>
         <p className="text-sm text-muted-foreground">Set for every twin on this FakeYou.</p>
       </div>
-      <Field label="Says it is an AI" id="ai_disclosure">
+      <Field
+        label="Says it is an AI twin"
+        id="ai_disclosure"
+        hint="Either way, it never claims to be human and answers honestly when asked."
+      >
         {(aria) => (
           <Controller
             control={form.control}
@@ -123,8 +129,8 @@ function ProfileFields({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="when_asked">When someone asks</SelectItem>
-                  <SelectItem value="upfront">Right when it joins</SelectItem>
+                  <SelectItem value="upfront">In its first reply (recommended)</SelectItem>
+                  <SelectItem value="when_asked">Only when asked</SelectItem>
                 </SelectContent>
               </Select>
             )}

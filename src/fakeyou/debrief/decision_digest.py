@@ -4,14 +4,14 @@ from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
-from fakeyou.debrief.lineage import Relationship, meeting_time, read_lineage
-from fakeyou.debrief.lineage_suggestions import read_suggestions, suggestion_state
+from fakeyou.debrief.lineage import Relationship, meeting_time
 from fakeyou.debrief.register import (
     DecisionRecord,
     MeetingScope,
     RegisterQuery,
     build_register,
 )
+from fakeyou.debrief.stored_relations import StoredRelation, load_stored_relations
 
 ChangeSource = Literal["owner_curated", "owner_accepted", "machine_suggested"]
 
@@ -41,6 +41,16 @@ def _within(scope: MeetingScope, since: datetime, until: datetime) -> bool:
     return at is not None and since <= at < until
 
 
+def _digest_source(relation: StoredRelation) -> tuple[ChangeSource, str] | None:
+    if relation.origin == "curated":
+        return "owner_curated", "curated"
+    if relation.review == "rejected":
+        return None
+    if relation.review == "accepted":
+        return "owner_accepted", "accepted"
+    return "machine_suggested", "pending"
+
+
 def _relations(
     scopes: Sequence[MeetingScope],
     record_path_for: Callable[[str], Path],
@@ -48,41 +58,18 @@ def _relations(
 ) -> list[tuple[DigestRelation, str]]:
     curated_found: dict[tuple[str, str], tuple[DigestRelation, str]] = {}
     suggested_found: dict[tuple[str, str], tuple[DigestRelation, str]] = {}
-    for scope in scopes:
-        path = record_path_for(scope.meeting_id)
-        curated = read_lineage(scope, path).lineage
-        for comparison in curated.comparisons if curated is not None else ():
-            earlier = records.get(comparison.earlier_record_id)
-            later = records.get(comparison.later_record_id)
-            if (
-                earlier is not None
-                and later is not None
-                and curated is not None
-                and curated.scope_matches(later.scope)
-                and (earlier.source_fingerprint, later.source_fingerprint)
-                == (comparison.earlier_fingerprint, comparison.later_fingerprint)
-            ):
-                relation = DigestRelation(comparison.relationship, earlier, later, "owner_curated")
-                curated_found[earlier.record_id, later.record_id] = (relation, "curated")
-        suggested = read_suggestions(scope, path).document
-        if suggested is None:
+    load = load_stored_relations(scopes, record_path_for, records)
+    for relation in load.relations:
+        sourced = _digest_source(relation)
+        if sourced is None:
             continue
-        for suggestion in suggested.suggestions:
-            if suggestion_state(suggested, suggestion, records) != "current":
-                continue
-            review = suggestion.review.state
-            if review == "rejected":
-                continue
-            relation = DigestRelation(
-                suggestion.relationship,
-                records[suggestion.earlier_record_id],
-                records[suggestion.later_record_id],
-                "owner_accepted" if review == "accepted" else "machine_suggested",
-            )
-            suggested_found[suggestion.earlier_record_id, suggestion.later_record_id] = (
-                relation,
-                review,
-            )
+        source, state = sourced
+        digest = DigestRelation(relation.relationship, relation.earlier, relation.later, source)
+        pair = (relation.earlier.record_id, relation.later.record_id)
+        if relation.origin == "curated":
+            curated_found[pair] = (digest, state)
+        else:
+            suggested_found[pair] = (digest, state)
     return [
         *curated_found.values(),
         *(found for pair, found in suggested_found.items() if pair not in curated_found),

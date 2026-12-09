@@ -9,6 +9,7 @@ from fakeyou.cli.output import emit_json
 
 DEBRIEF_POLL_INTERVAL_SECONDS = 2.0
 DEBRIEF_TIMEOUT_SECONDS = 1800.0
+FAILED_JOB_STATUSES = frozenset({"failed", "cancelled", "aborted"})
 
 
 async def debrief_meeting(
@@ -47,8 +48,21 @@ async def _wait_for_available(
     deadline = loop.time() + limit_seconds
     while True:
         view: dict[str, Any] = await fetch()
-        if view["status"] == "available":
+        if view["status"] in ("available", "source_expired"):
             return view
+        job_status = view.get("job_status")
+        if job_status in FAILED_JOB_STATUSES:
+            raise api_failure(
+                ErrorCode.API_JOB_FAILED,
+                kind="debrief",
+                job_id=str(view.get("job_id") or meeting_id),
+                status=job_status,
+            )
+        if job_status == "succeeded":
+            raise api_failure(
+                ErrorCode.DEBRIEF_FAILED,
+                reason=f"debrief job succeeded but the report is {view['status']}",
+            )
         if loop.time() >= deadline:
             raise api_failure(
                 ErrorCode.API_JOB_TIMEOUT,

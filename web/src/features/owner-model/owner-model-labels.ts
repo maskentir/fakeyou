@@ -46,7 +46,7 @@ export const DISCLOSURE: Record<OwnerModelRevisionView["disclosure"], string> = 
 
 export const SOURCES: Record<OwnerModelRevisionView["source"], string> = {
   owner: "You wrote it",
-  import: "Imported from the persona",
+  import: "Imported",
   debrief: "Learned from a meeting",
 };
 
