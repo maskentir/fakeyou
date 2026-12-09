@@ -57,6 +57,42 @@ export type AccountView = {
 };
 
 /**
+ * ActionItemStateSubmit
+ */
+export type ActionItemStateSubmit = {
+    /**
+     * State
+     */
+    state: 'open' | 'done';
+};
+
+/**
+ * ActionItemStateView
+ */
+export type ActionItemStateView = {
+    /**
+     * Meeting Id
+     */
+    meeting_id: string;
+    /**
+     * Record Id
+     */
+    record_id: string;
+    /**
+     * State
+     */
+    state: 'open' | 'done';
+    /**
+     * Updated At
+     */
+    updated_at: string;
+    /**
+     * Updated By
+     */
+    updated_by: string;
+};
+
+/**
  * AdminFlag
  */
 export type AdminFlag = {
@@ -163,6 +199,36 @@ export type AnswerStatementView = {
 };
 
 /**
+ * BriefCoverageView
+ */
+export type BriefCoverageView = {
+    /**
+     * Debrief
+     */
+    debrief: 'available' | 'source_expired' | 'stale' | 'missing' | 'invalid';
+    /**
+     * Meeting Created At
+     */
+    meeting_created_at: string;
+    /**
+     * Meeting Id
+     */
+    meeting_id: string;
+    /**
+     * Record Count
+     */
+    record_count: number;
+    /**
+     * Source Limitations
+     */
+    source_limitations: Array<string>;
+    /**
+     * Twin Id
+     */
+    twin_id: string;
+};
+
+/**
  * BriefDocument
  */
 export type BriefDocument = {
@@ -209,6 +275,32 @@ export type BriefDocument = {
 };
 
 /**
+ * BriefEvidenceView
+ */
+export type BriefEvidenceView = {
+    /**
+     * At
+     */
+    at: string;
+    /**
+     * Attribution
+     */
+    attribution: string;
+    /**
+     * Entry Id
+     */
+    entry_id: string;
+    /**
+     * Participant Id
+     */
+    participant_id: string;
+    /**
+     * Quote
+     */
+    quote: string;
+};
+
+/**
  * BriefItem
  */
 export type BriefItem = {
@@ -216,6 +308,48 @@ export type BriefItem = {
      * Id
      */
     id: string;
+    /**
+     * Text
+     */
+    text: string;
+};
+
+/**
+ * BriefItemView
+ */
+export type BriefItemView = {
+    /**
+     * Assignee Claim
+     */
+    assignee_claim: string | null;
+    /**
+     * Due Text
+     */
+    due_text: string | null;
+    /**
+     * Evidence
+     */
+    evidence: Array<BriefEvidenceView>;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Lifecycle State
+     */
+    lifecycle_state: string | null;
+    /**
+     * Meeting Id
+     */
+    meeting_id: string;
+    /**
+     * Record Id
+     */
+    record_id: string;
+    /**
+     * Status
+     */
+    status: string;
     /**
      * Text
      */
@@ -344,6 +478,40 @@ export type ChatTurnView = {
      * Reply
      */
     reply: string;
+};
+
+/**
+ * ChiefOfStaffBriefView
+ */
+export type ChiefOfStaffBriefView = {
+    /**
+     * Action Items
+     */
+    action_items: Array<BriefItemView>;
+    /**
+     * Corrupt Meetings
+     */
+    corrupt_meetings: Array<string>;
+    /**
+     * Coverage
+     */
+    coverage: Array<BriefCoverageView>;
+    /**
+     * Decisions
+     */
+    decisions: Array<BriefItemView>;
+    /**
+     * Meeting Id
+     */
+    meeting_id: string | null;
+    /**
+     * Open Questions
+     */
+    open_questions: Array<BriefItemView>;
+    /**
+     * Twin Id
+     */
+    twin_id: string;
 };
 
 /**
@@ -3410,6 +3578,40 @@ export type ReadSessionResponses = {
 
 export type ReadSessionResponse = ReadSessionResponses[keyof ReadSessionResponses];
 
+export type SetActionItemStateData = {
+    body: ActionItemStateSubmit;
+    path: {
+        /**
+         * Record Id
+         */
+        record_id: string;
+        /**
+         * Meeting Id
+         */
+        meeting_id: string;
+    };
+    query?: never;
+    url: '/v1/sessions/{meeting_id}/action-items/{record_id}/state';
+};
+
+export type SetActionItemStateErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetActionItemStateError = SetActionItemStateErrors[keyof SetActionItemStateErrors];
+
+export type SetActionItemStateResponses = {
+    /**
+     * Successful Response
+     */
+    200: ActionItemStateView;
+};
+
+export type SetActionItemStateResponse = SetActionItemStateResponses[keyof SetActionItemStateResponses];
+
 export type ReadDebriefArtifactData = {
     body?: never;
     path: {
@@ -3857,6 +4059,43 @@ export type RetireTwinResponses = {
 };
 
 export type RetireTwinResponse = RetireTwinResponses[keyof RetireTwinResponses];
+
+export type ReadChiefOfStaffBriefData = {
+    body?: never;
+    path: {
+        /**
+         * Twin Id
+         */
+        twin_id: string;
+    };
+    query?: {
+        /**
+         * Meeting Id
+         *
+         * Selected upcoming meeting to exclude from the brief; an id with no recorded session simply excludes nothing
+         */
+        meeting_id?: string | null;
+    };
+    url: '/v1/twins/{twin_id}/chief-of-staff-brief';
+};
+
+export type ReadChiefOfStaffBriefErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReadChiefOfStaffBriefError = ReadChiefOfStaffBriefErrors[keyof ReadChiefOfStaffBriefErrors];
+
+export type ReadChiefOfStaffBriefResponses = {
+    /**
+     * Successful Response
+     */
+    200: ChiefOfStaffBriefView;
+};
+
+export type ReadChiefOfStaffBriefResponse = ReadChiefOfStaffBriefResponses[keyof ReadChiefOfStaffBriefResponses];
 
 export type DropJoinProfileData = {
     body?: never;

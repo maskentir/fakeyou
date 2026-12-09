@@ -1,11 +1,14 @@
+import asyncio
+import re
 from collections.abc import Mapping
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Literal, Protocol, cast
 
-from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel, ConfigDict
+from fastapi import APIRouter, Depends, Query, Request
+from pydantic import AwareDatetime, BaseModel, ConfigDict
 
-from fakeyou.api.auth import Principal, require_owner
+from fakeyou.api.auth import OwnerContext, Principal, owner_context, require_owner
 from fakeyou.api.limits import Spender
 from fakeyou.api.overrides import stage_overrides
 from fakeyou.api.schemas import SessionSnapshot
@@ -16,11 +19,24 @@ from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.identifiers import parse_session_id
 from fakeyou.config.settings import Settings
 from fakeyou.db.jobs import JobQueue
-from fakeyou.debrief.debrief import DebriefStatus, debrief_report_status, read_debrief
+from fakeyou.debrief.chief_of_staff import BriefItem, build_brief
+from fakeyou.debrief.debrief import (
+    SERVABLE_DEBRIEF,
+    DebriefStatus,
+    debrief_report_status,
+    read_debrief,
+)
 from fakeyou.debrief.debrief_schema import DebriefReport, DebriefValidationError
+from fakeyou.debrief.register import DebriefAvailability, MeetingScope, meeting_register
 from fakeyou.observability.journal import journal_path
 from fakeyou.observability.report import build_session_report, read_journal_with_corrupt
 from fakeyou.observability.scorecard import score_session
+from fakeyou.persistence.action_lifecycle import (
+    LifecycleState,
+    lifecycle_path,
+    read_lifecycle,
+    set_lifecycle_state,
+)
 from fakeyou.persistence.record import meeting_record_path
 
 if TYPE_CHECKING:
@@ -178,3 +194,199 @@ async def read_session_report(
     }
     report["scorecard"] = score_session(report)
     return {"meeting_id": meeting_id, **report}
+
+
+class ActionItemStateSubmit(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
+
+    state: LifecycleState
+
+
+class ActionItemStateView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
+
+    record_id: str
+    meeting_id: str
+    state: LifecycleState
+    updated_by: str
+    updated_at: AwareDatetime
+
+
+class BriefEvidenceView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
+
+    entry_id: str
+    quote: str
+    participant_id: str
+    attribution: str
+    at: AwareDatetime
+
+
+class BriefItemView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
+
+    record_id: str
+    meeting_id: str
+    kind: str
+    status: str
+    text: str
+    assignee_claim: str | None
+    due_text: str | None
+    lifecycle_state: str | None
+    evidence: tuple[BriefEvidenceView, ...]
+
+
+class BriefCoverageView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
+
+    meeting_id: str
+    twin_id: str
+    meeting_created_at: str
+    debrief: DebriefAvailability
+    record_count: int
+    source_limitations: tuple[str, ...]
+
+
+class ChiefOfStaffBriefView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
+
+    twin_id: str
+    meeting_id: str | None
+    action_items: tuple[BriefItemView, ...]
+    decisions: tuple[BriefItemView, ...]
+    open_questions: tuple[BriefItemView, ...]
+    coverage: tuple[BriefCoverageView, ...]
+    corrupt_meetings: tuple[str, ...]
+
+
+def _now(request: Request) -> datetime:
+    factory = request.app.state.deps.now_iso
+    return datetime.fromisoformat(factory()) if factory is not None else datetime.now(UTC)
+
+
+def _brief_item_view(item: BriefItem) -> BriefItemView:
+    record = item.record
+    return BriefItemView(
+        record_id=record.record_id,
+        meeting_id=record.scope.meeting_id,
+        kind=record.kind,
+        status=record.status,
+        text=record.text,
+        assignee_claim=record.assignee_claim,
+        due_text=record.due_text,
+        lifecycle_state=item.lifecycle_state,
+        evidence=tuple(
+            BriefEvidenceView(
+                entry_id=evidence.entry_id,
+                quote=evidence.quote,
+                participant_id=evidence.participant_id,
+                attribution=evidence.attribution,
+                at=evidence.at,
+            )
+            for evidence in record.evidence
+        ),
+    )
+
+
+@router.post("/{meeting_id}/action-items/{record_id}/state", response_model=ActionItemStateView)
+async def set_action_item_state(
+    payload: ActionItemStateSubmit,
+    request: Request,
+    record_id: str,
+    snapshot: _Owned,
+) -> ActionItemStateView:
+    if re.fullmatch(r"[0-9a-f]{32}", record_id) is None:
+        raise FakeYouError(ErrorCode.API_NOT_FOUND)
+    record_path = _record_path(request, snapshot.meeting_id)
+    scope = MeetingScope(
+        owner_id=snapshot.owner_id,
+        twin_id=snapshot.twin_id,
+        meeting_id=snapshot.meeting_id,
+        created_at=snapshot.created_at,
+    )
+    coverage, records = meeting_register(scope, record_path)
+    if coverage.debrief not in SERVABLE_DEBRIEF:
+        raise FakeYouError(ErrorCode.API_NOT_FOUND)
+    if not any(
+        record.record_id == record_id and record.kind == "action_item" for record in records
+    ):
+        raise FakeYouError(ErrorCode.API_NOT_FOUND)
+    entry = await asyncio.to_thread(
+        set_lifecycle_state,
+        record_path,
+        record_id,
+        payload.state,
+        updated_by=snapshot.owner_id,
+        updated_at=_now(request),
+    )
+    return ActionItemStateView(
+        record_id=record_id,
+        meeting_id=snapshot.meeting_id,
+        state=entry.state,
+        updated_by=entry.updated_by,
+        updated_at=entry.updated_at,
+    )
+
+
+brief_router = APIRouter(tags=["chief-of-staff"])
+
+
+@brief_router.get("/v1/twins/{twin_id}/chief-of-staff-brief", response_model=ChiefOfStaffBriefView)
+async def read_chief_of_staff_brief(
+    request: Request,
+    store: _Snapshots,
+    owner: Annotated[OwnerContext, Depends(owner_context)],
+    twin_id: str,
+    meeting_id: Annotated[
+        str | None,
+        Query(
+            description=(
+                "Selected upcoming meeting to exclude from the brief; an id with no "
+                "recorded session simply excludes nothing"
+            )
+        ),
+    ] = None,
+) -> ChiefOfStaffBriefView:
+    await owner.require_twin(twin_id, allow_retired=True)
+    scopes = [
+        MeetingScope(
+            owner_id=snapshot.owner_id,
+            twin_id=snapshot.twin_id,
+            meeting_id=snapshot.meeting_id,
+            created_at=snapshot.created_at,
+        )
+        for snapshot in await store.list_for(owner.principal.owner_id)
+        if snapshot.owner_id == owner.principal.owner_id and snapshot.twin_id == twin_id
+    ]
+    selected = (
+        str(parse_session_id(meeting_id, field="meeting_id")) if meeting_id is not None else None
+    )
+    brief = await asyncio.to_thread(
+        build_brief,
+        scopes,
+        lambda meeting: _record_path(request, meeting),
+        twin_id=twin_id,
+        meeting_id=selected,
+        lifecycle_for=lambda meeting: (
+            read_lifecycle(lifecycle_path(_record_path(request, meeting))).items
+        ),
+    )
+    return ChiefOfStaffBriefView(
+        twin_id=brief.twin_id,
+        meeting_id=brief.meeting_id,
+        action_items=tuple(_brief_item_view(item) for item in brief.action_items),
+        decisions=tuple(_brief_item_view(item) for item in brief.decisions),
+        open_questions=tuple(_brief_item_view(item) for item in brief.open_questions),
+        coverage=tuple(
+            BriefCoverageView(
+                meeting_id=coverage.scope.meeting_id,
+                twin_id=coverage.scope.twin_id,
+                meeting_created_at=coverage.scope.created_at,
+                debrief=coverage.debrief,
+                record_count=coverage.record_count,
+                source_limitations=coverage.source_limitations,
+            )
+            for coverage in brief.coverage
+        ),
+        corrupt_meetings=brief.corrupt_meetings,
+    )
