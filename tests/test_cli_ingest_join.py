@@ -263,7 +263,7 @@ async def test_join_record_finalize_failure_is_visible_and_exits_1(
     def fail_after_lock_fsync(_fd: int) -> None:
         nonlocal calls
         calls += 1
-        if calls > 1:
+        if calls > 3:
             raise OSError("disk unavailable")
 
     monkeypatch.setattr(os, "fsync", fail_after_lock_fsync)
