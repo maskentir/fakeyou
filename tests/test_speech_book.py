@@ -1,11 +1,12 @@
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
+from typing import get_args
 
 from fakeyou.conversation.contribution import OwnerModelSource, RecalledFact, source_registry
 from fakeyou.conversation.reply_planner import SpeechGate, planned_reply
 from fakeyou.conversation.speech_book import BookSource, TurnEvidence, fact_book
 from fakeyou.perception.view import ScreenFact
-from fakeyou.session.speech import ClaimHeader, check_claim
+from fakeyou.session.speech import ClaimBasis, ClaimHeader, check_claim
 from tests._conversation_support import claim, plan_reply
 
 TRIGGER = "The shared screen changed to Launch Timeline: beta slips to 20 October"
@@ -380,3 +381,45 @@ def test_a_rejected_later_claim_is_dropped_whole() -> None:
     assert planned_reply(reply, max_sentences=3, language="en", speech_gate=gate()).text == (
         "The beta launches on 14 October."
     )
+
+
+def self_gate(*, twin_names: tuple[str, ...] = (), owner_names: tuple[str, ...] = ()) -> SpeechGate:
+    source = BookSource(
+        REGISTRY, EVERYTHING, persona_knowledge=True, twin_names=twin_names, owner_names=owner_names
+    )
+    return SpeechGate(lambda: fact_book(source, heard=TRIGGER, observed="", memory={}, screens={}))
+
+
+def say_self(text: str, speech_gate: SpeechGate, *, act: str = "fact") -> str:
+    return spoken(plan_reply(claim(text, act=act, basis="self")), speech_gate)
+
+
+def test_an_identity_claim_on_the_self_basis_is_spoken() -> None:
+    assert "self" in get_args(ClaimBasis)
+    assert say_self("My name is Rani Twin.", self_gate(twin_names=("Rani Twin",))) == (
+        "My name is Rani Twin."
+    )
+    assert say_self("The owner is Rani.", self_gate(owner_names=("Rani",))) == (
+        "The owner is Rani."
+    )
+    assert say_self("I am here and listening.", self_gate(twin_names=("Rani Twin",))) == (
+        "I am here and listening."
+    )
+
+
+def test_a_numbered_name_is_grounded_by_the_self_entries() -> None:
+    assert say_self("I am Fakeyou Twin DI-3.", self_gate(twin_names=("Fakeyou Twin DI-3",))) == (
+        "I am Fakeyou Twin DI-3."
+    )
+
+
+def test_an_invented_number_on_the_self_basis_still_falls_back() -> None:
+    assert say_self("The launch is on 3 November.", self_gate(twin_names=("Rani Twin",))) == (
+        "I'm not sure about that, so I'd rather not guess."
+    )
+
+
+def test_an_opinion_on_the_self_basis_still_needs_an_owner_position() -> None:
+    assert say_self(
+        "I think we should delay.", self_gate(twin_names=("Rani Twin",)), act="opinion"
+    ) == ("I don't have anything I can point to that answers that, so I won't guess.")
