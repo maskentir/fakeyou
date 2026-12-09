@@ -527,6 +527,12 @@ class _ConversationBuilder:
             permissions=frozenset(brief.permissions) if brief is not None else frozenset(),
             persona_knowledge=brief is None or brief.knowledge_scope != "brief_only",
             verify=self._agent.verify_gate,
+            twin_names=tuple(
+                name
+                for name in self._behavior.twin_names
+                if name not in self._behavior.wake_phrases
+            ),
+            owner_names=tuple(self._behavior.owner_names),
         )
 
     def build_responder(
