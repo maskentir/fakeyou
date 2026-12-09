@@ -66,4 +66,15 @@ describe("item schema", () => {
 
     expect(bodyFrom(values, fact.valid_at).valid_at).toBeNull();
   });
+
+  it("refuses a control character the server would reject", () => {
+    const parsed = itemSchema.safeParse({
+      ...fieldsFrom(undefined),
+      topic: "Beta",
+      statement: "bad\0line",
+    });
+
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues.map((issue) => issue.path[0])).toEqual(["statement"]);
+  });
 });

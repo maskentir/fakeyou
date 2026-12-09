@@ -12,6 +12,7 @@ from fakeyou.config.settings import Settings
 from fakeyou.conversation.meeting_turns import MeetingTurns
 from fakeyou.conversation.session import MeetingAudio, SessionConfig
 from fakeyou.foundation.clock import using_clock
+from fakeyou.foundation.participation import ParticipationLevel
 from fakeyou.foundation.transcript import (
     AttentionContext,
     TranscriptEvent,
@@ -78,6 +79,7 @@ class RecordedBehavior:
     wake_phrases: tuple[str, ...] = ()
     barge_in: bool = False
     participant_policy_enabled: bool = False
+    participation_level: ParticipationLevel | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,15 +156,26 @@ class EngineAudio:
 def recorded_behavior(session_path: Path) -> RecordedBehavior:
     session = json.loads(session_path.read_text(encoding="utf-8"))
     persona = session.get("persona") or {}
-    name = session.get("twin_name") or persona.get("display_name")
+    names = tuple(
+        dict.fromkeys(
+            name
+            for name in (session.get("twin_name"), persona.get("display_name"))
+            if isinstance(name, str) and name
+        )
+    )
     phrases = str(session.get("wake_phrase") or "")
+    raw_level = session.get("participation_level")
+    level: ParticipationLevel | None = (
+        raw_level if raw_level in ("observer", "addressed", "contributor", "owner-voice") else None
+    )
     return RecordedBehavior(
         owner_id=str(session.get("owner_id") or REPLAY_OWNER_ID),
         twin_id=str(session.get("twin_id") or REPLAY_TWIN_ID),
-        twin_names=(name,) if isinstance(name, str) and name else (),
+        twin_names=names,
         wake_phrases=tuple(phrase.strip() for phrase in phrases.split(",") if phrase.strip()),
         barge_in=bool(session.get("barge_in")),
         participant_policy_enabled=bool(session.get("participant_policy_enabled")),
+        participation_level=level,
     )
 
 

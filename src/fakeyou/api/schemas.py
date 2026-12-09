@@ -17,6 +17,7 @@ from fakeyou.config.identifiers import SessionIdField
 from fakeyou.config.meeting_request import MeetingRequest, validate_meeting_request
 from fakeyou.db.session_status import DesiredState
 from fakeyou.foundation.digest import canonical_json_digest
+from fakeyou.foundation.participation import ParticipationLevel
 from fakeyou.foundation.taxonomy import PublicPhase, TerminalReason
 from fakeyou.memory.persona import PersonaProfile
 from fakeyou.persistence.brief import (
@@ -96,6 +97,7 @@ class SessionCreate(BaseModel):
     wake_phrase: str | None = None
     barge_in: bool = False
     participant_policy_enabled: bool = True
+    participation_level: ParticipationLevel | None = None
     participant_evidence_enabled: bool = False
 
     @model_validator(mode="after")
@@ -140,6 +142,7 @@ class JoinProfile(BaseModel):
     wake_phrase: str | None = None
     barge_in: bool = False
     participant_policy_enabled: bool = True
+    participation_level: ParticipationLevel | None = None
     participant_evidence_enabled: bool = False
 
     @classmethod
@@ -189,6 +192,7 @@ class SessionSnapshot(BaseModel):
     wake_phrase: str | None = None
     barge_in: bool = False
     participant_policy_enabled: bool = True
+    participation_level: ParticipationLevel | None = None
     participant_evidence_enabled: bool = False
     keys_supplied: bool = False
     trace_id: str | None = None

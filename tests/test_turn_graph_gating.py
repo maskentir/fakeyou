@@ -56,6 +56,7 @@ POLICY_FIELDS = {
     "logistics_check",
     "state_question",
     "owner_claim",
+    "authority_level",
 }
 
 
@@ -364,6 +365,7 @@ async def test_the_policy_record_carries_the_judgement_fields() -> None:
     assert set(record) == POLICY_FIELDS
     assert (record["source"], record["transcript_id"], record["action"]) == ("agent", "f1", "reply")
     assert (record["addressee"], record["finished"], record["backchannel"]) == ("twin", True, False)
+    assert record["authority_level"] == "contributor"
 
 
 async def test_an_admitted_final_moves_listening_to_weighing() -> None:

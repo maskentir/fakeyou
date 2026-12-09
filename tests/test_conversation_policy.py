@@ -476,7 +476,7 @@ async def test_unaddressed_finals_stay_silent_when_only_the_twin_name_is_an_alia
     await loop.actor.close()
 
 
-async def test_explicit_wake_phrase_replaces_the_default_twin_name() -> None:
+async def test_a_wake_phrase_adds_to_rather_than_replaces_the_twin_names() -> None:
     responder, audio, clock = FakeResponder(), FakeReplyAudio(), FakeClock()
     loop = build_meeting_turns(
         responder,
@@ -486,7 +486,10 @@ async def test_explicit_wake_phrase_replaces_the_default_twin_name() -> None:
     loop.actor.bind(audio)
     await loop.actor.receive_final(event("one", "Rani, what is the status?"))
     await loop.actor.wait_idle()
-    assert responder.calls == []
+    assert len(responder.calls) == 1
+    await loop.actor.receive_final(event("two", "hey fakeyou, what is the status?"))
+    await loop.actor.wait_idle()
+    assert len(responder.calls) == 2
     await loop.actor.close()
 
 

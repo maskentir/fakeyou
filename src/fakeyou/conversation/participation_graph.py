@@ -43,6 +43,8 @@ class ParticipationRuntime:
     journal: JournalSink
     thresholds: JudgeThresholds
     cache: JudgeCache | None = None
+    twin_busy: bool = False
+    authority_level: str = "addressed"
 
 
 class ParticipationState(TypedDict):
@@ -74,19 +76,34 @@ def _silenced(judgement: TurnJudgement, reason_code: str) -> ParticipationDecisi
     )
 
 
+def _addressed_override(judgement: TurnJudgement, *, named: bool, twin_busy: bool) -> bool:
+    return (
+        named
+        and not twin_busy
+        and judgement.finished
+        and not judgement.backchannel
+        and judgement.addressee != "someone_else"
+    )
+
+
 def decision_of(
     judgement: TurnJudgement,
     thresholds: JudgeThresholds,
     *,
     named: bool = False,
     sole_human_responder: bool = False,
+    twin_busy: bool = False,
 ) -> ParticipationDecision:
     decision = _DECISION_OF_ACTION[judgement.action]
     if judgement.logistics_check and not named and not sole_human_responder:
         return _silenced(judgement, "judge_room_check")
+    overridden = _addressed_override(judgement, named=named, twin_busy=twin_busy)
+    applied = False
     if decision != "silent":
         if judgement.addressee != "twin":
-            return _silenced(judgement, "judge_not_addressed")
+            if not overridden:
+                return _silenced(judgement, "judge_not_addressed")
+            applied = True
         if judgement.backchannel or not judgement.finished:
             return _silenced(judgement, "judge_not_finished")
     floor = {"speak": thresholds.reply, "clarify": thresholds.clarify}.get(decision)
@@ -94,10 +111,13 @@ def decision_of(
         floor = thresholds.unnamed_reply
     if floor is not None and judgement.confidence < floor:
         return _silenced(judgement, "judge_below_threshold")
+    if decision == "silent" and overridden:
+        decision = "speak"
+        applied = True
     return ParticipationDecision(
         decision=decision,
         confidence=judgement.confidence,
-        reason_code=f"judge_{judgement.action}",
+        reason_code="addressed_override" if applied else f"judge_{judgement.action}",
         addressee=judgement.addressee,
         backchannel=judgement.backchannel,
         requests_chat=judgement.requests_chat,
@@ -120,7 +140,7 @@ def fallback_decision(context: ParticipationContext) -> ParticipationDecision:
 
 
 def _record(
-    journal: JournalSink,
+    runtime: ParticipationRuntime,
     state: ParticipationState,
     verdict: ParticipationDecision,
     source: DecisionSource,
@@ -142,7 +162,7 @@ def _record(
             "state_question": judgement.state_question,
             "owner_claim": judgement.owner_claim,
         }
-    journal.record(
+    runtime.journal.record(
         "policy_decided",
         source="agent",
         transcript_id=state["transcript_id"],
@@ -150,6 +170,7 @@ def _record(
         reason=verdict.reason_code,
         decision_source=source,
         confidence=verdict.confidence,
+        authority_level=runtime.authority_level,
         **fields,
     )
     return {"last_participation": verdict, "decision_source": source}
@@ -159,13 +180,13 @@ def _hold_floor(state: ParticipationState, runtime: ParticipationRuntime) -> Par
     verdict = ParticipationDecision(
         decision="silent", confidence=1.0, reason_code="floor_occupied", addressee="everyone"
     )
-    return _record(runtime.journal, state, verdict, "floor")
+    return _record(runtime, state, verdict, "floor")
 
 
 async def _judge(state: ParticipationState, runtime: ParticipationRuntime) -> ParticipationVerdict:
     cache, window = runtime.cache, state["window"]
     if cache is None or window is None:
-        return _record(runtime.journal, state, fallback_decision(state["context"]), "fallback")
+        return _record(runtime, state, fallback_decision(state["context"]), "fallback")
     judgement, error = await capture_error(partial(cache.judgement, window))
     if judgement is None:
         return _fall_back(state, runtime, judge_failure_code(error))
@@ -174,8 +195,9 @@ async def _judge(state: ParticipationState, runtime: ParticipationRuntime) -> Pa
         runtime.thresholds,
         named=state["context"].addressed,
         sole_human_responder=window.sole_human_responder,
+        twin_busy=window.twin_speaking or runtime.twin_busy,
     )
-    return _record(runtime.journal, state, verdict, "judge", judgement)
+    return _record(runtime, state, verdict, "judge", judgement)
 
 
 async def participate(
@@ -192,4 +214,4 @@ def _fall_back(
     runtime.journal.record(
         "policy_judge_failed", source="agent", transcript_id=state["transcript_id"], code=code
     )
-    return _record(runtime.journal, state, fallback_decision(state["context"]), "fallback")
+    return _record(runtime, state, fallback_decision(state["context"]), "fallback")

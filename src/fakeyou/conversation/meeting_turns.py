@@ -44,6 +44,7 @@ from fakeyou.conversation.turn_graph import (
 from fakeyou.conversation.turn_judge import JudgeCache, TurnJudge, WindowSource
 from fakeyou.conversation.turn_recovery import RecoveryOptions
 from fakeyou.foundation.clock import monotonic
+from fakeyou.foundation.participation import ParticipationLevel
 from fakeyou.foundation.taxonomy import Subsystem
 from fakeyou.foundation.transcript import TranscriptEvent
 from fakeyou.foundation.triggers import ReplyChannel
@@ -63,6 +64,7 @@ class TurnInteraction:
     barge_in_judge_enabled: bool = True
     apologize: bool = True
     participant_policy_enabled: bool = False
+    participation_level: ParticipationLevel = "contributor"
     others_speaking: Callable[[], bool] | None = None
     presence: Callable[[], PresenceFact] | None = None
     judge: TurnJudge | None = None
@@ -229,11 +231,13 @@ def build_meeting_turns(
             speculative_replies=generation.speculative_replies,
             clock=timing.clock,
             ingress=IngressOptions(
-                addressing_names=wake_phrases
-                or addressing_phrases((*interaction.twin_names, *interaction.owner_names)),
+                addressing_names=addressing_phrases(
+                    (*interaction.wake_phrases, *interaction.twin_names, *interaction.owner_names)
+                ),
                 wake_phrases=wake_phrases,
                 timing=IngressTiming(clock=timing.clock),
                 barge_in_judge_enabled=interaction.barge_in_judge_enabled,
+                observer=interaction.participation_level == "observer",
             ),
         ),
     )
@@ -265,4 +269,5 @@ def build_meeting_turns(
             others_speaking=interaction.others_speaking,
         )
     )
+    actor.configure_participation_level(interaction.participation_level)
     return MeetingTurns(actor=actor, responder=replier)

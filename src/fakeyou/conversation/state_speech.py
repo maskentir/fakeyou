@@ -107,8 +107,8 @@ def render(proposition: Proposition, locale: str) -> str:
             return str(pack["unknown"][proposition.question])
 
 
-SpeechLine = Literal["owner_commitment", "unsure"]
+FallbackKind = Literal["owner_commitment", "unsure", "no_source"]
 
 
-def speech_line(line: SpeechLine, locale: str) -> str:
-    return str(_PACKS[locale]["speech"][line])
+def fallback_lines(kind: FallbackKind, locale: str) -> tuple[str, ...]:
+    return tuple(str(line) for line in _PACKS[locale]["speech"][kind])

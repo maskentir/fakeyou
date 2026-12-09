@@ -95,7 +95,7 @@ def build_job(
     container: dict[str, Any] = {
         "name": "session",
         "image": sessions.image,
-        "command": ["python", "-m", "fakeyou.worker", "sessions", "--meeting", status.meeting_id],
+        "args": ["python", "-m", "fakeyou.worker", "sessions", "--meeting", status.meeting_id],
         "resources": {
             "requests": {"cpu": sessions.cpu_request, "memory": sessions.memory_request},
             "limits": {"cpu": sessions.cpu_limit, "memory": sessions.memory_limit},
