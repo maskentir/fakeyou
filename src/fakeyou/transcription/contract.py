@@ -1,4 +1,4 @@
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 
 from fakeyou.foundation.transcript import TranscriptUpdate
@@ -28,6 +28,23 @@ def rejection_fault(error_type: str, error_code: str) -> ProviderFault:
     if error_type in ("authentication_error", "permission_error"):
         return ProviderFault("stt", "unauthorized", evidence=evidence)
     return ProviderFault("stt", "bad_request", evidence=evidence)
+
+
+class KeywordSource:
+    def __init__(self, terms: Sequence[str] = ()) -> None:
+        self._base = tuple(dict.fromkeys(term for term in terms if term))
+        self._context: tuple[str, ...] = ()
+
+    @property
+    def terms(self) -> tuple[str, ...]:
+        return tuple(dict.fromkeys((*self._base, *self._context)))
+
+    def update(self, terms: Sequence[str]) -> bool:
+        merged = tuple(dict.fromkeys(term for term in terms if term))
+        if merged == self._context:
+            return False
+        self._context = merged
+        return True
 
 
 TranscriptSink = Callable[[TranscriptUpdate], Awaitable[None]]

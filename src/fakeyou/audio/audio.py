@@ -81,6 +81,7 @@ from fakeyou.transcription.contract import (
     TranscriptionError,
     TranscriptSink,
 )
+from fakeyou.transcription.deepgram import DeepgramClient, DeepgramDeps, DeepgramOptions
 from fakeyou.transcription.muse import KeywordSource, MuseClient, MuseDeps, MuseOptions
 
 STOP_DEADLINE_SECONDS = 8.0
@@ -807,12 +808,26 @@ def _default_speech_session(
     speech: SpeechPipelineSettings, diagnostics: Diagnostics
 ) -> SpeechSessionFactory:
     def build(sinks: SpeechSinks) -> SpeechSession:
+        stt = speech.stt_settings
+        api_key = require_secret(stt.api_key, ConfigKey.STT_API_KEY)
+        if stt.provider == "deepgram":
+            return DeepgramClient(
+                api_key=api_key,
+                options=DeepgramOptions.from_settings(
+                    stt,
+                    language=speech.speech_language,
+                    keywords=KeywordSource(speech.stt_keywords or ()),
+                    sample_rate=CAPTURE_SAMPLE_RATE,
+                ),
+                sinks=sinks,
+                deps=DeepgramDeps(journal=diagnostics.journal, faults=diagnostics.faults),
+            )
         return MuseClient(
-            api_key=require_secret(speech.stt_settings.api_key, ConfigKey.STT_API_KEY),
+            api_key=api_key,
             options=MuseOptions(
-                model=speech.stt_settings.model,
-                mode=speech.stt_settings.mode,
-                url=speech.stt_settings.url,
+                model=stt.model,
+                mode=stt.mode,
+                url=stt.url,
                 language=speech.speech_language,
                 keywords=KeywordSource(speech.stt_keywords or ()),
                 sample_rate=CAPTURE_SAMPLE_RATE,
