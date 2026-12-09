@@ -64,7 +64,7 @@ class TurnInteraction:
     barge_in_judge_enabled: bool = True
     apologize: bool = True
     participant_policy_enabled: bool = False
-    participation_level: ParticipationLevel = "addressed"
+    participation_level: ParticipationLevel = "contributor"
     others_speaking: Callable[[], bool] | None = None
     presence: Callable[[], PresenceFact] | None = None
     judge: TurnJudge | None = None
