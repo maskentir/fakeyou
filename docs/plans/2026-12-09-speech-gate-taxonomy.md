@@ -20,10 +20,12 @@ taxonomy before anyone touches the gate.
 
 Live journals from the conduct sessions, re-read for this note:
 
-- `di3-live-4`: 8 spoken fallbacks in 11 twin turns. Journaled `speech_rejected`
-  rows: 6× `unparsed_plan` (no claim survives a streaming parse failure; the
-  first block sticks for the turn) and 2× `basis_mismatch` (`act=fact`,
-  `basis=owner_model`, empty refs). **Zero** `unbased_claim` rows.
+- `di3-live-4`: 8 verbatim fallback rows among 11 twin-speech rows (10 distinct
+  turns; the first turn has two sentences). Journaled `speech_rejected`
+  rows: 6× `unparsed_plan` (no claim survives a streaming parse failure; for
+  these turns nothing had been admitted yet, so the first block sticks and
+  the fallback fires) and 2× `basis_mismatch` (`act=fact`, `basis=owner_model`,
+  empty refs). **Zero** `unbased_claim` rows.
 - `di3-live-3`: 0 `speech_rejected` rows, 0 fallbacks.
 
 So the taxonomy rule was not the proximate cause of the `di3-live-4`
@@ -31,10 +33,14 @@ fallbacks: streaming parse fragility and basis/citation mismatches were.
 A taxonomy change alone would not have fixed those turns, and this note does
 not claim otherwise. What the taxonomy still decides is the well-formed case:
 when the model *does* produce a parseable identity/meta answer, today's gate
-only lets it through if the model labels it `act=meta, basis=none` with no
-refs and no numbers (`check_claim`/`check_sentence`). Identity answers the
-model labels `fact` with any basis other than a cited source die as
-`basis_mismatch`/`unbased_claim`. Since C-2 (#395), every blocked sentence is
+only lets it through *as prompted* if the model labels it `act=meta,
+basis=none` with no refs and no numbers (`check_claim`/`check_sentence`).
+The gate code itself is looser than the prompt contract: bases absent from
+`CITED_NAMESPACES` (`meeting_live`, `inference`, `none`) pass `_based` with
+no refs today, so a qualitative `fact`/`meeting_live`/`twin` claim already
+passes the gate — the prompt is what steers identity talk to `meta`. Identity
+answers the model labels `fact` with a sourced basis but no citations die as
+`basis_mismatch`, and `fact`/`none` dies as `unbased_claim`. Since C-2 (#395), every blocked sentence is
 journaled (claim header + sentence hash), so the per-kind blocked rates this
 decision needs are measurable from C-5 onward instead of inferred.
 
@@ -64,22 +70,34 @@ still falls back.
 
 **B. Act-based allowance.** Also pass `basis=none` claims when the sentence
 satisfies the existing meta constraints (no refs, no numbers, twin voice, no
-instruction disclosure) regardless of act. Cheaper to implement, but the
-gate then trusts the model's act label: a qualitative factual assertion
-("the launch is going well") labeled `fact/none` in twin voice would pass
-with no source at all. That is a real hallucination hole, sized by how often
-the model mislabels.
+instruction disclosure). Opinion/question grounds and the twin-voice opinion
+bar still apply, so in practice B frees qualitative `fact` claims. Cheaper to
+implement, but the gate then trusts the model's act label: a qualitative
+factual assertion ("the launch is going well") labeled `fact/none` in twin
+voice would pass with no source at all. That hole is not new in kind — the
+same sentence already passes today labeled `meeting_live` or
+`inference`+`guess`, because bases outside `CITED_NAMESPACES` need no
+citations in gate code — but B widens the prompted path to it. Sized by how
+often the model mislabels.
 
 **C. Self-knowledge basis (recommended).** Add a `self` basis whose citations
 are session/profile entries the system itself puts in the fact book: twin
 identity (display name, roster name, owner name), capability bounds, and
-session state the journal can support without inventing numbers (for
-example that the twin is present and listening, and qualitative session
-meta). Identity/session-meta answers cite those entries like any other
-sourced claim: numbers still need a cited entry that contains them, voices
-still constrain who may say what, and factual assertions about the meeting
-world still need meeting evidence. The publication contract (#205) is
-untouched; this basis is for conversational speech only.
+qualitative session mechanics the journal can support without inventing
+numbers (for example that the twin is present and listening). Identity
+answers cite those entries as `act=fact` claims (`meta` with refs is already
+blocked), numbers still need a cited entry that contains them, voices still
+constrain who may say what, and factual assertions about the meeting world
+still need meeting evidence. The publication contract (#205) is untouched;
+this basis is for conversational speech only, and it does not duplicate the
+deterministic state-question path (attendance, counts, presenter, screen,
+own actions stay there). Plumbing this needs, explicitly: a `self` entry in
+`CITED_NAMESPACES`, `SOURCED_BASES`, and `VOICES`; a `self` namespace for
+fact-book entries; identity input into `fact_book` (today it receives only
+registry/memory/screens) with `room_speakable` disclosure; and prompt/schema
+description updates so the model knows the basis and its entry ids. Those
+prompt/schema changes alter recorded request shapes, so C-4 lands with a
+cassette re-record.
 
 ## Proposed taxonomy (if C is approved)
 
@@ -91,16 +109,23 @@ untouched; this basis is for conversational speech only.
 | Factual assertions, numbers, third-party claims | dates, prices, who said/decided what | mandatory citations, unchanged |
 | Owner views | opinions/proposals on the owner's behalf | owner-model stance, unchanged; commitments still blocked |
 
-Per-kind fallback behaviour stays as C-2 shipped it: a blocked turn speaks a
-rotating, verdict-specific fallback and journals the blocked sentence hash.
+Fallback behaviour stays as C-2 shipped it: when nothing has been spoken
+and the turn is not silent/proactive, a blocked turn speaks a rotating
+fallback from three verdict groups (`owner_commitment`, `no_source` for
+source-related verdicts, `unsure` otherwise) and journals the blocked
+sentence hash (`None` when no sentence was ever formed, as on unparsed
+paths). C-4 keeps those verdict groups; it does not promise a distinct
+fallback line per taxonomy kind.
 
 ## Acceptance criteria for the C-4 implementation
 
-From #389, unchanged: deterministic tests pin each kind (scaffolding/
-identity/meta examples pass without meeting-evidence citations; factual
-examples without citations are blocked; blocked content is journaled), and a
-live session report shows zero verbatim fallback repeats and no hallucinated
-factual claim in the sampled turns. Before C-5, the parse-robustness and
+From #389, unchanged in substance: deterministic tests pin each kind in
+the table (scaffolding, self-knowledge, and session-meta examples pass
+without meeting-evidence citations; factual and owner-view examples without
+their required citations are blocked; blocked content is journaled), and a
+live session report shows no verbatim fallback repeats on consecutive turns
+(rotating cycles may repeat a line only after exhausting the locale's set,
+as shipped in C-2) and no hallucinated factual claim in the sampled turns. Before C-5, the parse-robustness and
 basis-mismatch causes from `di3-live-4` need their own measured follow-up —
 they are not silently absorbed into this taxonomy decision.
 
