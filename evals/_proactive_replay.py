@@ -261,6 +261,7 @@ async def run_proactive_scenario(
                 on_transition=lambda *_: None,
                 wake_phrases=(profile.display_name,),
                 twin_names=(profile.display_name,),
+                owner_names=owner_names(profile),
             ),
             diagnostics=Diagnostics(journal=journal),
         ) as turns:

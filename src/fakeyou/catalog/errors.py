@@ -114,6 +114,7 @@ class ErrorCode(StrEnum):
     DEBRIEF_CACHED_SCOPE_MISMATCH = "debrief.cached_scope_mismatch"
     DEBRIEF_SOURCES_CHANGED = "debrief.sources_changed"
     DEBRIEF_FAILED = "debrief.failed"
+    DEBRIEF_ACTION_LIFECYCLE_CORRUPT = "debrief.action_lifecycle_corrupt"
     DEBRIEF_LABELS_INVALID = "debrief.labels_invalid"
     CALIBRATE_TRIAL_NOT_OBJECT = "calibrate.trial_not_object"
     CALIBRATE_TRIAL_SPEAKER_MISSING = "calibrate.trial_speaker_missing"
@@ -566,6 +567,9 @@ CATALOG: dict[ErrorCode, ErrorSpec] = {
         "meeting sources changed during debrief generation"
     ),
     ErrorCode.DEBRIEF_FAILED: ErrorSpec("debrief failed: {reason}"),
+    ErrorCode.DEBRIEF_ACTION_LIFECYCLE_CORRUPT: ErrorSpec(
+        "action lifecycle is corrupt at {path}: {reason}"
+    ),
     ErrorCode.DEBRIEF_LABELS_INVALID: ErrorSpec("invalid debrief labels"),
     ErrorCode.CALIBRATE_TRIAL_NOT_OBJECT: ErrorSpec(
         "trial entry is not an object in {origin}", ExitCode.INPUT_REJECTED
@@ -808,7 +812,9 @@ CATALOG: dict[ErrorCode, ErrorSpec] = {
     ErrorCode.API_UNREACHABLE: ErrorSpec(
         "api unreachable at {url}: {reason}", ExitCode.INFRA_FAILURE
     ),
-    ErrorCode.API_JOB_FAILED: ErrorSpec("{kind} job {job_id} did not succeed", ExitCode.FAILURE),
+    ErrorCode.API_JOB_FAILED: ErrorSpec(
+        "{kind} job {job_id} did not succeed ({status})", ExitCode.FAILURE
+    ),
     ErrorCode.WORKER_JOB_KEYS_MISSING: ErrorSpec(
         "{scope} was started with model keys in its request; resubmit the job with the same "
         "X-Fakeyou-Key-* headers",

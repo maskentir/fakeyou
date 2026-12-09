@@ -18,6 +18,7 @@ from fakeyou.api.admin import router as admin_router
 from fakeyou.api.auth import Principal, require_admin, require_owner
 from fakeyou.api.calendar import router as calendar_router
 from fakeyou.api.calendar_scheduler import CalendarScheduler, SchedulerPorts
+from fakeyou.api.debrief import brief_router
 from fakeyou.api.debrief import router as debrief_router
 from fakeyou.api.decisions import router as decisions_router
 from fakeyou.api.errors import error_response, http_status_for
@@ -211,6 +212,7 @@ def create_app(settings: Settings, deps: ApiDeps | None = None) -> FastAPI:
     app.include_router(events_router)
     app.include_router(memory_router)
     app.include_router(debrief_router)
+    app.include_router(brief_router)
     app.include_router(decisions_router)
     app.include_router(admin_router)
     app.include_router(owner_model_router)

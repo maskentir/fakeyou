@@ -100,6 +100,7 @@ def _responder(settings: Settings, model: Any, critic_model: Any) -> MeetingResp
         critic=ModelContributionCritic(
             critic_model, timeout_seconds=settings.turn_judge.timeout_seconds
         ),
+        participation_level="owner-voice",
     )
 
 

@@ -57,6 +57,42 @@ export type AccountView = {
 };
 
 /**
+ * ActionItemStateSubmit
+ */
+export type ActionItemStateSubmit = {
+    /**
+     * State
+     */
+    state: 'open' | 'done';
+};
+
+/**
+ * ActionItemStateView
+ */
+export type ActionItemStateView = {
+    /**
+     * Meeting Id
+     */
+    meeting_id: string;
+    /**
+     * Record Id
+     */
+    record_id: string;
+    /**
+     * State
+     */
+    state: 'open' | 'done';
+    /**
+     * Updated At
+     */
+    updated_at: string;
+    /**
+     * Updated By
+     */
+    updated_by: string;
+};
+
+/**
  * AdminFlag
  */
 export type AdminFlag = {
@@ -64,6 +100,88 @@ export type AdminFlag = {
      * Is Admin
      */
     is_admin: boolean;
+};
+
+/**
+ * AgedRecordView
+ */
+export type AgedRecordView = {
+    /**
+     * Age Bucket
+     */
+    age_bucket: '0_7' | '8_30' | '31_90' | 'over_90' | 'unknown';
+    /**
+     * Age Days
+     */
+    age_days: number | null;
+    /**
+     * Assignee Claim
+     */
+    assignee_claim: string | null;
+    /**
+     * Authority
+     */
+    authority: 'meeting_claim';
+    /**
+     * Due Text
+     */
+    due_text: string | null;
+    /**
+     * Evidence
+     */
+    evidence: Array<DecisionEvidenceView>;
+    /**
+     * Generated At
+     */
+    generated_at: string;
+    /**
+     * Kind
+     */
+    kind: 'decision_claim' | 'proposal' | 'action_item' | 'open_question' | 'owner_decision';
+    /**
+     * May Be Replaced By Record Ids
+     */
+    may_be_replaced_by_record_ids: Array<string>;
+    /**
+     * May Replace Record Ids
+     */
+    may_replace_record_ids: Array<string>;
+    /**
+     * Meeting Created At
+     */
+    meeting_created_at: string;
+    /**
+     * Meeting Id
+     */
+    meeting_id: string;
+    /**
+     * Owner Approved
+     */
+    owner_approved: false;
+    /**
+     * Owner Id
+     */
+    owner_id: string;
+    /**
+     * Record Id
+     */
+    record_id: string;
+    /**
+     * Review Status
+     */
+    review_status: 'unreviewed';
+    /**
+     * Status
+     */
+    status: 'stated' | 'proposed' | 'needs_owner' | 'uncertain';
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Twin Id
+     */
+    twin_id: string;
 };
 
 /**
@@ -78,6 +196,36 @@ export type AnswerStatementView = {
      * Text
      */
     text: string;
+};
+
+/**
+ * BriefCoverageView
+ */
+export type BriefCoverageView = {
+    /**
+     * Debrief
+     */
+    debrief: 'available' | 'source_expired' | 'stale' | 'missing' | 'invalid';
+    /**
+     * Meeting Created At
+     */
+    meeting_created_at: string;
+    /**
+     * Meeting Id
+     */
+    meeting_id: string;
+    /**
+     * Record Count
+     */
+    record_count: number;
+    /**
+     * Source Limitations
+     */
+    source_limitations: Array<string>;
+    /**
+     * Twin Id
+     */
+    twin_id: string;
 };
 
 /**
@@ -127,6 +275,36 @@ export type BriefDocument = {
 };
 
 /**
+ * BriefEvidenceView
+ */
+export type BriefEvidenceView = {
+    /**
+     * At
+     */
+    at: string;
+    /**
+     * Attribution
+     */
+    attribution: string;
+    /**
+     * Entry Id
+     */
+    entry_id: string;
+    /**
+     * Participant Id
+     */
+    participant_id: string;
+    /**
+     * Quote
+     */
+    quote: string;
+    /**
+     * Source Kind
+     */
+    source_kind: 'participant' | 'twin' | 'screen' | 'chat';
+};
+
+/**
  * BriefItem
  */
 export type BriefItem = {
@@ -138,6 +316,62 @@ export type BriefItem = {
      * Text
      */
     text: string;
+};
+
+/**
+ * BriefItemView
+ */
+export type BriefItemView = {
+    /**
+     * Assignee Claim
+     */
+    assignee_claim: string | null;
+    /**
+     * Due Text
+     */
+    due_text: string | null;
+    /**
+     * Evidence
+     */
+    evidence: Array<BriefEvidenceView>;
+    /**
+     * Kind
+     */
+    kind: 'decision_claim' | 'proposal' | 'action_item' | 'open_question' | 'owner_decision';
+    /**
+     * Lifecycle State
+     */
+    lifecycle_state: 'open' | 'done' | null;
+    /**
+     * Meeting Id
+     */
+    meeting_id: string;
+    /**
+     * Record Id
+     */
+    record_id: string;
+    /**
+     * Status
+     */
+    status: 'stated' | 'proposed' | 'needs_owner' | 'uncertain';
+    /**
+     * Text
+     */
+    text: string;
+};
+
+/**
+ * BucketCountView
+ */
+export type BucketCountView = {
+    /**
+     * Bucket
+     */
+    bucket: '0_7' | '8_30' | '31_90' | 'over_90' | 'unknown';
+    /**
+     * Total
+     */
+    total: number;
 };
 
 /**
@@ -248,6 +482,40 @@ export type ChatTurnView = {
      * Reply
      */
     reply: string;
+};
+
+/**
+ * ChiefOfStaffBriefView
+ */
+export type ChiefOfStaffBriefView = {
+    /**
+     * Action Items
+     */
+    action_items: Array<BriefItemView>;
+    /**
+     * Corrupt Meetings
+     */
+    corrupt_meetings: Array<string>;
+    /**
+     * Coverage
+     */
+    coverage: Array<BriefCoverageView>;
+    /**
+     * Decisions
+     */
+    decisions: Array<BriefItemView>;
+    /**
+     * Meeting Id
+     */
+    meeting_id: string | null;
+    /**
+     * Open Questions
+     */
+    open_questions: Array<BriefItemView>;
+    /**
+     * Twin Id
+     */
+    twin_id: string;
 };
 
 /**
@@ -443,6 +711,14 @@ export type DebriefView = {
      */
     cached: boolean;
     /**
+     * Job Id
+     */
+    job_id: number | null;
+    /**
+     * Job Status
+     */
+    job_status: string | null;
+    /**
      * Record Available
      */
     record_available: boolean;
@@ -557,6 +833,32 @@ export type DecisionEvidenceView = {
      * Source Kind
      */
     source_kind: 'participant' | 'twin' | 'screen' | 'chat';
+};
+
+/**
+ * DecisionIntelligenceView
+ */
+export type DecisionIntelligenceView = {
+    /**
+     * As Of
+     */
+    as_of: string;
+    changes: RelationSectionView;
+    conflicts: RelationSectionView;
+    current_claims: RecordSectionView;
+    needs_owner: RecordSectionView;
+    /**
+     * Owner Approved
+     */
+    owner_approved: false;
+    pending_review: RelationSectionView;
+    records: RecordsCoverageView;
+    relations: RelationsCoverageView;
+    /**
+     * Since
+     */
+    since: string;
+    unclear: RecordSectionView;
 };
 
 /**
@@ -853,6 +1155,38 @@ export type IngestionView = {
 };
 
 /**
+ * IntelligenceRelationView
+ */
+export type IntelligenceRelationView = {
+    earlier: DecisionRecordView;
+    later: DecisionRecordView;
+    /**
+     * Relationship
+     */
+    relationship: 'related_discussion' | 'potential_contradiction' | 'potential_supersession' | 'no_established_relationship';
+    /**
+     * Review
+     */
+    review: 'curated' | 'pending' | 'accepted';
+    /**
+     * Sidecar Revision
+     */
+    sidecar_revision: string | null;
+    /**
+     * Source
+     */
+    source: 'owner_curated' | 'owner_accepted' | 'machine_suggested';
+    /**
+     * Stored At
+     */
+    stored_at: string;
+    /**
+     * Suggestion Id
+     */
+    suggestion_id: string | null;
+};
+
+/**
  * InvitationView
  */
 export type InvitationView = {
@@ -948,6 +1282,10 @@ export type JoinProfileInput = {
      * Participant Policy Enabled
      */
     participant_policy_enabled?: boolean;
+    /**
+     * Participation Level
+     */
+    participation_level?: 'observer' | 'addressed' | 'contributor' | 'owner-voice' | null;
     persona: PersonaProfileInput;
     /**
      * Twin Name
@@ -999,6 +1337,10 @@ export type JoinProfileOutput = {
      * Participant Policy Enabled
      */
     participant_policy_enabled?: boolean;
+    /**
+     * Participation Level
+     */
+    participation_level?: 'observer' | 'addressed' | 'contributor' | 'owner-voice' | null;
     persona: PersonaProfileOutput;
     /**
      * Twin Name
@@ -1725,6 +2067,196 @@ export type ProposalEvidenceView = {
 };
 
 /**
+ * RecordSectionView
+ */
+export type RecordSectionView = {
+    /**
+     * Items
+     */
+    items: Array<AgedRecordView>;
+    /**
+     * Next Cursor
+     */
+    next_cursor: string | null;
+    /**
+     * Subtotals
+     */
+    subtotals: Array<BucketCountView>;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * RecordsCoverageView
+ */
+export type RecordsCoverageView = {
+    /**
+     * Available
+     */
+    available: number;
+    /**
+     * Complete
+     */
+    complete: boolean;
+    /**
+     * Future Meeting Time
+     */
+    future_meeting_time: number;
+    /**
+     * Invalid
+     */
+    invalid: number;
+    /**
+     * Meetings
+     */
+    meetings: number;
+    /**
+     * Missing
+     */
+    missing: number;
+    /**
+     * Source Expired
+     */
+    source_expired: number;
+    /**
+     * Source Limitations
+     */
+    source_limitations: Array<string>;
+    /**
+     * Stale
+     */
+    stale: number;
+    /**
+     * Unknown Meeting Time
+     */
+    unknown_meeting_time: number;
+};
+
+/**
+ * RelationSectionView
+ */
+export type RelationSectionView = {
+    /**
+     * Items
+     */
+    items: Array<IntelligenceRelationView>;
+    /**
+     * Next Cursor
+     */
+    next_cursor: string | null;
+    /**
+     * Total Links
+     */
+    total_links: number;
+};
+
+/**
+ * RelationSidecarView
+ */
+export type RelationSidecarView = {
+    /**
+     * Curated
+     */
+    curated: 'available' | 'missing' | 'invalid';
+    /**
+     * Meeting Id
+     */
+    meeting_id: string;
+    /**
+     * Suggestions
+     */
+    suggestions: 'available' | 'missing' | 'invalid';
+    /**
+     * Twin Id
+     */
+    twin_id: string;
+};
+
+/**
+ * RelationsCoverageView
+ */
+export type RelationsCoverageView = {
+    /**
+     * Accepted
+     */
+    accepted: number;
+    /**
+     * Comparison Window Meetings
+     */
+    comparison_window_meetings: number;
+    /**
+     * Comparison Window Records
+     */
+    comparison_window_records: number;
+    /**
+     * Curated Available
+     */
+    curated_available: number;
+    /**
+     * Curated Invalid
+     */
+    curated_invalid: number;
+    /**
+     * Curated Missing
+     */
+    curated_missing: number;
+    /**
+     * Current
+     */
+    current: number;
+    /**
+     * Displayed Elsewhere
+     */
+    displayed_elsewhere: number;
+    /**
+     * Invalidated
+     */
+    invalidated: number;
+    /**
+     * Lineage Enabled
+     */
+    lineage_enabled: boolean;
+    /**
+     * Meetings
+     */
+    meetings: number;
+    /**
+     * Pending
+     */
+    pending: number;
+    /**
+     * Rejected
+     */
+    rejected: number;
+    /**
+     * Sidecars
+     */
+    sidecars: Array<RelationSidecarView>;
+    /**
+     * Status
+     */
+    status: 'partial';
+    /**
+     * Suggestions Available
+     */
+    suggestions_available: number;
+    /**
+     * Suggestions Invalid
+     */
+    suggestions_invalid: number;
+    /**
+     * Suggestions Missing
+     */
+    suggestions_missing: number;
+    /**
+     * Unresolved
+     */
+    unresolved: number;
+};
+
+/**
  * ReviewTallyView
  */
 export type ReviewTallyView = {
@@ -1845,6 +2377,10 @@ export type SessionCreate = {
      * Participant Policy Enabled
      */
     participant_policy_enabled?: boolean;
+    /**
+     * Participation Level
+     */
+    participation_level?: 'observer' | 'addressed' | 'contributor' | 'owner-voice' | null;
     persona?: PersonaProfileInput | null;
     /**
      * Profile Name
@@ -2604,6 +3140,68 @@ export type ReadDecisionDigestResponses = {
 
 export type ReadDecisionDigestResponse = ReadDecisionDigestResponses[keyof ReadDecisionDigestResponses];
 
+export type ReadDecisionIntelligenceData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Since
+         */
+        since?: string | null;
+        /**
+         * Twin Id
+         */
+        twin_id?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Needs Owner Cursor
+         */
+        needs_owner_cursor?: string | null;
+        /**
+         * Current Claims Cursor
+         */
+        current_claims_cursor?: string | null;
+        /**
+         * Unclear Cursor
+         */
+        unclear_cursor?: string | null;
+        /**
+         * Changes Cursor
+         */
+        changes_cursor?: string | null;
+        /**
+         * Conflicts Cursor
+         */
+        conflicts_cursor?: string | null;
+        /**
+         * Pending Review Cursor
+         */
+        pending_review_cursor?: string | null;
+    };
+    url: '/v1/decisions/intelligence';
+};
+
+export type ReadDecisionIntelligenceErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReadDecisionIntelligenceError = ReadDecisionIntelligenceErrors[keyof ReadDecisionIntelligenceErrors];
+
+export type ReadDecisionIntelligenceResponses = {
+    /**
+     * Successful Response
+     */
+    200: DecisionIntelligenceView;
+};
+
+export type ReadDecisionIntelligenceResponse = ReadDecisionIntelligenceResponses[keyof ReadDecisionIntelligenceResponses];
+
 export type ReadLineageReviewStatisticsData = {
     body?: never;
     path?: never;
@@ -2983,6 +3581,40 @@ export type ReadSessionResponses = {
 };
 
 export type ReadSessionResponse = ReadSessionResponses[keyof ReadSessionResponses];
+
+export type SetActionItemStateData = {
+    body: ActionItemStateSubmit;
+    path: {
+        /**
+         * Record Id
+         */
+        record_id: string;
+        /**
+         * Meeting Id
+         */
+        meeting_id: string;
+    };
+    query?: never;
+    url: '/v1/sessions/{meeting_id}/action-items/{record_id}/state';
+};
+
+export type SetActionItemStateErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetActionItemStateError = SetActionItemStateErrors[keyof SetActionItemStateErrors];
+
+export type SetActionItemStateResponses = {
+    /**
+     * Successful Response
+     */
+    200: ActionItemStateView;
+};
+
+export type SetActionItemStateResponse = SetActionItemStateResponses[keyof SetActionItemStateResponses];
 
 export type ReadDebriefArtifactData = {
     body?: never;
@@ -3431,6 +4063,43 @@ export type RetireTwinResponses = {
 };
 
 export type RetireTwinResponse = RetireTwinResponses[keyof RetireTwinResponses];
+
+export type ReadChiefOfStaffBriefData = {
+    body?: never;
+    path: {
+        /**
+         * Twin Id
+         */
+        twin_id: string;
+    };
+    query?: {
+        /**
+         * Meeting Id
+         *
+         * Selected upcoming meeting to exclude from the brief; an id with no recorded session simply excludes nothing
+         */
+        meeting_id?: string | null;
+    };
+    url: '/v1/twins/{twin_id}/chief-of-staff-brief';
+};
+
+export type ReadChiefOfStaffBriefErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReadChiefOfStaffBriefError = ReadChiefOfStaffBriefErrors[keyof ReadChiefOfStaffBriefErrors];
+
+export type ReadChiefOfStaffBriefResponses = {
+    /**
+     * Successful Response
+     */
+    200: ChiefOfStaffBriefView;
+};
+
+export type ReadChiefOfStaffBriefResponse = ReadChiefOfStaffBriefResponses[keyof ReadChiefOfStaffBriefResponses];
 
 export type DropJoinProfileData = {
     body?: never;

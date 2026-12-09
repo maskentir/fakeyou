@@ -354,27 +354,41 @@ def _relation_id(lineage: DecisionLineage, comparison: BoundComparison) -> str:
     )
 
 
+def curated_link_state(
+    lineage: DecisionLineage,
+    comparison: BoundComparison,
+    records: dict[str, DecisionRecord],
+) -> ComparisonState:
+    earlier = records.get(comparison.earlier_record_id)
+    later = records.get(comparison.later_record_id)
+    if (
+        earlier is None
+        or later is None
+        or earlier.record_id == later.record_id
+        or earlier.scope.meeting_id != comparison.earlier_meeting_id
+        or not lineage.scope_matches(later.scope)
+        or not same_twin(earlier.scope, later.scope)
+    ):
+        return "unresolved"
+    if (earlier.source_fingerprint, later.source_fingerprint) != (
+        comparison.earlier_fingerprint,
+        comparison.later_fingerprint,
+    ) or not strictly_earlier(earlier.scope, later.scope):
+        return "invalidated"
+    return "current"
+
+
 def _resolve(
     lineage: DecisionLineage,
     comparison: BoundComparison,
     records: dict[str, DecisionRecord],
     target: DecisionRecord,
 ) -> tuple[ComparisonState, LineageEntry | None]:
-    earlier = records.get(comparison.earlier_record_id)
-    later = records.get(comparison.later_record_id)
-    if (
-        earlier is None
-        or later is None
-        or earlier.scope.meeting_id != comparison.earlier_meeting_id
-        or not lineage.scope_matches(later.scope)
-        or not same_twin(earlier.scope, later.scope)
-    ):
-        return "unresolved", None
-    if (earlier.source_fingerprint, later.source_fingerprint) != (
-        comparison.earlier_fingerprint,
-        comparison.later_fingerprint,
-    ) or not strictly_earlier(earlier.scope, later.scope):
-        return "invalidated", None
+    state = curated_link_state(lineage, comparison, records)
+    if state != "current":
+        return state, None
+    earlier = records[comparison.earlier_record_id]
+    later = records[comparison.later_record_id]
     entry = LineageEntry(
         relation_id=_relation_id(lineage, comparison),
         relationship=comparison.relationship,

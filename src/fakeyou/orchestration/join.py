@@ -35,12 +35,13 @@ from fakeyou.conversation.meeting_turns import MeetingTurns
 from fakeyou.conversation.moments import ModelMomentJudge, MomentDetector
 from fakeyou.conversation.session import MeetingAudio, MeetingConversation, SessionResult
 from fakeyou.conversation.turn_graph import ConversationPhase
+from fakeyou.foundation.participation import PROACTIVE_LEVELS, effective_participation_level
 from fakeyou.foundation.transcript import TranscriptEvent
 from fakeyou.identity.identity import SpeakerRegistry
 from fakeyou.meet.browser import profile_lock
 from fakeyou.meet.command_ledger import CommandRecord
 from fakeyou.memory.ingestion import meeting_windows
-from fakeyou.memory.persona import owner_names, speech_keywords
+from fakeyou.memory.persona import speech_keywords
 from fakeyou.observability.diagnostics import Diagnostics
 from fakeyou.observability.faults import FaultReporter
 from fakeyou.observability.journal import Journal, JournalFile, journal_path
@@ -113,6 +114,7 @@ class _JoinRun:
     exit_code: ExitCode = ExitCode.FAILURE
     final_exit: ExitCode = ExitCode.FAILURE
     kernel: KernelPort | None = None
+    on_playback: Callable[[PlaybackEvent], None] | None = None
     spoken: SpokenLog = field(init=False)
 
     def __post_init__(self) -> None:
@@ -188,6 +190,7 @@ def _open_join_resources(
         ingest_requested=ingest_requested,
         ingestion_outcome=ingestion_outcome,
         record_error=record_error,
+        on_playback=prepared.request.on_playback,
     )
 
 
@@ -334,11 +337,9 @@ async def _open_join_conversation(
             ),
             behavior=TurnBehavior(
                 on_transition=log_transition,
-                wake_phrases=[
-                    phrase.strip() for phrase in (prepared.request.wake_phrase or "").split(",")
-                ],
-                twin_names=[prepared.config.twin_name],
-                owner_names=owner_names(prepared.profile),
+                wake_phrases=list(prepared.identity.wake_phrases),
+                twin_names=list(prepared.identity.twin_names),
+                owner_names=prepared.identity.owner_names,
                 barge_in=prepared.request.barge_in,
                 commands=run.commands,
                 kernel=run.kernel,
@@ -353,13 +354,42 @@ async def _open_join_conversation(
             diagnostics=Diagnostics(faults=run.faults, journal=run.journal),
         )
     )
+    _record_twin_identity(prepared, run)
     await _open_moment_detector(prepared, run)
+
+
+def _record_twin_identity(prepared: PreparedJoin, run: _JoinRun) -> None:
+    identity = prepared.identity
+    run.journal.record(
+        "twin_identity_resolved",
+        source="agent",
+        roster_name=identity.roster_name,
+        display_name=identity.display_name,
+        twin_names=list(identity.twin_names),
+        owner_names=list(identity.owner_names),
+        wake_phrases=list(identity.wake_phrases),
+    )
+    if identity.diverges:
+        run.journal.record(
+            "twin_identity_diverged",
+            source="agent",
+            roster_name=identity.roster_name,
+            display_name=identity.display_name,
+        )
 
 
 async def _open_moment_detector(prepared: PreparedJoin, run: _JoinRun) -> None:
     settings = prepared.request.settings
     attention = settings.perception.attention
-    if run.conversation is None or not (attention.enabled and attention.transcript_moments):
+    if (
+        run.conversation is None
+        or effective_participation_level(
+            getattr(prepared.config, "participation_level", None),
+            attention_enabled=attention.enabled,
+        )
+        not in PROACTIVE_LEVELS
+        or not (attention.enabled and attention.transcript_moments)
+    ):
         return
     embedder = create_embedder(settings)
 
@@ -374,8 +404,8 @@ async def _open_moment_detector(prepared: PreparedJoin, run: _JoinRun) -> None:
             timeout_seconds=settings.turn_judge.timeout_seconds,
         ),
         embed=embed_texts if embedder is not None else None,
-        twin_names=(prepared.config.twin_name,),
-        owner_names=owner_names(prepared.profile),
+        twin_names=prepared.identity.twin_names,
+        owner_names=prepared.identity.owner_names,
         similarity_threshold=attention.similarity_threshold,
         moment_confidence=attention.moment_confidence,
         unanswered_seconds=attention.unanswered_seconds,
@@ -394,6 +424,8 @@ def _log_playback_event(run: _JoinRun, event: PlaybackEvent) -> None:
     if run.voice_activity is not None and event.kind != "playback_audio_started":
         run.voice_activity.observe_self_speech(active=event.kind == "playback_started")
     run.spoken.observe(event)
+    if run.on_playback is not None:
+        run.on_playback(event)
 
 
 def _moment_observer(run: _JoinRun) -> Callable[[TranscriptEvent], Awaitable[None]] | None:
@@ -426,7 +458,11 @@ def _build_audio_factory(
     per_stream = prepared.request.settings.conversation.per_stream_enabled
     transcript = build_transcript_callback(
         sinks=TranscriptSinks(
-            journal=run.journal, record=run.record, faults=run.faults, kernel=run.kernel
+            journal=run.journal,
+            record=run.record,
+            faults=run.faults,
+            kernel=run.kernel,
+            live=prepared.request.on_transcript_final,
         ),
         binder=stream_binder,
         voice_activity=run.voice_activity,
@@ -466,7 +502,9 @@ def _build_audio_factory(
     if not prepared.request.audio_enabled:
         return
     stt_keywords = (
-        speech_keywords(prepared.profile, prepared.config.twin_name) if prepared.profile else None
+        speech_keywords(prepared.profile, prepared.identity.twin_names)
+        if prepared.profile is not None
+        else prepared.identity.twin_names or None
     )
     audio_callbacks = StreamCallbacks(
         transcript, transcript.on_interim, transcript.on_vad, log_playback
@@ -540,7 +578,13 @@ async def _drive_join_session(
             SessionWiring(
                 stop=stop,
                 open_audio=run.audio_factory,
-                initial_speech=prepared.request.initial_speech,
+                initial_speech=prepared.request.initial_speech
+                if effective_participation_level(
+                    getattr(prepared.config, "participation_level", None),
+                    attention_enabled=prepared.config.attention.enabled,
+                )
+                != "observer"
+                else None,
                 conversation=cast(MeetingConversation, run.conversation),
                 faults=run.faults,
                 journal=run.journal,

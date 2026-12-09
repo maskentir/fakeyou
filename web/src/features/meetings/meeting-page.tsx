@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   forgetMeetingMutation,
   joinSessionMutation,
@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { asApiError } from "@/lib/api-error";
 import { DebriefSection } from "./debrief-section";
 import { LiveBars } from "./live-badge";
-import { LIVE_REFRESH_MS, useSessionEvents } from "./live-events";
+import { LIVE_REFRESH_MS, type LiveLine, useSessionEvents } from "./live-events";
 import {
   endingLabel,
   isFinished,
@@ -35,7 +35,7 @@ export function MeetingPage({ meetingId }: { meetingId: string }) {
       query.state.data && isLive(query.state.data) ? LIVE_REFRESH_MS : false,
   });
   const live = session.data !== undefined && isLive(session.data);
-  useSessionEvents(meetingId, live);
+  const liveTranscript = useSessionEvents(meetingId, live);
   if (session.isPending) {
     return <LoadingPanel label="Opening the meeting file" />;
   }
@@ -51,7 +51,14 @@ export function MeetingPage({ meetingId }: { meetingId: string }) {
         <h1 className="text-4xl break-words">{meetingTitle(session.data)}</h1>
         <p className="font-mono text-sm">{startedLabel(session.data)}</p>
       </header>
-      <StatusPanel session={session.data} />
+      <StatusPanel session={session.data} twinSpeaking={liveTranscript.twinSpeaking} />
+      {live || liveTranscript.lines.length > 0 ? (
+        <LiveTranscriptPanel
+          lines={liveTranscript.lines}
+          speaking={liveTranscript.twinSpeaking}
+          live={live}
+        />
+      ) : null}
       {isFinished(session.data) ? (
         <DebriefSection meetingId={meetingId} />
       ) : (
@@ -64,7 +71,13 @@ export function MeetingPage({ meetingId }: { meetingId: string }) {
   );
 }
 
-function StatusPanel({ session }: { session: SessionView }) {
+function StatusPanel({
+  session,
+  twinSpeaking = false,
+}: {
+  session: SessionView;
+  twinSpeaking?: boolean;
+}) {
   const queryClient = useQueryClient();
   const meeting = { path: { meeting_id: session.meeting_id } };
   const settle = (updated: SessionView) => {
@@ -87,6 +100,9 @@ function StatusPanel({ session }: { session: SessionView }) {
           {isInCall(session) && !stopping ? <LiveBars /> : null}
           {stopping ? "Stopping" : phaseLabel(session.phase)}
         </p>
+        {twinSpeaking ? (
+          <p className="font-mono text-xs font-bold uppercase">Twin is speaking</p>
+        ) : null}
         {ending ? <p className="font-bold">{ending}</p> : null}
         {failed ? (
           <p role="alert" className="font-bold text-red-text">
@@ -110,6 +126,64 @@ function StatusPanel({ session }: { session: SessionView }) {
         </Button>
       ) : null}
     </section>
+  );
+}
+
+function LiveTranscriptPanel({
+  lines,
+  speaking,
+  live,
+}: {
+  lines: LiveLine[];
+  speaking: boolean;
+  live: boolean;
+}) {
+  const scroller = useRef<HTMLDivElement | null>(null);
+  const stickToBottom = useRef(true);
+  const last = lines.at(-1);
+  const lastSignal = last === undefined ? "" : `${last.key}:${last.text}`;
+  useEffect(() => {
+    const element = scroller.current;
+    if (element !== null && lastSignal !== "" && stickToBottom.current) {
+      element.scrollTop = element.scrollHeight;
+    }
+  }, [lastSignal]);
+  return (
+    <Panel title="Live transcript" tag={live ? "As it happens" : "From while you watched"}>
+      {speaking ? (
+        <p
+          aria-live="polite"
+          className="mb-3 flex items-center gap-2 font-mono text-xs font-bold uppercase"
+        >
+          <LiveBars /> Twin is speaking
+        </p>
+      ) : null}
+      {lines.length === 0 ? (
+        <p>Lines appear here as people speak. The debrief keeps the full record afterwards.</p>
+      ) : (
+        <div
+          ref={scroller}
+          role="log"
+          aria-label="Live transcript"
+          className="max-h-96 space-y-3 overflow-y-auto pr-1"
+          onScroll={(event) => {
+            const element = event.currentTarget;
+            stickToBottom.current =
+              element.scrollHeight - element.scrollTop - element.clientHeight < 180;
+          }}
+        >
+          {lines.map((line) => (
+            <article
+              key={line.key}
+              className={`rounded-md border-2 border-ink px-3 py-2 ${line.twin ? "bg-lime" : "bg-paper"}`}
+            >
+              <p className="font-mono text-xs font-bold uppercase">{line.speaker}</p>
+              <p>{line.text}</p>
+            </article>
+          ))}
+        </div>
+      )}
+    </Panel>
   );
 }
 

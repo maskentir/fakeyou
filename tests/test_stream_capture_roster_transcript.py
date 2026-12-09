@@ -266,3 +266,41 @@ def test_attribute_stream_frame_returns_capture_ms() -> None:
     plain = TranscriptUpdate(text="hi", final=False, timestamp="2026-10-06T01:00:01+00:00")
     plain = replace(plain, stream_id="slot-2")
     assert attribute_stream_frame(plain, SlotBinder(capacity=4))[4] == 0.0
+
+
+async def test_stream_callback_publishes_only_final_lines_to_the_live_sink(
+    tmp_path: Path,
+) -> None:
+    from datetime import UTC, datetime
+
+    from fakeyou.foundation.transcript import TranscriptEvent, TranscriptUpdate
+    from fakeyou.orchestration.transcript import build_transcript_callback
+    from fakeyou.persistence.record import MeetingRecord, meeting_record_path
+
+    now = datetime(2026, 10, 6, 1, 0, tzinfo=UTC)
+    journal = Journal("meeting-9", emit=lambda _line: None, now=lambda: now, echo=False)
+    record = MeetingRecord(meeting_record_path(tmp_path, SessionId("meeting-9")), now=lambda: now)
+    published: list[TranscriptEvent] = []
+
+    async def live(event: TranscriptEvent) -> None:
+        published.append(event)
+
+    callback = build_transcript_callback(
+        sinks=TranscriptSinks(journal, record, live=live),
+        binder=SlotBinder(),
+        voice_activity=None,
+    )
+    await callback(
+        TranscriptUpdate(text="not final", final=False, timestamp="2026-10-06T01:00:01+00:00")
+    )
+    await callback(TranscriptUpdate(text="   ", final=True, timestamp="2026-10-06T01:00:02+00:00"))
+    await callback(
+        TranscriptUpdate(
+            text="When does beta ship?", final=True, timestamp="2026-10-06T01:00:03+00:00"
+        )
+    )
+    record.close()
+    journal.close()
+
+    assert [event.text for event in published] == ["When does beta ship?"]
+    assert published[0].participant_id == "unknown"
