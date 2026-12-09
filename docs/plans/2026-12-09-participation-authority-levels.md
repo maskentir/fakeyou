@@ -111,7 +111,7 @@ carry `authority_level` plus their permitting basis (claim headers) on
 spoken turns by authority path (addressed / proactive-cited / owner-voice /
 blocked-by-level) across both event families, so a C-5 report at a
 non-default level can show zero out-of-scope utterances from the journal
-alone.The implementation test that fails when the field is absent must target
+alone. The implementation test that fails when the field is absent must target
 `contribution_verified` for the proactive lane, not only `policy_decided`.
 
 ## Acceptance criteria for the implementation
