@@ -403,8 +403,8 @@ async def test_operator_falls_back_to_the_snapshot_identity_without_a_persona() 
 
     assert operator.owner_id == "demo_owner"
     assert operator.twin_id == "demo_twin"
-    assert operator.display_name == "Fakeyou Twin"
-    assert operator.role
+    assert operator.display_name == "demo_twin"
+    assert operator.role == "meeting participant"
 
 
 async def test_operator_prefers_the_snapshot_persona_when_present() -> None:

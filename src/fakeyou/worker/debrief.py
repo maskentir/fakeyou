@@ -100,7 +100,7 @@ async def _operator(store: SnapshotStore, meeting_id: str) -> PersonaProfile:
         {
             "owner_id": snapshot.owner_id,
             "twin_id": snapshot.twin_id,
-            "display_name": snapshot.twin_name or snapshot.twin_id,
+            "display_name": snapshot.twin_id,
             "role": "meeting participant",
         }
     )
