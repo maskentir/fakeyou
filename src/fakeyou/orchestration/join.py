@@ -41,7 +41,7 @@ from fakeyou.identity.identity import SpeakerRegistry
 from fakeyou.meet.browser import profile_lock
 from fakeyou.meet.command_ledger import CommandRecord
 from fakeyou.memory.ingestion import meeting_windows
-from fakeyou.memory.persona import speech_keywords
+from fakeyou.memory.persona import memory_group_for, speech_keywords
 from fakeyou.observability.diagnostics import Diagnostics
 from fakeyou.observability.faults import FaultReporter
 from fakeyou.observability.journal import Journal, JournalFile, journal_path
@@ -127,21 +127,25 @@ def _write_pending_status(
     ingest_requested = prepared.profile is not None and prepared.profile.ingest_transcripts
     ingestion_outcome = "pending" if ingest_requested else "not_requested"
     record_error: str | None = None
-    if prepared.profile is not None:
-        try:
-            write_status(
-                status_path(prepared.record_path),
-                IngestionStatus(
-                    meeting_id=prepared.config.meeting_id,
-                    group_id=prepared.profile.memory_group,
-                    status="pending" if ingest_requested else "not_requested",
-                    updated_at=datetime.now(UTC),
-                ),
-            )
-        except OSError as error:
-            faults.record(classify_exception("meeting_record", error))
-            record_error = f"ingestion status not written: {type(error).__name__}"
-            ingestion_outcome = "unknown"
+    group_id = (
+        prepared.profile.memory_group
+        if prepared.profile is not None
+        else memory_group_for(prepared.config.owner_id, prepared.config.twin_id)
+    )
+    try:
+        write_status(
+            status_path(prepared.record_path),
+            IngestionStatus(
+                meeting_id=prepared.config.meeting_id,
+                group_id=group_id,
+                status="pending" if ingest_requested else "not_requested",
+                updated_at=datetime.now(UTC),
+            ),
+        )
+    except OSError as error:
+        faults.record(classify_exception("meeting_record", error))
+        record_error = f"ingestion status not written: {type(error).__name__}"
+        ingestion_outcome = "unknown"
     return ingest_requested, ingestion_outcome, record_error
 
 

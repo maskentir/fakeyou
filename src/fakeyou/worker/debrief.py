@@ -92,9 +92,18 @@ def debrief_models(settings: Settings) -> DebriefModels:
 
 async def _operator(store: SnapshotStore, meeting_id: str) -> PersonaProfile:
     snapshot = await store.load(meeting_id)
-    if snapshot is None or snapshot.persona is None:
+    if snapshot is None:
         raise FakeYouError(ErrorCode.MEMORY_PERSONA_UNREADABLE, reason=meeting_id)
-    return snapshot.persona
+    if snapshot.persona is not None:
+        return snapshot.persona
+    return PersonaProfile.model_validate(
+        {
+            "owner_id": snapshot.owner_id,
+            "twin_id": snapshot.twin_id,
+            "display_name": snapshot.twin_id,
+            "role": "meeting participant",
+        }
+    )
 
 
 async def build_debrief_request(deps: DebriefDeps, job: DebriefJob) -> DebriefRequest:

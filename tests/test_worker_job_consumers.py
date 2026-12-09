@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
@@ -7,6 +8,7 @@ from typing import cast
 import pytest
 from procrastinate.testing import InMemoryConnector
 
+from fakeyou.api.schemas import SessionSnapshot
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.identifiers import SessionId
 from fakeyou.config.settings import Settings
@@ -14,13 +16,14 @@ from fakeyou.db.accounts import NewAccount
 from fakeyou.db.jobs import JobQueue, build_job_queue
 from fakeyou.debrief.debrief_service import DebriefOutcome
 from fakeyou.memory.operator_access import OperatorAccess
+from fakeyou.memory.persona import PersonaProfile
 from fakeyou.observability.journal import journal_path
 from fakeyou.persistence.ingestion_status import IngestionStatus, write_status
 from fakeyou.persistence.layout import MeetingDir
 from fakeyou.transport.streams import StreamTransport
 from fakeyou.worker import debrief as debrief_worker
 from fakeyou.worker.consumer import SnapshotStore
-from fakeyou.worker.debrief import DebriefDeps, DebriefHandler, DebriefJob, DebriefWorker
+from fakeyou.worker.debrief import DebriefDeps, DebriefHandler, DebriefJob, DebriefWorker, _operator
 from fakeyou.worker.reembed import (
     ReembedDeps,
     ReembedHandler,
@@ -29,6 +32,7 @@ from fakeyou.worker.reembed import (
     TwinSnapshot,
 )
 from tests._account_fakes import MemoryAccounts
+from tests._error_support import message_pattern
 from tests._persistence_fakes import RecordingJournal
 
 
@@ -369,3 +373,62 @@ async def test_debrief_fault_omits_the_code_for_an_unexpected_error(settings: Se
     [failed] = [row for _meeting, row in stream.events if row["detail"] == "debrief_job_failed"]
     assert failed["error_type"] == "ValueError"
     assert "error_code" not in failed
+
+
+class _SnapshotStore:
+    def __init__(self, snapshot: SessionSnapshot | None) -> None:
+        self._snapshot = snapshot
+
+    async def load(self, _meeting_id: str) -> SessionSnapshot | None:
+        return self._snapshot
+
+
+def _snapshot(persona: PersonaProfile | None) -> SessionSnapshot:
+    return SessionSnapshot(
+        link="https://meet.google.com/abc-defg-hij",
+        meeting_id="m-persona-fallback",
+        owner_id="demo_owner",
+        twin_id="demo_twin",
+        twin_name="Fakeyou Twin",
+        persona=persona,
+        created_at="2026-12-09T19:20:34+00:00",
+        snapshot_sha256=hashlib.sha256(b"m-persona-fallback").hexdigest(),
+    )
+
+
+async def test_operator_falls_back_to_the_snapshot_identity_without_a_persona() -> None:
+    store = cast(SnapshotStore, _SnapshotStore(_snapshot(None)))
+
+    operator = await _operator(store, "m-persona-fallback")
+
+    assert operator.owner_id == "demo_owner"
+    assert operator.twin_id == "demo_twin"
+    assert operator.display_name == "demo_twin"
+    assert operator.role == "meeting participant"
+
+
+async def test_operator_prefers_the_snapshot_persona_when_present() -> None:
+    persona = PersonaProfile.model_validate(
+        {
+            "owner_id": "demo_owner",
+            "twin_id": "demo_twin",
+            "display_name": "Fakeyou Twin",
+            "role": "project coordinator",
+        }
+    )
+    store = cast(SnapshotStore, _SnapshotStore(_snapshot(persona)))
+
+    operator = await _operator(store, "m-persona-fallback")
+
+    assert operator is persona
+
+
+async def test_operator_without_a_snapshot_still_refuses() -> None:
+    store = cast(SnapshotStore, _SnapshotStore(None))
+
+    with pytest.raises(
+        FakeYouError, match=message_pattern(ErrorCode.MEMORY_PERSONA_UNREADABLE)
+    ) as caught:
+        await _operator(store, "m-persona-fallback")
+
+    assert caught.value.code is ErrorCode.MEMORY_PERSONA_UNREADABLE

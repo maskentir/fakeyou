@@ -34,6 +34,8 @@ from fakeyou.persistence.record import meeting_record_path
 from tests._cli_support import (
     MEET_LINK,
     PERSONA_DATA,
+    TEST_OWNER_ID,
+    TEST_TWIN_ID,
     AudioJoin,
     enable_audio_platform,
     fake_persona_memory,
@@ -586,17 +588,21 @@ async def test_join_rejects_persona_language_mismatch_before_resources(
 
 
 @pytest.mark.usefixtures("session_run")
-async def test_join_without_persona_writes_no_status(
+async def test_join_without_persona_writes_not_requested_status(
     join: Callable[..., Any],
     settings: Settings,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from fakeyou.persistence.ingestion_status import status_path
+    from fakeyou.persistence.ingestion_status import read_status, status_path
 
     await join(MEET_LINK)
 
     record_path = meeting_record_path(settings.paths.record_dir, SessionId("meeting-1"))
-    assert not status_path(record_path).exists()
+    status = read_status(status_path(record_path))
+    assert status is not None
+    assert status.meeting_id == "meeting-1"
+    assert status.group_id == memory_group_for(str(TEST_OWNER_ID), str(TEST_TWIN_ID))
+    assert status.status == "not_requested"
     printed = printed_join_summary(capsys)
     assert printed["session_outcome"] == "completed"
     assert printed["ingestion_outcome"] == "not_requested"
