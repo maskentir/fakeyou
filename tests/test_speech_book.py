@@ -1,11 +1,13 @@
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
+from typing import get_args
 
 from fakeyou.conversation.contribution import OwnerModelSource, RecalledFact, source_registry
 from fakeyou.conversation.reply_planner import SpeechGate, planned_reply
 from fakeyou.conversation.speech_book import BookSource, TurnEvidence, fact_book
+from fakeyou.foundation.participation import ParticipationLevel
 from fakeyou.perception.view import ScreenFact
-from fakeyou.session.speech import ClaimHeader, check_claim
+from fakeyou.session.speech import ClaimBasis, ClaimHeader, check_claim
 from tests._conversation_support import claim, plan_reply
 
 TRIGGER = "The shared screen changed to Launch Timeline: beta slips to 20 October"
@@ -87,14 +89,14 @@ def test_brief_facts_need_the_explain_permission() -> None:
 
     assert say(text, gate(), refs=["demo-date"]) == text
     assert say(text, gate(permissions=frozenset()), refs=["demo-date"]) == (
-        "I'm not sure about that, so I'd rather not guess."
+        "I don't have anything I can point to that answers that, so I won't guess."
     )
 
 
 def test_a_brief_only_meeting_cannot_speak_owner_facts() -> None:
     assert say(
         "The beta launches on 14 October.", gate(persona_knowledge=False), refs=["om-beta"]
-    ) == ("I'm not sure about that, so I'd rather not guess.")
+    ) == ("I don't have anything I can point to that answers that, so I won't guess.")
 
 
 def test_a_room_speakable_owner_model_item_can_be_cited() -> None:
@@ -110,7 +112,7 @@ def test_an_owner_only_owner_model_item_is_never_spoken() -> None:
     assert check_claim(owner_claim("om-salary"), book) == "not_speakable"
     assert check_claim(owner_claim("om-ship"), book) == "pass"
     assert say(text, gate(), refs=["om-salary"]) == (
-        "I'm not sure about that, so I'd rather not guess."
+        "I don't have anything I can point to that answers that, so I won't guess."
     )
 
 
@@ -119,7 +121,7 @@ def test_a_brief_only_meeting_cannot_speak_owner_model_items() -> None:
         "Rani wants to ship after the load test passes.",
         gate(persona_knowledge=False),
         refs=["om-ship"],
-    ) == ("I'm not sure about that, so I'd rather not guess.")
+    ) == ("I don't have anything I can point to that answers that, so I won't guess.")
 
 
 def test_only_room_speakable_owner_model_items_are_contribution_sources() -> None:
@@ -172,7 +174,7 @@ def test_an_objective_grounds_a_question_but_is_never_stated() -> None:
     unpermitted = gate(proactive=True, permissions=frozenset())
     assert say(asking, unpermitted, ["blockers"], act="question") == ""
     assert say("Nothing is blocking the kickoff.", gate(), ["blockers"]) == (
-        "I'm not sure about that, so I'd rather not guess."
+        "I don't have anything I can point to that answers that, so I won't guess."
     )
 
 
@@ -217,7 +219,9 @@ def test_recalled_memory_can_be_cited_after_it_was_prefetched() -> None:
     said = recall(text, gate(memory=evidence.memory()), "mem-7")
 
     assert said == text
-    assert recall(text, gate(), "mem-7") == ("I'm not sure about that, so I'd rather not guess.")
+    assert recall(text, gate(), "mem-7") == (
+        "I don't have anything I can point to that answers that, so I won't guess."
+    )
 
 
 def test_plain_text_is_gated_like_a_plan_without_citations() -> None:
@@ -317,7 +321,10 @@ def test_a_screen_claim_citing_the_screen_it_reads_is_spoken() -> None:
     text = "Row 42 shows Q3 revenue of 4.2 million."
 
     assert read_screen(text, gate(screens=SCREEN_FACTS)) == text
-    assert read_screen(text, gate()) == "I'm not sure about that, so I'd rather not guess."
+    assert (
+        read_screen(text, gate())
+        == "I don't have anything I can point to that answers that, so I won't guess."
+    )
 
 
 def test_a_screen_number_must_come_from_the_cited_screen() -> None:
@@ -375,3 +382,181 @@ def test_a_rejected_later_claim_is_dropped_whole() -> None:
     assert planned_reply(reply, max_sentences=3, language="en", speech_gate=gate()).text == (
         "The beta launches on 14 October."
     )
+
+
+def self_gate(
+    *,
+    twin_names: tuple[str, ...] = (),
+    owner_names: tuple[str, ...] = (),
+    proactive: bool = False,
+    persona_knowledge: bool = True,
+) -> SpeechGate:
+    source = BookSource(
+        REGISTRY,
+        EVERYTHING,
+        persona_knowledge=persona_knowledge,
+        twin_names=twin_names,
+        owner_names=owner_names,
+    )
+    return SpeechGate(
+        lambda: fact_book(source, heard=TRIGGER, observed="", memory={}, screens={}),
+        proactive=proactive,
+    )
+
+
+def say_self(
+    text: str, speech_gate: SpeechGate, *, act: str = "fact", speaks_as: str | None = None
+) -> str:
+    return spoken(plan_reply(claim(text, act=act, basis="self", speaks_as=speaks_as)), speech_gate)
+
+
+def test_an_identity_claim_on_the_self_basis_is_spoken() -> None:
+    assert "self" in get_args(ClaimBasis)
+    assert say_self("My name is Rani Twin.", self_gate(twin_names=("Rani Twin",))) == (
+        "My name is Rani Twin."
+    )
+    assert say_self("The owner is Rani.", self_gate(owner_names=("Rani",))) == (
+        "The owner is Rani."
+    )
+    assert say_self("I am here and listening.", self_gate(twin_names=("Rani Twin",))) == (
+        "I am here and listening."
+    )
+
+
+def test_a_numbered_name_is_grounded_by_the_self_entries() -> None:
+    assert say_self("I am Fakeyou Twin DI-3.", self_gate(twin_names=("Fakeyou Twin DI-3",))) == (
+        "I am Fakeyou Twin DI-3."
+    )
+    assert (
+        say_self(
+            "I am Fakeyou Twin DI-3.", self_gate(twin_names=("Fakeyou Twin DI-3",)), act="meta"
+        )
+        == "I am Fakeyou Twin DI-3."
+    )
+
+
+def test_an_invented_number_on_the_self_basis_falls_back_without_a_grounding_name() -> None:
+    assert say_self("The launch is on 3 November.", self_gate(twin_names=("Rani Twin",))) == (
+        "I'm not sure about that, so I'd rather not guess."
+    )
+    assert say_self(
+        "I am Fakeyou Twin DI-3 on 7 November.",
+        self_gate(twin_names=("Fakeyou Twin DI-3",)),
+        act="meta",
+    ) == ("I'm not sure about that, so I'd rather not guess.")
+
+
+def test_a_numbered_twin_name_also_grounds_unrelated_self_numbers() -> None:
+    assert (
+        say_self("The launch is on 3 November.", self_gate(twin_names=("Fakeyou Twin DI-3",)))
+        == "The launch is on 3 November."
+    )
+
+
+def test_an_opinion_on_the_self_basis_still_needs_an_owner_position() -> None:
+    assert say_self(
+        "I think we should delay.", self_gate(twin_names=("Rani Twin",)), act="opinion"
+    ) == ("I don't have anything I can point to that answers that, so I won't guess.")
+    assert say_self("What is my name?", self_gate(twin_names=("Rani Twin",)), act="question") == (
+        "I don't have anything I can point to that answers that, so I won't guess."
+    )
+
+
+def test_a_self_claim_in_reporting_voice_falls_back() -> None:
+    assert say_self(
+        "My name is Rani Twin.",
+        self_gate(twin_names=("Rani Twin",)),
+        speaks_as="reporting",
+    ) == ("I'm not sure about that, so I'd rather not guess.")
+
+
+def test_a_self_claim_citing_refs_falls_back() -> None:
+    gate = self_gate(twin_names=("Rani Twin",))
+    cited = spoken(plan_reply(claim("My name is Rani Twin.", "self:name:0", basis="self")), gate)
+    missing = spoken(plan_reply(claim("My name is Rani Twin.", "self:name:9", basis="self")), gate)
+
+    assert cited == "I don't have anything I can point to that answers that, so I won't guess."
+    assert missing == cited
+
+
+def test_a_proactive_self_claim_stays_silent() -> None:
+    assert (
+        say_self("My name is Rani Twin.", self_gate(twin_names=("Rani Twin",), proactive=True))
+        == ""
+    )
+
+
+def test_the_owner_name_on_the_self_basis_speaks_under_brief_only_scope() -> None:
+    assert (
+        say_self(
+            "The owner is Rani.",
+            self_gate(owner_names=("Rani",), persona_knowledge=False),
+        )
+        == "The owner is Rani."
+    )
+
+
+def _proactive_gate(level: ParticipationLevel) -> SpeechGate:
+    registry = source_registry(
+        owner_model={
+            "om-ship": OwnerModelSource(
+                "Ship after the load test passes.", "room_speakable", kind="position"
+            )
+        }
+    )
+    source = BookSource(registry, EVERYTHING, persona_knowledge=True)
+    return SpeechGate(
+        lambda: fact_book(source, heard=TRIGGER, observed="", memory={}),
+        proactive=True,
+        authority_level=level,
+    )
+
+
+def test_a_proactive_owner_view_is_blocked_below_owner_voice() -> None:
+    assert (
+        say(
+            "Ship after the load test passes.",
+            _proactive_gate("contributor"),
+            ["om-ship"],
+            act="opinion",
+        )
+        == ""
+    )
+
+
+def test_a_proactive_owner_view_is_spoken_at_owner_voice() -> None:
+    assert (
+        say(
+            "Ship after the load test passes.",
+            _proactive_gate("owner-voice"),
+            ["om-ship"],
+            act="opinion",
+        )
+        == "Ship after the load test passes."
+    )
+
+
+def test_a_proactive_fact_in_owner_proxy_voice_is_blocked_below_owner_voice() -> None:
+    reply = plan_reply(
+        claim(
+            "Ship after the load test passes.",
+            "om-ship",
+            act="fact",
+            speaks_as="owner_proxy",
+        )
+    )
+
+    assert spoken(reply, _proactive_gate("contributor")) == ""
+
+
+def test_a_proactive_fact_in_reporting_voice_citing_a_stance_is_spoken() -> None:
+    reply = plan_reply(
+        claim(
+            "Ship after the load test passes.",
+            "om-ship",
+            act="fact",
+            speaks_as="reporting",
+        )
+    )
+
+    assert spoken(reply, _proactive_gate("contributor")) == "Ship after the load test passes."

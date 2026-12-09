@@ -1,0 +1,20 @@
+{
+  "greetings": [
+    "hello",
+    "hi",
+    "hey",
+    "hallo",
+    "halo",
+    "hai",
+    "hei",
+    "uh",
+    "um",
+    "eh",
+    "selamat",
+    "pagi",
+    "siang",
+    "sore",
+    "malam"
+  ],
+  "connectors": ["or", "and", "atau", "dan"]
+}

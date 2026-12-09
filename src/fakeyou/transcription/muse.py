@@ -443,7 +443,9 @@ class MuseClient:
             return
         if message.get("final"):
             self._note("stt_final_observed")
-            await self._emit_final(text, ())
+            turn = self._take_turn()
+            labels = tuple(turn.labels) if turn is not None else ()
+            await self._emit_final(text, self._scoped(labels))
             return
         turn = self._turn
         if turn is not None:
@@ -465,12 +467,16 @@ class MuseClient:
         if label not in turn.labels:
             turn.labels.append(label)
 
-    async def _complete_turn(self, message: dict[str, Any]) -> None:
+    def _take_turn(self) -> _Turn | None:
         turn, self._turn = self._turn, None
-        labels: tuple[str, ...] = tuple(turn.labels) if turn is not None else ()
-        text = str(message.get("transcript") or "").strip()
         if turn is not None:
             self._record_turn(turn)
+        return turn
+
+    async def _complete_turn(self, message: dict[str, Any]) -> None:
+        turn = self._take_turn()
+        labels: tuple[str, ...] = tuple(turn.labels) if turn is not None else ()
+        text = str(message.get("transcript") or "").strip()
         if not text:
             self._note("stt_turn_skipped")
             return

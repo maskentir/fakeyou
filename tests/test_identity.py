@@ -15,6 +15,7 @@ DISPLAY_CLAIM_RENDER_READERS = frozenset(
         "debrief/debrief_sources.py",
         "diarization/correction_labels.py",
         "foundation/transcript.py",
+        "worker/consumer.py",
     }
 )
 DISPLAY_CLAIM_TASK_READERS = frozenset({"identity/verify.py"})

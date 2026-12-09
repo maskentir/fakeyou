@@ -25,10 +25,11 @@ SpeechVerdict = Literal[
     "guess_as_fact",
     "speaks_as_mismatch",
     "critic_refused",
+    "level_blocked",
 ]
 ClaimAct = Literal["fact", "opinion", "proposal", "question", "meta"]
 ClaimBasis = Literal[
-    "owner_model", "memory", "brief", "meeting_live", "screen", "inference", "none"
+    "owner_model", "memory", "brief", "meeting_live", "screen", "inference", "none", "self"
 ]
 ClaimCertainty = Literal["stated", "guess"]
 ClaimVoice = Literal["owner_proxy", "twin", "reporting"]
@@ -53,6 +54,7 @@ VOICES: Mapping[ClaimBasis, frozenset[ClaimVoice]] = {
     "meeting_live": frozenset({"reporting", "twin"}),
     "inference": frozenset({"twin"}),
     "none": frozenset({"twin"}),
+    "self": frozenset({"twin"}),
 }
 DISCLOSURE_SHINGLE_WORDS = 6
 SPOKEN_NUMBER_LANGUAGES = ("id", "en")
@@ -101,7 +103,9 @@ class ClaimHeader(BaseModel):
             "recalled memory facts or brief items in refs, and only that kind. meeting_live: "
             "something said in this meeting. screen: what is on the shared screen, with that "
             "screen in refs. inference: your own conclusion. none: nothing outside yourself, "
-            "only for meta."
+            "only for meta. self: who you are (your names, the owner's name as in your profile) "
+            "and this session's own mechanics, citing no refs; the gate grounds its numbers "
+            "against session identity entries."
         )
     )
     refs: tuple[str, ...] = Field(
@@ -122,8 +126,8 @@ class ClaimHeader(BaseModel):
             "Whose voice the claim is in. owner_proxy: the owner's own view on the owner's "
             "behalf, from owner_model or brief. reporting: what a source or someone else said, "
             "attributed to them; memory is always reporting unless the owner said it. twin: you "
-            "as the owner's AI twin, stating a fact or asking, and always for inference and "
-            "none. An opinion or a proposal is the owner's, never the twin's own."
+            "as the owner's AI twin, stating a fact or asking, and always for inference, "
+            "none and self. An opinion or a proposal is the owner's, never the twin's own."
         )
     )
 
@@ -263,15 +267,18 @@ def _grounding(entry: BookEntry) -> str:
 
 
 def check_sentence(sentence: str, claim: ClaimHeader | None, book: FactBook) -> SpeechVerdict:
-    if claim is not None and claim.act == "meta":
+    if claim is not None and claim.act == "meta" and claim.basis != "self":
         return "meta_with_content" if _counts(sentence) else _undisclosed(sentence, book)
     refs = claim.refs if claim is not None else ()
-    grounded = " ".join(
-        [
-            book.heard,
-            *(_grounding(book.entries[fact_id]) for fact_id in refs if fact_id in book.entries),
-        ]
-    )
+    grounded_parts = [
+        book.heard,
+        *(_grounding(book.entries[fact_id]) for fact_id in refs if fact_id in book.entries),
+    ]
+    if claim is not None and claim.basis == "self":
+        grounded_parts.extend(
+            entry.text for entry in book.entries.values() if entry.namespace == "self"
+        )
+    grounded = " ".join(grounded_parts)
     written = numbers_in(grounded)
     spoken = spoken_numbers(grounded)
     if any(

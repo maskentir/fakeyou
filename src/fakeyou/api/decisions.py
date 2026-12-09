@@ -19,7 +19,17 @@ from fakeyou.config.settings import Settings
 from fakeyou.db.jobs import JobQueue
 from fakeyou.debrief.debrief_schema import ItemKind, ItemStatus, SourceKind
 from fakeyou.debrief.decision_answers import AnswerOutputInvalid, AnswerPorts, answer_question
-from fakeyou.debrief.decision_digest import DigestRelation, build_digest
+from fakeyou.debrief.decision_digest import ChangeSource, DigestRelation, build_digest
+from fakeyou.debrief.decision_intelligence import (
+    AgedRecord,
+    IntelligenceRelation,
+    IntelligenceRequest,
+    LinkReview,
+    RecordSection,
+    RelationSection,
+    SidecarCoverage,
+    build_intelligence,
+)
 from fakeyou.debrief.lineage import (
     Direction,
     LineageAccounting,
@@ -80,6 +90,30 @@ class DecisionFilter(BaseModel):
         return RegisterQuery(
             meeting_id=self.meeting_id, twin_id=self.twin_id, kind=self.kind, status=self.status
         )
+
+
+class IntelligenceFilter(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
+
+    since: AwareDatetime | None = None
+    twin_id: _Identifier = None
+    limit: Annotated[int, Field(ge=1, le=100)] = 20
+    needs_owner_cursor: Annotated[str | None, Field(min_length=1, max_length=2048)] = None
+    current_claims_cursor: Annotated[str | None, Field(min_length=1, max_length=2048)] = None
+    unclear_cursor: Annotated[str | None, Field(min_length=1, max_length=2048)] = None
+    changes_cursor: Annotated[str | None, Field(min_length=1, max_length=2048)] = None
+    conflicts_cursor: Annotated[str | None, Field(min_length=1, max_length=2048)] = None
+    pending_review_cursor: Annotated[str | None, Field(min_length=1, max_length=2048)] = None
+
+    def cursors(self) -> dict[str, str | None]:
+        return {
+            "needs_owner": self.needs_owner_cursor,
+            "current_claims": self.current_claims_cursor,
+            "unclear": self.unclear_cursor,
+            "changes": self.changes_cursor,
+            "conflicts": self.conflicts_cursor,
+            "pending_review": self.pending_review_cursor,
+        }
 
 
 class DecisionEvidenceView(BaseModel):
@@ -742,5 +776,253 @@ async def read_decision_digest(
         conflicts=tuple(DigestRelationView.of(relation) for relation in digest.conflicts),
         needs_owner=tuple(DecisionRecordView.of(record) for record in digest.needs_owner),
         pending_review=tuple(DigestRelationView.of(relation) for relation in digest.pending_review),
+        owner_approved=False,
+    )
+
+
+class AgedRecordView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    record_id: str
+    owner_id: str
+    twin_id: str
+    meeting_id: str
+    meeting_created_at: str
+    kind: ItemKind
+    status: ItemStatus
+    text: str
+    assignee_claim: str | None
+    due_text: str | None
+    authority: Literal["meeting_claim"]
+    owner_approved: Literal[False]
+    review_status: Literal["unreviewed"]
+    generated_at: AwareDatetime
+    evidence: tuple[DecisionEvidenceView, ...]
+    age_days: int | None
+    age_bucket: Literal["0_7", "8_30", "31_90", "over_90", "unknown"]
+    may_be_replaced_by_record_ids: tuple[str, ...]
+    may_replace_record_ids: tuple[str, ...]
+
+    @classmethod
+    def of(cls, item: AgedRecord) -> "AgedRecordView":
+        return cls(
+            **DecisionRecordView.of(item.record).model_dump(),
+            age_days=item.age_days,
+            age_bucket=item.age_bucket,
+            may_be_replaced_by_record_ids=item.may_be_replaced_by_record_ids,
+            may_replace_record_ids=item.may_replace_record_ids,
+        )
+
+
+class BucketCountView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    bucket: Literal["0_7", "8_30", "31_90", "over_90", "unknown"]
+    total: int
+
+
+class RecordSectionView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    total: int
+    subtotals: tuple[BucketCountView, ...]
+    items: tuple[AgedRecordView, ...]
+    next_cursor: str | None
+
+    @classmethod
+    def of(cls, section: RecordSection) -> "RecordSectionView":
+        return cls(
+            total=section.total,
+            subtotals=tuple(
+                BucketCountView(bucket=item.bucket, total=item.total) for item in section.subtotals
+            ),
+            items=tuple(AgedRecordView.of(item) for item in section.items),
+            next_cursor=section.next_cursor,
+        )
+
+
+class IntelligenceRelationView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    relationship: Relationship
+    source: ChangeSource
+    review: LinkReview
+    earlier: DecisionRecordView
+    later: DecisionRecordView
+    suggestion_id: str | None
+    sidecar_revision: str | None
+    stored_at: AwareDatetime
+
+    @classmethod
+    def of(cls, relation: IntelligenceRelation) -> "IntelligenceRelationView":
+        return cls(
+            relationship=relation.relationship,
+            source=relation.source,
+            review=relation.review,
+            earlier=DecisionRecordView.of(relation.earlier),
+            later=DecisionRecordView.of(relation.later),
+            suggestion_id=relation.suggestion_id,
+            sidecar_revision=relation.sidecar_revision,
+            stored_at=relation.stored_at,
+        )
+
+
+class RelationSectionView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    total_links: int
+    items: tuple[IntelligenceRelationView, ...]
+    next_cursor: str | None
+
+    @classmethod
+    def of(cls, section: RelationSection) -> "RelationSectionView":
+        return cls(
+            total_links=section.total_links,
+            items=tuple(IntelligenceRelationView.of(item) for item in section.items),
+            next_cursor=section.next_cursor,
+        )
+
+
+class RecordsCoverageView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    meetings: int
+    available: int
+    source_expired: int
+    stale: int
+    missing: int
+    invalid: int
+    unknown_meeting_time: int
+    future_meeting_time: int
+    source_limitations: tuple[str, ...]
+    complete: bool
+
+
+class RelationSidecarView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    meeting_id: str
+    twin_id: str
+    curated: LineageAvailability
+    suggestions: LineageAvailability
+
+    @classmethod
+    def of(cls, coverage: SidecarCoverage) -> "RelationSidecarView":
+        return cls(
+            meeting_id=coverage.meeting_id,
+            twin_id=coverage.twin_id,
+            curated=coverage.curated,
+            suggestions=coverage.suggestions,
+        )
+
+
+class RelationsCoverageView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    meetings: int
+    sidecars: tuple[RelationSidecarView, ...]
+    curated_available: int
+    curated_missing: int
+    curated_invalid: int
+    suggestions_available: int
+    suggestions_missing: int
+    suggestions_invalid: int
+    current: int
+    invalidated: int
+    unresolved: int
+    pending: int
+    accepted: int
+    rejected: int
+    displayed_elsewhere: int
+    lineage_enabled: bool
+    comparison_window_meetings: int
+    comparison_window_records: int
+    status: Literal["partial"]
+
+
+class DecisionIntelligenceView(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    as_of: AwareDatetime
+    since: AwareDatetime
+    needs_owner: RecordSectionView
+    current_claims: RecordSectionView
+    unclear: RecordSectionView
+    changes: RelationSectionView
+    conflicts: RelationSectionView
+    pending_review: RelationSectionView
+    records: RecordsCoverageView
+    relations: RelationsCoverageView
+    owner_approved: Literal[False]
+
+
+@router.get("/intelligence", response_model=DecisionIntelligenceView)
+async def read_decision_intelligence(
+    request: Request,
+    owner: Annotated[OwnerRecords, Depends(owner_records)],
+    filters: Annotated[IntelligenceFilter, Query()],
+) -> DecisionIntelligenceView:
+    end = owner.now
+    start = filters.since or end - timedelta(days=DIGEST_DAYS)
+    narrowed = [
+        scope
+        for scope in owner.scopes
+        if filters.twin_id is None or scope.twin_id == filters.twin_id
+    ]
+    settings: Settings = request.app.state.settings
+    view = await asyncio.to_thread(
+        build_intelligence,
+        narrowed,
+        owner.record_path_for,
+        IntelligenceRequest(
+            since=start,
+            as_of=end,
+            lineage_enabled=settings.lineage.enabled,
+            limit=filters.limit,
+            cursors=filters.cursors(),
+        ),
+    )
+    return DecisionIntelligenceView(
+        as_of=view.as_of,
+        since=view.since,
+        needs_owner=RecordSectionView.of(view.needs_owner),
+        current_claims=RecordSectionView.of(view.current_claims),
+        unclear=RecordSectionView.of(view.unclear),
+        changes=RelationSectionView.of(view.changes),
+        conflicts=RelationSectionView.of(view.conflicts),
+        pending_review=RelationSectionView.of(view.pending_review),
+        records=RecordsCoverageView(
+            meetings=view.records.meetings,
+            available=view.records.available,
+            source_expired=view.records.source_expired,
+            stale=view.records.stale,
+            missing=view.records.missing,
+            invalid=view.records.invalid,
+            unknown_meeting_time=view.records.unknown_meeting_time,
+            future_meeting_time=view.records.future_meeting_time,
+            source_limitations=view.records.source_limitations,
+            complete=view.records.complete,
+        ),
+        relations=RelationsCoverageView(
+            meetings=view.relations.meetings,
+            sidecars=tuple(RelationSidecarView.of(item) for item in view.relations.sidecars),
+            curated_available=view.relations.curated_available,
+            curated_missing=view.relations.curated_missing,
+            curated_invalid=view.relations.curated_invalid,
+            suggestions_available=view.relations.suggestions_available,
+            suggestions_missing=view.relations.suggestions_missing,
+            suggestions_invalid=view.relations.suggestions_invalid,
+            current=view.relations.current,
+            invalidated=view.relations.invalidated,
+            unresolved=view.relations.unresolved,
+            pending=view.relations.pending,
+            accepted=view.relations.accepted,
+            rejected=view.relations.rejected,
+            displayed_elsewhere=view.relations.displayed_elsewhere,
+            lineage_enabled=view.relations.lineage_enabled,
+            comparison_window_meetings=view.relations.comparison_window_meetings,
+            comparison_window_records=view.relations.comparison_window_records,
+            status="partial",
+        ),
         owner_approved=False,
     )

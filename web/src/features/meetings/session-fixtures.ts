@@ -74,6 +74,8 @@ export const DEBRIEF_MISSING: DebriefView = {
   report: null,
   record_available: true,
   writing: false,
+  job_id: null,
+  job_status: null,
 };
 
 export const FORGOTTEN: ForgetView = {
