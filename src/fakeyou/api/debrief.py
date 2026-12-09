@@ -5,10 +5,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Literal, Protocol, cast
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import AwareDatetime, BaseModel, ConfigDict
 
-from fakeyou.api.auth import Principal, require_owner
+from fakeyou.api.auth import OwnerContext, Principal, owner_context, require_owner
 from fakeyou.api.limits import Spender
 from fakeyou.api.overrides import stage_overrides
 from fakeyou.api.schemas import SessionSnapshot
@@ -20,9 +20,14 @@ from fakeyou.config.identifiers import parse_session_id
 from fakeyou.config.settings import Settings
 from fakeyou.db.jobs import JobQueue
 from fakeyou.debrief.chief_of_staff import BriefItem, build_brief
-from fakeyou.debrief.debrief import DebriefStatus, debrief_report_status, read_debrief
+from fakeyou.debrief.debrief import (
+    SERVABLE_DEBRIEF,
+    DebriefStatus,
+    debrief_report_status,
+    read_debrief,
+)
 from fakeyou.debrief.debrief_schema import DebriefReport, DebriefValidationError
-from fakeyou.debrief.register import MeetingScope, records_from_report
+from fakeyou.debrief.register import DebriefAvailability, MeetingScope, meeting_register
 from fakeyou.observability.journal import journal_path
 from fakeyou.observability.report import build_session_report, read_journal_with_corrupt
 from fakeyou.observability.scorecard import score_session
@@ -235,8 +240,11 @@ class BriefCoverageView(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
     meeting_id: str
-    debrief: str
+    twin_id: str
+    meeting_created_at: str
+    debrief: DebriefAvailability
     record_count: int
+    source_limitations: tuple[str, ...]
 
 
 class ChiefOfStaffBriefView(BaseModel):
@@ -290,16 +298,18 @@ async def set_action_item_state(
     if re.fullmatch(r"[0-9a-f]{32}", record_id) is None:
         raise FakeYouError(ErrorCode.API_NOT_FOUND)
     record_path = _record_path(request, snapshot.meeting_id)
-    report = _served_report(record_path)
-    if report is None:
-        raise FakeYouError(ErrorCode.API_NOT_FOUND)
     scope = MeetingScope(
         owner_id=snapshot.owner_id,
         twin_id=snapshot.twin_id,
         meeting_id=snapshot.meeting_id,
         created_at=snapshot.created_at,
     )
-    if record_id not in {record.record_id for record in records_from_report(scope, report)}:
+    coverage, records = meeting_register(scope, record_path)
+    if coverage.debrief not in SERVABLE_DEBRIEF:
+        raise FakeYouError(ErrorCode.API_NOT_FOUND)
+    if not any(
+        record.record_id == record_id and record.kind == "action_item" for record in records
+    ):
         raise FakeYouError(ErrorCode.API_NOT_FOUND)
     entry = await asyncio.to_thread(
         set_lifecycle_state,
@@ -324,11 +334,20 @@ brief_router = APIRouter(tags=["chief-of-staff"])
 @brief_router.get("/v1/twins/{twin_id}/chief-of-staff-brief", response_model=ChiefOfStaffBriefView)
 async def read_chief_of_staff_brief(
     request: Request,
-    principal: _Owner,
     store: _Snapshots,
+    owner: Annotated[OwnerContext, Depends(owner_context)],
     twin_id: str,
-    meeting_id: str | None = None,
+    meeting_id: Annotated[
+        str | None,
+        Query(
+            description=(
+                "Selected upcoming meeting to exclude from the brief; an id with no "
+                "recorded session simply excludes nothing"
+            )
+        ),
+    ] = None,
 ) -> ChiefOfStaffBriefView:
+    await owner.require_twin(twin_id, allow_retired=True)
     scopes = [
         MeetingScope(
             owner_id=snapshot.owner_id,
@@ -336,11 +355,9 @@ async def read_chief_of_staff_brief(
             meeting_id=snapshot.meeting_id,
             created_at=snapshot.created_at,
         )
-        for snapshot in await store.list_for(principal.owner_id)
-        if snapshot.owner_id == principal.owner_id and snapshot.twin_id == twin_id
+        for snapshot in await store.list_for(owner.principal.owner_id)
+        if snapshot.owner_id == owner.principal.owner_id and snapshot.twin_id == twin_id
     ]
-    if not scopes:
-        raise FakeYouError(ErrorCode.API_NOT_FOUND)
     selected = (
         str(parse_session_id(meeting_id, field="meeting_id")) if meeting_id is not None else None
     )
@@ -363,8 +380,11 @@ async def read_chief_of_staff_brief(
         coverage=tuple(
             BriefCoverageView(
                 meeting_id=coverage.scope.meeting_id,
+                twin_id=coverage.scope.twin_id,
+                meeting_created_at=coverage.scope.created_at,
                 debrief=coverage.debrief,
                 record_count=coverage.record_count,
+                source_limitations=coverage.source_limitations,
             )
             for coverage in brief.coverage
         ),

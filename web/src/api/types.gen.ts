@@ -205,7 +205,11 @@ export type BriefCoverageView = {
     /**
      * Debrief
      */
-    debrief: string;
+    debrief: 'available' | 'source_expired' | 'stale' | 'missing' | 'invalid';
+    /**
+     * Meeting Created At
+     */
+    meeting_created_at: string;
     /**
      * Meeting Id
      */
@@ -214,6 +218,14 @@ export type BriefCoverageView = {
      * Record Count
      */
     record_count: number;
+    /**
+     * Source Limitations
+     */
+    source_limitations: Array<string>;
+    /**
+     * Twin Id
+     */
+    twin_id: string;
 };
 
 /**
@@ -4059,6 +4071,8 @@ export type ReadChiefOfStaffBriefData = {
     query?: {
         /**
          * Meeting Id
+         *
+         * Selected upcoming meeting to exclude from the brief; an id with no recorded session simply excludes nothing
          */
         meeting_id?: string | null;
     };

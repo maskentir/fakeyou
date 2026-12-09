@@ -335,7 +335,18 @@
         "additionalProperties": false,
         "properties": {
           "debrief": {
+            "enum": [
+              "available",
+              "source_expired",
+              "stale",
+              "missing",
+              "invalid"
+            ],
             "title": "Debrief",
+            "type": "string"
+          },
+          "meeting_created_at": {
+            "title": "Meeting Created At",
             "type": "string"
           },
           "meeting_id": {
@@ -345,12 +356,26 @@
           "record_count": {
             "title": "Record Count",
             "type": "integer"
+          },
+          "source_limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Limitations",
+            "type": "array"
+          },
+          "twin_id": {
+            "title": "Twin Id",
+            "type": "string"
           }
         },
         "required": [
           "meeting_id",
+          "twin_id",
+          "meeting_created_at",
           "debrief",
-          "record_count"
+          "record_count",
+          "source_limitations"
         ],
         "title": "BriefCoverageView",
         "type": "object"
@@ -7088,6 +7113,7 @@
             }
           },
           {
+            "description": "Selected upcoming meeting to exclude from the brief; an id with no recorded session simply excludes nothing",
             "in": "query",
             "name": "meeting_id",
             "required": false,
@@ -7100,6 +7126,7 @@
                   "type": "null"
                 }
               ],
+              "description": "Selected upcoming meeting to exclude from the brief; an id with no recorded session simply excludes nothing",
               "title": "Meeting Id"
             }
           }

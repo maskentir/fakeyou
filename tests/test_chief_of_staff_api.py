@@ -120,16 +120,22 @@ async def test_action_item_state_post_rejects_foreign_and_unknown_items(
     assert unknown.status_code == 404
 
 
-async def test_brief_for_a_twin_without_sessions_is_not_found(api: MemoryHarness) -> None:
+async def test_brief_for_a_twin_without_sessions_is_empty(api: MemoryHarness) -> None:
     response = await api.get("/v1/twins/demo_twin/chief-of-staff-brief")
+    ghost = await api.get("/v1/twins/ghost-twin/chief-of-staff-brief")
 
-    assert response.status_code == 404
+    assert response.status_code == 200
+    assert response.json()["action_items"] == []
+    assert response.json()["coverage"] == []
+    assert ghost.status_code != 200
+    assert ghost.json()["error"]["code"] == "twin.unknown"
 
 
 def test_lifecycle_roundtrip_and_corruption(tmp_path: Path) -> None:
     record = tmp_path / "m-1" / "record.jsonl"
     record.parent.mkdir(parents=True)
     record.write_text("")
+    (record.parent / "debrief.json").write_text("{}")
 
     entry = set_lifecycle_state(record, "a" * 32, "done", updated_by="demo_owner")
     loaded = read_lifecycle(lifecycle_path(record))
@@ -149,6 +155,7 @@ async def test_forget_purges_the_lifecycle_sidecar(settings: Settings) -> None:
     record = MeetingDir(settings.paths.record_dir, SessionId("m-9")).record
     record.parent.mkdir(parents=True, exist_ok=True)
     record.write_text("")
+    record.with_name("debrief.json").write_text("{}")
     set_lifecycle_state(record, "b" * 32, "done", updated_by="demo_owner")
     assert lifecycle_path(record).exists()
 
@@ -161,3 +168,86 @@ async def test_forget_purges_the_lifecycle_sidecar(settings: Settings) -> None:
     await forget_meeting_files(settings, profile, SessionId("m-9"), MemorySessionStatus())
 
     assert not lifecycle_path(record).exists()
+
+
+async def test_brief_excludes_the_selected_meeting_but_keeps_its_coverage(
+    api: MemoryHarness,
+) -> None:
+    api.seed_session("m-1")
+    _seed_brief(api, "m-1")
+
+    brief = (await api.get("/v1/twins/demo_twin/chief-of-staff-brief?meeting_id=m-1")).json()
+
+    assert brief["meeting_id"] == "m-1"
+    assert brief["action_items"] == []
+    assert brief["decisions"] == []
+    assert brief["coverage"][0]["meeting_id"] == "m-1"
+
+
+async def test_brief_surfaces_a_corrupt_lifecycle_sidecar_and_defaults_open(
+    api: MemoryHarness,
+) -> None:
+    api.seed_session("m-1")
+    _seed_brief(api, "m-1")
+    record = MeetingDir(api.settings.paths.record_dir, SessionId("m-1")).record
+    lifecycle_path(record).write_text("{corrupt")
+
+    brief = (await api.get("/v1/twins/demo_twin/chief-of-staff-brief")).json()
+
+    assert brief["corrupt_meetings"] == ["m-1"]
+    assert {row["text"] for row in brief["action_items"]} == {
+        "Send the checklist to the vendor.",
+        "Confirm the deadline with the owner.",
+    }
+
+
+async def test_brief_shows_missing_coverage_for_a_meeting_without_a_debrief(
+    api: MemoryHarness,
+) -> None:
+    api.seed_session("m-1")
+    _seed_brief(api, "m-1")
+    api.seed_session("m-2")
+    _seed_record(api, "m-2")
+
+    brief = (await api.get("/v1/twins/demo_twin/chief-of-staff-brief")).json()
+    by_meeting = {row["meeting_id"]: row for row in brief["coverage"]}
+
+    assert by_meeting["m-2"]["debrief"] == "missing"
+    assert by_meeting["m-2"]["record_count"] == 0
+
+
+async def test_post_state_rejects_non_action_items_and_stale_reports(
+    api: MemoryHarness,
+) -> None:
+    api.seed_session("m-1")
+    ids = _seed_brief(api, "m-1")
+
+    kind_rejected = await api.post(
+        f"/v1/sessions/m-1/action-items/{ids['The owner must decide the deadline.']}/state",
+        json={"state": "done"},
+    )
+    assert kind_rejected.status_code == 404
+
+    record = MeetingDir(api.settings.paths.record_dir, SessionId("m-1")).record
+    with record.open("a", encoding="utf-8") as handle:
+        handle.write(record.read_text().splitlines()[-1] + "\n-extra\n")
+    stale = await api.post(
+        f"/v1/sessions/m-1/action-items/{ids['Send the checklist to the vendor.']}/state",
+        json={"state": "done"},
+    )
+    assert stale.status_code == 404
+
+
+async def test_a_done_item_can_be_reopened(api: MemoryHarness) -> None:
+    api.seed_session("m-1")
+    ids = _seed_brief(api, "m-1")
+    target = ids["Send the checklist to the vendor."]
+
+    await api.post(f"/v1/sessions/m-1/action-items/{target}/state", json={"state": "done"})
+    reopened = await api.post(
+        f"/v1/sessions/m-1/action-items/{target}/state", json={"state": "open"}
+    )
+    brief = (await api.get("/v1/twins/demo_twin/chief-of-staff-brief")).json()
+
+    assert reopened.status_code == 200
+    assert "Send the checklist to the vendor." in {row["text"] for row in brief["action_items"]}

@@ -54,6 +54,8 @@ def set_lifecycle_state(
 ) -> LifecycleEntry:
     path = lifecycle_path(record_path)
     with record_lock(record_path, purpose="debrief"):
+        if not MeetingDir.from_record_path(record_path).debrief_json.exists():
+            raise FakeYouError(ErrorCode.API_NOT_FOUND)
         current = read_lifecycle(path)
         entry = LifecycleEntry(
             state=state,

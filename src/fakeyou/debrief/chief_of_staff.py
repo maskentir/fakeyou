@@ -2,7 +2,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from fakeyou.catalog.errors import FakeYouError
+from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.debrief.register import (
     DecisionRecord,
     MeetingCoverage,
@@ -42,7 +42,9 @@ class _LifecycleLoader:
         if meeting_id not in self._cache:
             try:
                 self._cache[meeting_id] = self._for(meeting_id)
-            except FakeYouError:
+            except FakeYouError as error:
+                if error.code is not ErrorCode.DEBRIEF_ACTION_LIFECYCLE_CORRUPT:
+                    raise
                 self.corrupt.append(meeting_id)
                 self._cache[meeting_id] = {}
         return self._cache[meeting_id]
@@ -84,6 +86,8 @@ def build_brief(
 ) -> ChiefOfStaffBrief:
     register = build_register(scopes, record_path_for, RegisterQuery(twin_id=twin_id))
     loader = _LifecycleLoader(lifecycle_for)
+    for coverage in register.meetings:
+        loader.states_for(coverage.scope.meeting_id)
     action_items, decisions, open_questions = _partition(
         register.records, meeting_id=meeting_id, states_for=loader.states_for
     )
