@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { BriefEvidenceView, BriefItemView, ChiefOfStaffBriefView } from "@/api/types.gen";
 import { json, renderInRouter, stubApi } from "@/test-support";
@@ -87,13 +87,17 @@ describe("ChiefOfStaffBrief", () => {
     renderInRouter(<ChiefOfStaffBrief twinId="twin-1" />);
 
     expect(await screen.findByText("Send the checklist to the vendor.")).toBeTruthy();
+    expect(screen.getAllByText(/the deadline is Friday/).length).toBe(2);
     expect(screen.getByText("The owner must decide the deadline.")).toBeTruthy();
     expect(screen.getByText(/No usable debrief for meeting m-2/)).toBeTruthy();
     expect(screen.getByText(/couldn't be read for m-3/)).toBeTruthy();
 
     fireEvent.click(await screen.findByRole("button", { name: "Mark done" }));
 
-    expect(await screen.findByText(/couldn't be read for m-3/)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText("Send the checklist to the vendor.")).toBeNull());
+    expect(exchanges.filter((exchange) => exchange.method === "GET").length).toBeGreaterThanOrEqual(
+      2,
+    );
     expect(exchanges).toContainEqual(
       expect.objectContaining({
         method: "POST",
@@ -114,7 +118,7 @@ describe("ChiefOfStaffBrief", () => {
       outcome: null,
       skipped: false,
     };
-    stubApi(({ path }) => {
+    const exchanges = stubApi(({ path }) => {
       if (path.includes("chief-of-staff-brief")) {
         return json(briefWith([OPEN_ITEM]));
       }
@@ -123,8 +127,16 @@ describe("ChiefOfStaffBrief", () => {
 
     renderInRouter(<MeetingList ready twinId="twin-1" />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Brief" }));
+    const briefButton = await screen.findByRole("button", { name: "Brief" });
+    fireEvent.click(briefButton);
 
     expect(await screen.findByText("Send the checklist to the vendor.")).toBeTruthy();
+    expect(briefButton.getAttribute("aria-expanded")).toBe("true");
+    expect(
+      exchanges.find((exchange) => exchange.path.includes("chief-of-staff-brief"))?.query,
+    ).toEqual({ meeting_id: "m-next" });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Hide brief" }));
+    await waitFor(() => expect(screen.queryByText("Send the checklist to the vendor.")).toBeNull());
   });
 });

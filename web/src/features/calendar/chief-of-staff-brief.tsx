@@ -35,7 +35,7 @@ export function ChiefOfStaffBrief({ twinId, meetingId }: { twinId: string; meeti
   const toggle = (item: BriefItemView) =>
     setState.mutate({
       path: { meeting_id: item.meeting_id, record_id: item.record_id },
-      body: { state: item.lifecycle_state === "done" ? "open" : "done" },
+      body: { state: "done" },
     });
   const sections = [
     { title: "Action items", items: data.action_items, toggleable: true },
@@ -111,7 +111,7 @@ function BriefItemRow({
         <StatusPill status={item.status} />
         {canToggle ? (
           <Button size="sm" variant="outline" disabled={toggling} onClick={onToggle}>
-            {item.lifecycle_state === "done" ? "Reopen" : "Mark done"}
+            Mark done
           </Button>
         ) : null}
       </div>
