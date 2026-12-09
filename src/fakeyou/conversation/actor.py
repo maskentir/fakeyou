@@ -60,6 +60,7 @@ from fakeyou.conversation.turn_queue import (
 from fakeyou.conversation.turn_recovery import RecoveryOptions, TurnRecovery
 from fakeyou.foundation.clock import monotonic
 from fakeyou.foundation.participation import (
+    PROACTIVE_LEVELS,
     ParticipationContext,
     ParticipationLevel,
     is_vocative,
@@ -552,6 +553,7 @@ class FloorActor:
 
     def configure_participation_level(self, level: ParticipationLevel) -> None:
         self._participation_level = level
+        self._silent_observer = level == "observer"
 
     def _prepare_cues(self) -> None:
         session = self._session
@@ -720,6 +722,15 @@ class FloorActor:
             turn = self._next_deferred(channel)
             if turn is None:
                 break
+            if self._silent_observer:
+                self._journal.record(
+                    "speech_blocked",
+                    source="agent",
+                    transcript_id=turn.event.id,
+                    authority_level="observer",
+                    reason="level",
+                )
+                continue
             sentences_before = self._sentences_spoken
             delivered = await run_deferred_turn(self, self._speech, turn)
             if (
@@ -959,7 +970,14 @@ class FloorActor:
     def receive_attention(self, event: TranscriptEvent, *, channel: ReplyChannel) -> bool:
         if not event.text.strip():
             return False
-        if self._silent_observer:
+        if self._silent_observer or self._participation_level not in PROACTIVE_LEVELS:
+            self._journal.record(
+                "speech_blocked",
+                source="agent",
+                transcript_id=event.id,
+                authority_level=self._participation_level,
+                reason="level",
+            )
             return False
         if event.text == self._last_attention:
             return False

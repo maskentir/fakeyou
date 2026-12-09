@@ -85,8 +85,9 @@ named here so the implementation cannot drift: a deterministic level filter
 at the plan gate. Proactive claims at `contributor` whose act is
 opinion/proposal (speaking as the owner) are blocked as out-of-scope for
 the level; the same claims pass at `owner-voice`. Factual claims citing
-stance-kind entries as evidence are not owner views and remain allowed at
-`contributor`. Reactive (addressed) owner
+stance-kind entries as evidence in twin/reporting voice are not owner views
+and remain allowed at `contributor`; the same claim in owner-proxy voice is
+an owner view and is blocked below `owner-voice`. Reactive (addressed) owner
 views are unaffected at every level above `observer`.
 
 ### Escalation and kill-switch
@@ -114,7 +115,9 @@ neither verified nor critic rows); level blocks journal
 spoken turns by authority path (addressed / proactive-cited / owner-voice /
 blocked-by-level) across both event families, so a C-5 report at a
 non-default level can show zero out-of-scope utterances from the journal
-alone. The implementation test that fails when the field is absent must target
+alone. `authority_level` records the session ceiling, not the per-turn
+path; the path remains distinguishable via decision source/reason and the
+lane events above. The implementation test that fails when the field is absent must target
 `contribution_verified` for the proactive lane, not only `policy_decided`.
 
 ## Acceptance criteria for the implementation

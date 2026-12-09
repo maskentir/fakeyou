@@ -1547,6 +1547,7 @@ async def _deliver_chat(
             transcript_id=event.id,
             state=sent.state,
             chars=len(text),
+            authority_level=str(getattr(runtime, "participation_level", "addressed")),
         )
     if sent is not None and not sent.not_done:
         await _leave(runtime, planned)

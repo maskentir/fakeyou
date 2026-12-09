@@ -101,24 +101,89 @@ def _attention_event() -> TranscriptEvent:
     )
 
 
-async def test_an_addressed_level_demotes_attention_to_the_direct_path() -> None:
+async def test_an_addressed_level_blocks_attention_without_calling_the_agent() -> None:
     agent = _PlainAgent()
-    responder = MeetingResponder(cast(Any, agent), NoHistory(), participation_level="addressed")
-
-    chunk = await responder.respond([_attention_event()], lambda: None)
-
-    assert chunk.text == "I am here."
-    assert agent.calls == 1
-
-
-async def test_a_contributor_level_without_a_contributor_drops_the_gated_turn() -> None:
-    agent = _PlainAgent()
-    responder = MeetingResponder(cast(Any, agent), NoHistory(), participation_level="contributor")
+    journal = RecordingJournal()
+    responder = MeetingResponder(
+        cast(Any, agent), NoHistory(), journal=journal, participation_level="addressed"
+    )
 
     chunk = await responder.respond([_attention_event()], lambda: None)
 
     assert chunk.text == ""
-    assert agent.calls == 1
+    assert agent.calls == 0
+    blocked = journal.events("speech_blocked")
+    assert len(blocked) == 1
+    assert blocked[0]["authority_level"] == "addressed"
+
+
+async def test_a_contributor_gated_turn_speaks_through_the_regular_agent() -> None:
+    from fakeyou.conversation.contribution import OwnerModelSource, source_registry
+    from fakeyou.conversation.speech_book import BookSource
+    from tests._conversation_support import claim, plan_reply
+    from tests.test_critic import _Agent, _Critic, _verdict
+
+    journal = RecordingJournal()
+    critic = _Critic(_verdict())
+    plan = plan_reply(claim("The launch is on 14 October.", "om-beta", speaks_as="twin"))
+    responder = MeetingResponder(
+        cast(Any, _Agent(plan)),
+        NoHistory(),
+        journal=journal,
+        book_source=BookSource(
+            registry=source_registry(
+                owner_model={
+                    "om-beta": OwnerModelSource(
+                        "The Orchid beta launch is planned for 14 October 2026",
+                        "room_speakable",
+                    )
+                }
+            )
+        ),
+        critic=cast(Any, critic),
+        participation_level="contributor",
+    )
+
+    chunk = await responder.respond([_attention_event()], lambda: None)
+
+    assert chunk.text == "The launch is on 14 October."
+    assert len(critic.calls) == 1
+    assert journal.events("contribution_verified")[0]["authority_level"] == "contributor"
+
+
+async def test_a_contributor_level_blocks_an_owner_view_before_the_critic() -> None:
+    from fakeyou.conversation.contribution import OwnerModelSource, source_registry
+    from fakeyou.conversation.speech_book import BookSource
+    from tests._conversation_support import claim, plan_reply
+    from tests.test_critic import _Agent, _Critic, _verdict
+
+    journal = RecordingJournal()
+    critic = _Critic(_verdict())
+    plan = plan_reply(claim("Ship after the load test passes.", "om-ship", act="opinion"))
+    responder = MeetingResponder(
+        cast(Any, _Agent(plan)),
+        NoHistory(),
+        journal=journal,
+        book_source=BookSource(
+            registry=source_registry(
+                owner_model={
+                    "om-ship": OwnerModelSource(
+                        "Ship after the load test passes.", "room_speakable", kind="position"
+                    )
+                }
+            )
+        ),
+        critic=cast(Any, critic),
+        participation_level="contributor",
+    )
+
+    chunk = await responder.respond([_attention_event()], lambda: None)
+
+    assert chunk.text == ""
+    assert critic.calls == []
+    rejected = journal.events("speech_rejected")
+    assert rejected[0]["reason"] == "level_blocked"
+    assert rejected[0]["authority_level"] == "contributor"
 
 
 async def test_an_observer_responder_never_calls_the_agent() -> None:
@@ -189,3 +254,38 @@ async def test_policy_decided_carries_the_authority_level() -> None:
     )
 
     assert journal.events("policy_decided")[0]["authority_level"] == "owner-voice"
+
+
+async def test_an_observer_configured_after_construction_drops_finals() -> None:
+    journal = FakeJournal()
+    actor = FloorActor(
+        build_turn_graph(),
+        ActorWiring(
+            journal=journal,
+            responder=OneSentenceResponder(),
+            ingress=IngressOptions(addressing_names=("Twin",)),
+        ),
+    )
+    actor.configure_participation_level("observer")
+
+    decision = await actor.handle_final(final_event("f9", "Twin, are you there?"))
+
+    assert decision is None
+    assert "speech_blocked" in journal.names
+
+
+async def test_an_addressed_actor_blocks_attention_before_queueing() -> None:
+    journal = FakeJournal()
+    actor = FloorActor(
+        build_turn_graph(),
+        ActorWiring(
+            journal=journal,
+            responder=OneSentenceResponder(),
+            ingress=IngressOptions(addressing_names=("Twin",)),
+        ),
+    )
+
+    accepted = actor.receive_attention(_attention_event(), channel="voice")
+
+    assert accepted is False
+    assert "speech_blocked" in journal.names

@@ -41,6 +41,7 @@ from fakeyou.conversation.reply_planner import (
     SpeechPiece,
     SpokenChunk,
     TurnLanguage,
+    owner_view_blocked,
 )
 from fakeyou.conversation.sentence_stream import SentenceStream
 from fakeyou.conversation.speech_book import BookSource, TurnEvidence, fact_book
@@ -385,6 +386,7 @@ class ClaimReview:
                     {**claim.header.model_dump(mode="json"), "say": claim.say} for claim in claims
                 ],
                 refused=reason is not None,
+                authority_level=self.gate.authority_level,
                 reason=reason,
                 duration_ms=elapsed_ms,
                 verdict=verdict.model_dump(mode="json") if verdict is not None else None,
@@ -808,6 +810,16 @@ class MeetingResponder:
     def _attention_active(self, events: Sequence[TranscriptEvent]) -> bool:
         return self.participation_level in PROACTIVE_LEVELS and self._is_attention(events)
 
+    def _block_attention(self, events: Sequence[TranscriptEvent]) -> None:
+        if self.journal is not None:
+            self.journal.record(
+                "speech_blocked",
+                source="agent",
+                transcript_id=events[-1].id if events else None,
+                authority_level=self.participation_level,
+                reason="level",
+            )
+
     def _agent_for(self, events: Sequence[TranscriptEvent]) -> MeetingAgent:
         if self.contributor is not None and self._attention_active(events):
             return self.contributor
@@ -887,6 +899,9 @@ class MeetingResponder:
     ) -> SpokenChunk:
         if self.participation_level == "observer":
             return SpokenChunk(text="", language=self.language)
+        if self._is_attention(events) and self.participation_level not in PROACTIVE_LEVELS:
+            self._block_attention(events)
+            return SpokenChunk(text="", language=self.language)
         trace = self._trace(events, on_tool_start)
         reply = await invoke_reply(
             self._agent_for(events),
@@ -940,6 +955,23 @@ class MeetingResponder:
         if not claims:
             planner.speak_pieces(pieces)
             return empty
+        gate = trace.speech_gate
+        blocked_claim = (
+            owner_view_blocked([claim.header for claim in claims], gate)
+            if gate is not None
+            else None
+        )
+        if blocked_claim is not None:
+            _record_speech_rejected(
+                trace,
+                "level_blocked",
+                blocked_claim,
+                next(
+                    (claim.say for claim in claims if claim.header == blocked_claim),
+                    None,
+                ),
+            )
+            return empty
         review = trace.review
         if review is None:
             return self._dropped(empty, trace, "critic_unavailable")
@@ -986,6 +1018,9 @@ class MeetingResponder:
         effects: HeldEffects | None = None,
     ) -> AsyncIterator[SpokenChunk]:
         if self.participation_level == "observer":
+            return self._silent_stream()
+        if self._is_attention(events) and self.participation_level not in PROACTIVE_LEVELS:
+            self._block_attention(events)
             return self._silent_stream()
         if self._attention_active(events):
             return self._stream_gated(events, on_tool_start)

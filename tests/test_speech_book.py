@@ -534,3 +534,29 @@ def test_a_proactive_owner_view_is_spoken_at_owner_voice() -> None:
         )
         == "Ship after the load test passes."
     )
+
+
+def test_a_proactive_fact_in_owner_proxy_voice_is_blocked_below_owner_voice() -> None:
+    reply = plan_reply(
+        claim(
+            "Ship after the load test passes.",
+            "om-ship",
+            act="fact",
+            speaks_as="owner_proxy",
+        )
+    )
+
+    assert spoken(reply, _proactive_gate("contributor")) == ""
+
+
+def test_a_proactive_fact_in_reporting_voice_citing_a_stance_is_spoken() -> None:
+    reply = plan_reply(
+        claim(
+            "Ship after the load test passes.",
+            "om-ship",
+            act="fact",
+            speaks_as="reporting",
+        )
+    )
+
+    assert spoken(reply, _proactive_gate("contributor")) == "Ship after the load test passes."
