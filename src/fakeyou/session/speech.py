@@ -266,9 +266,71 @@ def _grounding(entry: BookEntry) -> str:
     return " ".join([entry.text, *(spoken_time_numbers(moment) for moment in entry.times)])
 
 
+_SELF_STOPWORDS = frozenset(
+    {
+        "the",
+        "is",
+        "on",
+        "a",
+        "an",
+        "your",
+        "you",
+        "are",
+        "to",
+        "of",
+        "in",
+        "one",
+        "names",
+        "name",
+        "s",
+        "this",
+        "meeting",
+    }
+)
+
+
+_SELF_REFERENCE_TOKENS = frozenset(
+    {
+        "i",
+        "me",
+        "my",
+        "mine",
+        "we",
+        "us",
+        "our",
+        "here",
+        "present",
+        "listening",
+        "joined",
+        "attending",
+    }
+)
+
+
+def _self_referential(sentence: str, book: FactBook) -> bool:
+    words = set(_words(sentence))
+    if words & _SELF_REFERENCE_TOKENS:
+        return True
+    self_tokens = {
+        token
+        for entry in book.entries.values()
+        if entry.namespace == "self"
+        for token in _words(entry.text)
+        if not token.isdigit() and token not in _SELF_STOPWORDS
+    }
+    return bool(words & self_tokens)
+
+
 def check_sentence(sentence: str, claim: ClaimHeader | None, book: FactBook) -> SpeechVerdict:
     if claim is not None and claim.act == "meta" and claim.basis != "self":
         return "meta_with_content" if _counts(sentence) else _undisclosed(sentence, book)
+    if (
+        claim is not None
+        and claim.basis == "self"
+        and claim.act == "fact"
+        and not _self_referential(sentence, book)
+    ):
+        return "unbased_claim"
     refs = claim.refs if claim is not None else ()
     grounded_parts = [
         book.heard,

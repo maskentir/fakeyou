@@ -437,7 +437,7 @@ def test_a_numbered_name_is_grounded_by_the_self_entries() -> None:
 
 def test_an_invented_number_on_the_self_basis_falls_back_without_a_grounding_name() -> None:
     assert say_self("The launch is on 3 November.", self_gate(twin_names=("Rani Twin",))) == (
-        "I'm not sure about that, so I'd rather not guess."
+        "I don't have anything I can point to that answers that, so I won't guess."
     )
     assert say_self(
         "I am Fakeyou Twin DI-3 on 7 November.",
@@ -446,10 +446,48 @@ def test_an_invented_number_on_the_self_basis_falls_back_without_a_grounding_nam
     ) == ("I'm not sure about that, so I'd rather not guess.")
 
 
-def test_a_numbered_twin_name_also_grounds_unrelated_self_numbers() -> None:
+def test_a_numbered_twin_name_no_longer_grounds_an_external_self_claim() -> None:
+    assert say_self(
+        "The launch is on 3 November.", self_gate(twin_names=("Fakeyou Twin DI-3",))
+    ) == ("I don't have anything I can point to that answers that, so I won't guess.")
+
+
+def test_a_third_person_confirmation_on_the_self_basis_falls_back() -> None:
+    assert say_self(
+        "The launch is confirmed to be on Friday.",
+        self_gate(twin_names=("Fakeyou Twin",)),
+    ) == ("I don't have anything I can point to that answers that, so I won't guess.")
+    assert say_self(
+        "It's confirmed for Friday.",
+        self_gate(twin_names=("Fakeyou Twin",)),
+    ) == ("I don't have anything I can point to that answers that, so I won't guess.")
+    assert say_self(
+        "The launch's date is Friday.",
+        self_gate(twin_names=("Fakeyou Twin",)),
+    ) == ("I don't have anything I can point to that answers that, so I won't guess.")
+    assert say_self(
+        "This meeting confirms the launch is on Friday.",
+        self_gate(twin_names=("Fakeyou Twin",)),
+    ) == ("I don't have anything I can point to that answers that, so I won't guess.")
+
+
+def test_a_name_reference_on_the_self_basis_is_spoken() -> None:
     assert (
-        say_self("The launch is on 3 November.", self_gate(twin_names=("Fakeyou Twin DI-3",)))
-        == "The launch is on 3 November."
+        say_self(
+            "Fakeyou Twin is present in this meeting.",
+            self_gate(twin_names=("Fakeyou Twin",)),
+        )
+        == "Fakeyou Twin is present in this meeting."
+    )
+
+
+def test_a_first_person_confirmation_remains_a_known_limitation() -> None:
+    assert (
+        say_self(
+            "I confirm the launch is on 3 November.",
+            self_gate(twin_names=("Fakeyou Twin DI-3",)),
+        )
+        == "I confirm the launch is on 3 November."
     )
 
 
