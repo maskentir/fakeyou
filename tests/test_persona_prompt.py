@@ -222,7 +222,7 @@ def test_build_persona_lists_vocabulary_in_the_profile_json() -> None:
 def test_speech_keywords_start_with_the_twin_name_without_duplicates() -> None:
     loaded = profile(vocabulary=["Orchid", "Rani Twin", "Budi"])
 
-    assert speech_keywords(loaded, "Rani Twin") == (
+    assert speech_keywords(loaded, ("Rani Twin",)) == (
         "Rani Twin",
         "Orchid",
         "Budi",
@@ -230,10 +230,18 @@ def test_speech_keywords_start_with_the_twin_name_without_duplicates() -> None:
     )
 
 
+def test_speech_keywords_carry_every_name_the_twin_answers_to() -> None:
+    loaded = profile(vocabulary=["Orchid"])
+
+    keywords = speech_keywords(loaded, ("Fakeyou Twin DI-3", "Rani Twin", ""))
+
+    assert keywords[:2] == ("Fakeyou Twin DI-3", "Rani Twin")
+
+
 def test_speech_keywords_append_english_numbers_for_english_profiles() -> None:
     loaded = profile(language="en", vocabulary=["Orchid"])
 
-    assert speech_keywords(loaded, "Rani Twin") == (
+    assert speech_keywords(loaded, ("Rani Twin",)) == (
         "Rani Twin",
         "Orchid",
         *number_keywords("en"),

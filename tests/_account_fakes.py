@@ -160,8 +160,26 @@ class MemoryAccounts:
             self.sessions.stop_retired_twin(account_id, twin_id, at)
         return retired
 
-    async def issue_token(self, account_id: str, name: str, at: datetime) -> tuple[ApiToken, str]:
+    async def issue_token(
+        self, account_id: str, name: str, at: datetime, *, authorized_by: str | None = None
+    ) -> tuple[ApiToken, str]:
+        if authorized_by is not None and not self._live_credential(account_id, authorized_by, at):
+            raise FakeYouError(ErrorCode.API_UNAUTHORIZED)
         return self.install_token(account_id, name, fresh_secret(TOKEN_PREFIX), at)
+
+    def _live_credential(self, account_id: str, digest: str, at: datetime) -> bool:
+        token_live = any(
+            stored == digest and token.account_id == account_id and token.revoked_at is None
+            for token, stored in self._tokens.values()
+        )
+        session = self._sessions.get(digest)
+        session_live = (
+            session is not None
+            and session[0] == account_id
+            and session[2] is None
+            and session[1] > at
+        )
+        return token_live or session_live
 
     def install_token(
         self, account_id: str, name: str, secret: str, at: datetime

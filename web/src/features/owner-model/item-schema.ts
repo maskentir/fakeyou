@@ -7,13 +7,19 @@ export const itemSchema = z.object({
     .string()
     .trim()
     .min(1, "Name the topic.")
-    .max(120, "Keep the topic under 120 characters."),
+    .max(120, "Keep the topic under 120 characters.")
+    .refine((value) => !value.includes("\0"), "Remove the control character first."),
   statement: z
     .string()
     .trim()
     .min(1, "Write what the twin may stand behind.")
-    .max(2000, "Keep it under 2000 characters."),
-  reason: z.string().trim().max(2000, "Keep the reason under 2000 characters."),
+    .max(2000, "Keep it under 2000 characters.")
+    .refine((value) => !value.includes("\0"), "Remove the control character first."),
+  reason: z
+    .string()
+    .trim()
+    .max(2000, "Keep the reason under 2000 characters.")
+    .refine((value) => !value.includes("\0"), "Remove the control character first."),
   confidence: z.enum(["firm", "leaning"]),
   ownerOnly: z.boolean(),
   validAt: z.string().refine((value) => value === "" || new Date(value).getTime() <= Date.now(), {
