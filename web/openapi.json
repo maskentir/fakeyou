@@ -508,6 +508,16 @@
           "quote": {
             "title": "Quote",
             "type": "string"
+          },
+          "source_kind": {
+            "enum": [
+              "participant",
+              "twin",
+              "screen",
+              "chat"
+            ],
+            "title": "Source Kind",
+            "type": "string"
           }
         },
         "required": [
@@ -515,6 +525,7 @@
           "quote",
           "participant_id",
           "attribution",
+          "source_kind",
           "at"
         ],
         "title": "BriefEvidenceView",
@@ -575,12 +586,23 @@
             "type": "array"
           },
           "kind": {
+            "enum": [
+              "decision_claim",
+              "proposal",
+              "action_item",
+              "open_question",
+              "owner_decision"
+            ],
             "title": "Kind",
             "type": "string"
           },
           "lifecycle_state": {
             "anyOf": [
               {
+                "enum": [
+                  "open",
+                  "done"
+                ],
                 "type": "string"
               },
               {
@@ -598,6 +620,12 @@
             "type": "string"
           },
           "status": {
+            "enum": [
+              "stated",
+              "proposed",
+              "needs_owner",
+              "uncertain"
+            ],
             "title": "Status",
             "type": "string"
           },
