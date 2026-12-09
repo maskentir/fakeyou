@@ -10,7 +10,7 @@ from fakeyou.debrief.register import (
     RegisterQuery,
     build_register,
 )
-from fakeyou.persistence.action_lifecycle import LifecycleEntry
+from fakeyou.persistence.action_lifecycle import LifecycleEntry, LifecycleState
 
 UNRESOLVED_STATUSES = frozenset({"needs_owner", "uncertain"})
 
@@ -18,7 +18,7 @@ UNRESOLVED_STATUSES = frozenset({"needs_owner", "uncertain"})
 @dataclass(frozen=True, slots=True)
 class BriefItem:
     record: DecisionRecord
-    lifecycle_state: str | None = None
+    lifecycle_state: LifecycleState | None = None
 
 
 @dataclass(frozen=True, slots=True)

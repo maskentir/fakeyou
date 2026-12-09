@@ -298,6 +298,10 @@ export type BriefEvidenceView = {
      * Quote
      */
     quote: string;
+    /**
+     * Source Kind
+     */
+    source_kind: 'participant' | 'twin' | 'screen' | 'chat';
 };
 
 /**
@@ -333,11 +337,11 @@ export type BriefItemView = {
     /**
      * Kind
      */
-    kind: string;
+    kind: 'decision_claim' | 'proposal' | 'action_item' | 'open_question' | 'owner_decision';
     /**
      * Lifecycle State
      */
-    lifecycle_state: string | null;
+    lifecycle_state: 'open' | 'done' | null;
     /**
      * Meeting Id
      */
@@ -349,7 +353,7 @@ export type BriefItemView = {
     /**
      * Status
      */
-    status: string;
+    status: 'stated' | 'proposed' | 'needs_owner' | 'uncertain';
     /**
      * Text
      */

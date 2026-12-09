@@ -26,7 +26,13 @@ from fakeyou.debrief.debrief import (
     debrief_report_status,
     read_debrief,
 )
-from fakeyou.debrief.debrief_schema import DebriefReport, DebriefValidationError
+from fakeyou.debrief.debrief_schema import (
+    DebriefReport,
+    DebriefValidationError,
+    ItemKind,
+    ItemStatus,
+    SourceKind,
+)
 from fakeyou.debrief.register import DebriefAvailability, MeetingScope, meeting_register
 from fakeyou.observability.journal import journal_path
 from fakeyou.observability.report import build_session_report, read_journal_with_corrupt
@@ -219,6 +225,7 @@ class BriefEvidenceView(BaseModel):
     quote: str
     participant_id: str
     attribution: str
+    source_kind: SourceKind
     at: AwareDatetime
 
 
@@ -227,12 +234,12 @@ class BriefItemView(BaseModel):
 
     record_id: str
     meeting_id: str
-    kind: str
-    status: str
+    kind: ItemKind
+    status: ItemStatus
     text: str
     assignee_claim: str | None
     due_text: str | None
-    lifecycle_state: str | None
+    lifecycle_state: LifecycleState | None
     evidence: tuple[BriefEvidenceView, ...]
 
 
@@ -281,6 +288,7 @@ def _brief_item_view(item: BriefItem) -> BriefItemView:
                 quote=evidence.quote,
                 participant_id=evidence.participant_id,
                 attribution=evidence.attribution,
+                source_kind=evidence.source_kind,
                 at=evidence.at,
             )
             for evidence in record.evidence

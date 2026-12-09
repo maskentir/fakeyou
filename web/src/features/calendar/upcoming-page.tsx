@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
+import { useState } from "react";
 import {
   listCalendarMeetingsOptions,
   listCalendarMeetingsQueryKey,
@@ -15,6 +16,7 @@ import { useJoinProfile } from "@/features/setup/join-profile-form";
 import { asApiError } from "@/lib/api-error";
 import { RECONNECT_CALENDAR_PATH } from "@/lib/paths";
 import { useCalendar } from "./calendar-queries";
+import { ChiefOfStaffBrief } from "./chief-of-staff-brief";
 import { byDay, dayLabel, meetingStatus, type Tone, timeRange } from "./meeting-status";
 
 const TONES: Record<Tone, string> = {
@@ -76,7 +78,7 @@ function Agenda({ calendar }: { calendar: CalendarView }) {
   return (
     <div className="space-y-8">
       <CalendarStrip calendar={calendar} twinName={twin?.display_name} ready={ready} />
-      <MeetingList ready={ready} />
+      <MeetingList ready={ready} twinId={calendar.twin_id ?? undefined} />
     </div>
   );
 }
@@ -136,8 +138,9 @@ export function CalendarStrip({
   );
 }
 
-export function MeetingList({ ready }: { ready: boolean }) {
+export function MeetingList({ ready, twinId }: { ready: boolean; twinId?: string }) {
   const meetings = useQuery(listCalendarMeetingsOptions());
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   if (meetings.isPending) {
     return <LoadingPanel label="Lining up meetings" />;
   }
@@ -151,6 +154,7 @@ export function MeetingList({ ready }: { ready: boolean }) {
       </Panel>
     );
   }
+  const selected = meetings.data.find((meeting) => meeting.event_id === selectedId);
   return (
     <div className="space-y-6">
       {byDay(meetings.data).map(([first, ...rest]) =>
@@ -159,12 +163,33 @@ export function MeetingList({ ready }: { ready: boolean }) {
             <h2 className="text-lg">{dayLabel(first.starts_at)}</h2>
             <ul className="space-y-3">
               {[first, ...rest].map((meeting, index) => (
-                <MeetingRow key={meeting.event_id} meeting={meeting} ready={ready} index={index} />
+                <MeetingRow
+                  key={meeting.event_id}
+                  meeting={meeting}
+                  ready={ready}
+                  index={index}
+                  briefOpen={selectedId === meeting.event_id}
+                  onToggleBrief={
+                    twinId
+                      ? () =>
+                          setSelectedId((current) =>
+                            current === meeting.event_id ? null : meeting.event_id,
+                          )
+                      : undefined
+                  }
+                />
               ))}
             </ul>
           </section>
         ) : null,
       )}
+      {selected && twinId ? (
+        <ChiefOfStaffBrief
+          key={selected.event_id}
+          twinId={twinId}
+          meetingId={selected.meeting_id ?? undefined}
+        />
+      ) : null}
     </div>
   );
 }
@@ -173,10 +198,14 @@ export function MeetingRow({
   meeting,
   ready,
   index,
+  briefOpen = false,
+  onToggleBrief,
 }: {
   meeting: CalendarMeetingView;
   ready: boolean;
   index: number;
+  briefOpen?: boolean;
+  onToggleBrief?: () => void;
 }) {
   const queryClient = useQueryClient();
   const refresh = () => queryClient.invalidateQueries({ queryKey: listCalendarMeetingsQueryKey() });
@@ -232,6 +261,11 @@ export function MeetingRow({
         {status.canUnskip ? (
           <Button size="sm" onClick={() => unskip.mutate(path)} disabled={unskip.isPending}>
             Send twin
+          </Button>
+        ) : null}
+        {onToggleBrief ? (
+          <Button variant="outline" size="sm" onClick={onToggleBrief} aria-expanded={briefOpen}>
+            {briefOpen ? "Hide brief" : "Brief"}
           </Button>
         ) : null}
         <Button asChild variant="ghost" size="icon-sm" aria-label={`Open ${meeting.title} in Meet`}>
