@@ -18,6 +18,7 @@ from fakeyou.config.settings import (
     PreflightSettings,
 )
 from fakeyou.foundation.invariants import TwinName
+from fakeyou.foundation.participation import ParticipationLevel
 from fakeyou.foundation.taxonomy import PublicPhase, TerminalReason
 from fakeyou.foundation.transcript import TranscriptEvent
 from fakeyou.foundation.triggers import ReplyChannel
@@ -133,12 +134,19 @@ class SessionConfig:
     conversation: ConversationSettings = field(default_factory=ConversationSettings)
     browser_profile_dir: Path | None = None
     participant_policy_enabled: bool = True
+    participation_level: ParticipationLevel | None = None
     participant_evidence_enabled: bool = False
     participant_evidence_path: Path | None = None
     meet_actions_enabled: bool = False
     perception_enabled: bool = False
     attention: AttentionSettings = field(default_factory=lambda: AttentionSettings(enabled=False))
     resume: bool = False
+
+    @property
+    def effective_participation_level(self) -> ParticipationLevel:
+        if self.participation_level is not None:
+            return self.participation_level
+        return "contributor" if self.attention.enabled else "addressed"
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

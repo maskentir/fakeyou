@@ -46,6 +46,7 @@ from fakeyou.conversation.sentence_stream import SentenceStream
 from fakeyou.conversation.speech_book import BookSource, TurnEvidence, fact_book
 from fakeyou.conversation.state_speech import FallbackKind
 from fakeyou.foundation.clock import monotonic
+from fakeyou.foundation.participation import PROACTIVE_LEVELS, ParticipationLevel
 from fakeyou.foundation.protocols import SupportsAclose
 from fakeyou.foundation.sentences import split_sentences
 from fakeyou.foundation.transcript import TranscriptEvent
@@ -403,6 +404,7 @@ class StreamTrace:
     speech_gate: SpeechGate | None = None
     review: ClaimReview | None = None
     fallback_memory: FallbackMemory | None = None
+    authority_level: str = "addressed"
 
 
 REPLY_STREAM_ATTEMPTS = 2
@@ -555,7 +557,11 @@ async def _pump_stream(
 
 
 def _record_reply_plan(
-    journal: Journal | None, request_id: str, transcript_id: str | None, plan: PlanRead
+    journal: Journal | None,
+    request_id: str,
+    transcript_id: str | None,
+    plan: PlanRead,
+    authority_level: str = "addressed",
 ) -> None:
     if journal is None:
         return
@@ -569,6 +575,7 @@ def _record_reply_plan(
         language=plan.language,
         replaced=plan.replaced,
         proactive=plan.proactive,
+        authority_level=authority_level,
         claims=[claim.model_dump(mode="json") for claim in plan.claims],
     )
 
@@ -587,6 +594,7 @@ def _record_speech_rejected(
         request_id=trace.request_id,
         transcript_id=trace.transcript_id,
         reason=verdict,
+        authority_level=trace.authority_level,
         claim=claim.model_dump(mode="json") if claim is not None else None,
         sentence_sha256=(
             hashlib.sha256(" ".join(sentence.split()).encode()).hexdigest() if sentence else None
@@ -607,6 +615,7 @@ def _record_fallback_emitted(
         request_id=trace.request_id,
         transcript_id=trace.transcript_id,
         fallback_kind=kind,
+        authority_level=trace.authority_level,
         line=line,
     )
 
@@ -625,7 +634,9 @@ def _record_stream_failure(state: _SentenceStream, started: float) -> None:
 def _handlers(trace: StreamTrace) -> ReplyHandlers:
     return ReplyHandlers(
         on_intent=trace.on_intent,
-        on_plan=partial(_record_reply_plan, trace.journal, trace.request_id, trace.transcript_id),
+        on_plan=lambda plan: _record_reply_plan(
+            trace.journal, trace.request_id, trace.transcript_id, plan, trace.authority_level
+        ),
         on_language=trace.on_language,
         on_gate=partial(_record_speech_rejected, trace),
         on_sentence=lambda index, sentence, allowed: _record_validated_sentence(
@@ -741,6 +752,7 @@ class MeetingResponder:
     critic_threshold: float = 0.7
     recall_feed: RecallFeed | None = None
     fallback_memory: FallbackMemory = field(default_factory=FallbackMemory)
+    participation_level: ParticipationLevel = "contributor"
 
     def __post_init__(self) -> None:
         if self.max_sentences <= 0:
@@ -793,8 +805,11 @@ class MeetingResponder:
         last = events[-1]
         return last.attention is not None or last.source == "meeting_attention"
 
+    def _attention_active(self, events: Sequence[TranscriptEvent]) -> bool:
+        return self.participation_level in PROACTIVE_LEVELS and self._is_attention(events)
+
     def _agent_for(self, events: Sequence[TranscriptEvent]) -> MeetingAgent:
-        if self.contributor is not None and self._is_attention(events):
+        if self.contributor is not None and self._attention_active(events):
             return self.contributor
         return self.agent
 
@@ -828,8 +843,9 @@ class MeetingResponder:
             on_intent, on_language = effects.intent, effects.language
         gate = SpeechGate(
             partial(self._book, tuple(events)),
-            proactive=self._is_attention(events),
+            proactive=self._attention_active(events),
             verify=self.book_source.verify,
+            authority_level=self.participation_level,
         )
         return StreamTrace(
             language=self.language,
@@ -842,6 +858,7 @@ class MeetingResponder:
             speech_gate=gate,
             review=self._review(gate, events, request_id),
             fallback_memory=self.fallback_memory,
+            authority_level=self.participation_level,
         )
 
     def _review(
@@ -857,7 +874,7 @@ class MeetingResponder:
             critic=self.critic,
             gate=gate,
             threshold=self.critic_threshold,
-            proactive=self._is_attention(events),
+            proactive=self._attention_active(events),
             trigger_text=trigger,
             recent_lines=tuple(recent_room_lines(self.history.entries())),
             journal=self.journal,
@@ -868,6 +885,8 @@ class MeetingResponder:
     async def respond(
         self, events: Sequence[TranscriptEvent], on_tool_start: Callable[[], None]
     ) -> SpokenChunk:
+        if self.participation_level == "observer":
+            return SpokenChunk(text="", language=self.language)
         trace = self._trace(events, on_tool_start)
         reply = await invoke_reply(
             self._agent_for(events),
@@ -875,7 +894,7 @@ class MeetingResponder:
             REPLY_CONFIG,
             trace=trace,
         )
-        if not self._is_attention(events):
+        if not self._attention_active(events):
             return await self._respond_direct(reply, trace)
         return await self._respond_gated(reply, trace)
 
@@ -942,6 +961,7 @@ class MeetingResponder:
                 request_id=trace.request_id,
                 transcript_id=trace.transcript_id,
                 claims=[claim.header.model_dump(mode="json") for claim in accepted],
+                authority_level=self.participation_level,
                 confidence=min((verdict.confidence for verdict in verdicts), default=None),
             )
         return chunk
@@ -965,7 +985,9 @@ class MeetingResponder:
         request_id: str,
         effects: HeldEffects | None = None,
     ) -> AsyncIterator[SpokenChunk]:
-        if self._is_attention(events):
+        if self.participation_level == "observer":
+            return self._silent_stream()
+        if self._attention_active(events):
             return self._stream_gated(events, on_tool_start)
         return stream_sentences(
             self._agent_for(events),
@@ -974,6 +996,10 @@ class MeetingResponder:
             max_sentences=self.limit,
             trace=self._trace(events, on_tool_start, request_id, effects),
         )
+
+    async def _silent_stream(self) -> AsyncIterator[SpokenChunk]:
+        if False:
+            yield SpokenChunk(text="", language=self.language)
 
     async def _stream_gated(
         self, events: Sequence[TranscriptEvent], on_tool_start: Callable[[], None]

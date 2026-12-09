@@ -1110,6 +1110,10 @@ export type JoinProfileInput = {
      * Participant Policy Enabled
      */
     participant_policy_enabled?: boolean;
+    /**
+     * Participation Level
+     */
+    participation_level?: 'observer' | 'addressed' | 'contributor' | 'owner-voice' | null;
     persona: PersonaProfileInput;
     /**
      * Twin Name
@@ -1161,6 +1165,10 @@ export type JoinProfileOutput = {
      * Participant Policy Enabled
      */
     participant_policy_enabled?: boolean;
+    /**
+     * Participation Level
+     */
+    participation_level?: 'observer' | 'addressed' | 'contributor' | 'owner-voice' | null;
     persona: PersonaProfileOutput;
     /**
      * Twin Name
@@ -2197,6 +2205,10 @@ export type SessionCreate = {
      * Participant Policy Enabled
      */
     participant_policy_enabled?: boolean;
+    /**
+     * Participation Level
+     */
+    participation_level?: 'observer' | 'addressed' | 'contributor' | 'owner-voice' | null;
     persona?: PersonaProfileInput | null;
     /**
      * Profile Name

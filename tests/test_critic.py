@@ -127,6 +127,7 @@ def _responder(
             )
         ),
         critic=cast(Any, critic),
+        participation_level="owner-voice",
     )
 
 

@@ -35,6 +35,7 @@ from fakeyou.conversation.meeting_turns import MeetingTurns
 from fakeyou.conversation.moments import ModelMomentJudge, MomentDetector
 from fakeyou.conversation.session import MeetingAudio, MeetingConversation, SessionResult
 from fakeyou.conversation.turn_graph import ConversationPhase
+from fakeyou.foundation.participation import PROACTIVE_LEVELS
 from fakeyou.foundation.transcript import TranscriptEvent
 from fakeyou.identity.identity import SpeakerRegistry
 from fakeyou.meet.browser import profile_lock
@@ -380,7 +381,11 @@ def _record_twin_identity(prepared: PreparedJoin, run: _JoinRun) -> None:
 async def _open_moment_detector(prepared: PreparedJoin, run: _JoinRun) -> None:
     settings = prepared.request.settings
     attention = settings.perception.attention
-    if run.conversation is None or not (attention.enabled and attention.transcript_moments):
+    if (
+        run.conversation is None
+        or prepared.config.effective_participation_level not in PROACTIVE_LEVELS
+        or not (attention.enabled and attention.transcript_moments)
+    ):
         return
     embedder = create_embedder(settings)
 
@@ -569,7 +574,9 @@ async def _drive_join_session(
             SessionWiring(
                 stop=stop,
                 open_audio=run.audio_factory,
-                initial_speech=prepared.request.initial_speech,
+                initial_speech=prepared.request.initial_speech
+                if prepared.config.effective_participation_level != "observer"
+                else None,
                 conversation=cast(MeetingConversation, run.conversation),
                 faults=run.faults,
                 journal=run.journal,

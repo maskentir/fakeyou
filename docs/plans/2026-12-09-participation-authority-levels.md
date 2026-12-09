@@ -83,9 +83,10 @@ Today the same gated proactive path can already emit owner-view
 critic checks pass them. The boundary therefore needs an explicit mechanism,
 named here so the implementation cannot drift: a deterministic level filter
 at the plan gate. Proactive claims at `contributor` whose act is
-opinion/proposal, or whose cited entries are stance kinds
-(position/preference/decision_rule), are blocked as out-of-scope for the
-level; the same claims pass at `owner-voice`. Reactive (addressed) owner
+opinion/proposal (speaking as the owner) are blocked as out-of-scope for
+the level; the same claims pass at `owner-voice`. Factual claims citing
+stance-kind entries as evidence are not owner views and remain allowed at
+`contributor`. Reactive (addressed) owner
 views are unaffected at every level above `observer`.
 
 ### Escalation and kill-switch

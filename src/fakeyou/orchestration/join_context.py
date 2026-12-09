@@ -119,6 +119,7 @@ def build_session_config(request: JoinRequest) -> SessionConfig:
         browser=settings.browser.model_copy(update={"headless": resolved_headless}),
         conversation=settings.conversation,
         participant_policy_enabled=request.participant_policy_enabled,
+        participation_level=request.participation_level,
         participant_evidence_enabled=request.participant_evidence_enabled,
         resume=request.resume,
     )

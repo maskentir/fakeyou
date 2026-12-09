@@ -19,6 +19,7 @@ Subsystem = Literal[
 ]
 EventVerb = Literal[
     "accepted",
+    "blocked",
     "bound",
     "cancelled",
     "capped",

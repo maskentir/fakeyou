@@ -12,6 +12,7 @@ from fakeyou.catalog.exit_codes import ExitCode
 from fakeyou.config.identifiers import SessionId
 from fakeyou.config.settings import Settings
 from fakeyou.conversation.session import SessionConfig, SessionResult
+from fakeyou.foundation.participation import ParticipationLevel
 from fakeyou.foundation.taxonomy import PublicPhase
 from fakeyou.foundation.transcript import TranscriptEvent
 from fakeyou.memory.persona import OperatorIdentity
@@ -37,6 +38,7 @@ class JoinRequest:
     wake_phrase: str | None = None
     barge_in: bool = False
     participant_policy_enabled: bool = True
+    participation_level: ParticipationLevel | None = None
     participant_evidence_enabled: bool = False
     brief_path: Path | None = None
     owner_model: FrozenOwnerModel | None = None

@@ -8,8 +8,10 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 from fakeyou.config.settings import DEFAULTS
 from fakeyou.conversation.state_speech import FallbackKind, fallback_lines, locale_of
 from fakeyou.foundation.language import SpokenLanguage
+from fakeyou.foundation.participation import ParticipationLevel
 from fakeyou.foundation.sentences import split_sentences
 from fakeyou.session.speech import (
+    OWNER_VIEWS,
     ClaimAct,
     ClaimBasis,
     ClaimCertainty,
@@ -128,6 +130,7 @@ class SpeechGate:
     compose: Callable[[], FactBook]
     proactive: bool = False
     verify: bool = True
+    authority_level: ParticipationLevel = "owner-voice"
     _book: FactBook | None = None
 
     @property
@@ -211,6 +214,10 @@ class ReplyHandlers:
     on_gate: GateHandler | None = None
     on_sentence: Callable[[int, str, bool], None] | None = None
     on_fallback: FallbackHandler | None = None
+
+
+def _is_owner_view(claim: ClaimHeader) -> bool:
+    return claim.act in OWNER_VIEWS
 
 
 class ReplyPlanner:
@@ -416,6 +423,13 @@ class ReplyPlanner:
             verdict = check_claim(header, gate.book)
         if verdict != "pass":
             return verdict
+        if (
+            gate.proactive
+            and gate.authority_level == "contributor"
+            and header is not None
+            and _is_owner_view(header)
+        ):
+            return "unbased_claim"
         return check_sentence(sentence, header, gate.book)
 
     def _block(
