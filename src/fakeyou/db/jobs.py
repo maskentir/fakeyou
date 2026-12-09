@@ -84,6 +84,18 @@ class JobQueue:
                 return True
         return False
 
+    async def latest_debrief_job(self, meeting_id: str) -> QueuedJob | None:
+        await self.open()
+        jobs = await self._app.job_manager.list_jobs_async(
+            task=DEBRIEF_TASK, lock=f"debrief:{meeting_id}"
+        )
+        latest = max(
+            (job for job in jobs if job.id is not None), key=lambda job: job.id or 0, default=None
+        )
+        if latest is None:
+            return None
+        return _queued_job(latest)
+
     async def defer_lineage(self, *, meeting_id: str) -> int:
         await self.open()
         task = self._app.configure_task(
@@ -111,16 +123,7 @@ class JobQueue:
     async def jobs_for(self, task: str) -> list[QueuedJob]:
         await self.open()
         jobs = await self._app.job_manager.list_jobs_async(task=task)
-        return [
-            QueuedJob(
-                id=job.id,
-                task=job.task_name,
-                status=job.status or "todo",
-                args=dict(job.task_kwargs or {}),
-            )
-            for job in jobs
-            if job.id is not None
-        ]
+        return [_queued_job(job) for job in jobs if job.id is not None]
 
     async def fetch(self, job_id: int) -> QueuedJob | None:
         await self.open()
@@ -128,13 +131,17 @@ class JobQueue:
         for job in jobs:
             if job.id is None:
                 continue
-            return QueuedJob(
-                id=job.id,
-                task=job.task_name,
-                status=job.status or "todo",
-                args=dict(job.task_kwargs or {}),
-            )
+            return _queued_job(job)
         return None
+
+
+def _queued_job(job: Any) -> QueuedJob:
+    return QueuedJob(
+        id=job.id,
+        task=job.task_name,
+        status=job.status or "todo",
+        args=dict(job.task_kwargs or {}),
+    )
 
 
 def build_job_queue(connector: BaseConnector) -> JobQueue:

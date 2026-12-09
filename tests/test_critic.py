@@ -1,3 +1,4 @@
+import hashlib
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any, cast, override
@@ -126,6 +127,7 @@ def _responder(
             )
         ),
         critic=cast(Any, critic),
+        participation_level="owner-voice",
     )
 
 
@@ -249,6 +251,35 @@ async def test_a_refused_opinion_falls_back_to_the_unsure_line() -> None:
     assert verdict["refused"] is True
     assert verdict["reason"] == "not_owner_would_say"
     assert journal.events("speech_rejected")[0]["reason"] == "critic_refused"
+    assert (
+        journal.events("speech_rejected")[0]["sentence_sha256"]
+        == hashlib.sha256(b"I would hold the launch until the migration is done.").hexdigest()
+    )
+    emitted = journal.events("speech_fallback_emitted")
+    assert [(row["fallback_kind"], row["line"]) for row in emitted] == [("unsure", UNSURE)]
+
+
+async def test_fallbacks_do_not_repeat_across_turns_and_the_blocked_sentence_is_journaled() -> None:
+    journal = RecordingJournal()
+    plan = plan_reply(
+        claim("The beta launches on 3 November.", "om-beta"), understood="when is the launch?"
+    )
+    responder = _responder(None, journal, plan)
+
+    first = await responder.respond([event("t1")], lambda: None)
+    second = await responder.respond([event("t2")], lambda: None)
+
+    assert first.text == UNSURE
+    assert second.text != first.text
+    emitted = journal.events("speech_fallback_emitted")
+    assert [row["line"] for row in emitted] == [first.text, second.text]
+    assert [row["fallback_kind"] for row in emitted] == ["unsure", "unsure"]
+    rejected = journal.events("speech_rejected")
+    assert rejected[0]["reason"] == "invented_number"
+    assert (
+        rejected[0]["sentence_sha256"]
+        == hashlib.sha256(b"The beta launches on 3 November.").hexdigest()
+    )
 
 
 async def test_the_streaming_path_reviews_the_contribution_before_speaking() -> None:

@@ -72,6 +72,7 @@ from fakeyou.db.accounts import NewAccount
 from fakeyou.db.checkpoint import is_database_error
 from fakeyou.db.owner_model import ItemDisclosure
 from fakeyou.diarization.diarize_service import diarize_run
+from fakeyou.foundation.participation import ParticipationLevel
 from fakeyou.identity.enrollment import EnrollSubject, LivenessGate
 from fakeyou.observability.provider_faults import ProviderFault
 from fakeyou.session.facts import Confidence, OwnerModelKind
@@ -427,6 +428,13 @@ def join_command(
             help="Let new speech interrupt playback; defaults on with --converse",
         ),
     ] = None,
+    participation_level: Annotated[
+        ParticipationLevel | None,
+        typer.Option(
+            "--participation-level",
+            help="Speaking authority for this join; unset derives from attention settings",
+        ),
+    ] = None,
     detach: Annotated[
         bool, typer.Option("--detach", help="Stop after the session is accepted; do not follow")
     ] = False,
@@ -451,6 +459,7 @@ def join_command(
         memory=memory,
         wake_phrase=wake_phrase,
         barge_in=_resolve_barge_in(barge_in=barge_in, conversation=conversation_enabled),
+        participation_level=participation_level,
     )
     if resume:
         if meeting_id is None:
@@ -507,6 +516,13 @@ def worker_start_command(
             help="Let new speech interrupt playback; defaults on with --converse",
         ),
     ] = None,
+    participation_level: Annotated[
+        ParticipationLevel | None,
+        typer.Option(
+            "--participation-level",
+            help="Speaking authority for this join; unset derives from attention settings",
+        ),
+    ] = None,
 ) -> None:
     options = SessionOptions(
         link=link,
@@ -525,6 +541,7 @@ def worker_start_command(
         memory=memory,
         wake_phrase=wake_phrase,
         barge_in=_resolve_barge_in(barge_in=barge_in, conversation=conversation_enabled),
+        participation_level=participation_level,
     )
     asyncio.run(run_session(options, detach=True, settings=client_settings_from_env()))
 

@@ -11,6 +11,7 @@ from fakeyou.catalog.exit_codes import TERMINAL_EXIT_CODES, ExitCode
 from fakeyou.cli.client import ApiClient, ClientSettings, api_client, api_failure
 from fakeyou.cli.output import emit_json
 from fakeyou.config.meeting_request import MeetingRequest, validate_meeting_request
+from fakeyou.foundation.participation import ParticipationLevel
 from fakeyou.foundation.taxonomy import TERMINAL_PHASES
 
 WORKER_STOP_POLL_SECONDS = 2.0
@@ -35,6 +36,7 @@ class SessionOptions:
     memory: bool = False
     wake_phrase: str | None = None
     barge_in: bool = False
+    participation_level: ParticipationLevel | None = None
 
 
 def _read_json(path: Path, unreadable: ErrorCode) -> dict[str, Any]:
@@ -103,6 +105,7 @@ def session_body(options: SessionOptions) -> dict[str, Any]:
         "memory": options.memory,
         "wake_phrase": options.wake_phrase,
         "barge_in": options.barge_in,
+        "participation_level": options.participation_level,
     }
 
 

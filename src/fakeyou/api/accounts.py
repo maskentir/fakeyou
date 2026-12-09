@@ -260,7 +260,9 @@ async def list_tokens(principal: _Owner, accounts: _Accounts) -> list[TokenView]
 
 @router.post("/v1/tokens", status_code=201, response_model=IssuedTokenView)
 async def issue_token(body: TokenCreate, principal: _Owner, accounts: _Accounts) -> IssuedTokenView:
-    token, secret = await accounts.issue_token(principal.owner_id, body.name, _now())
+    token, secret = await accounts.issue_token(
+        principal.owner_id, body.name, _now(), authorized_by=principal.credential
+    )
     return IssuedTokenView(token=TokenView.model_validate(token), secret=secret)
 
 

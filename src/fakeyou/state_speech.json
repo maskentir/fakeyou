@@ -73,8 +73,23 @@
       "own_action_status": "I haven't done any meeting actions yet."
     },
     "speech": {
-      "owner_commitment": "I can't decide that here, so I'll take it back and confirm.",
-      "unsure": "I'm not sure about that, so I'd rather not guess."
+      "owner_commitment": [
+        "I can't decide that here, so I'll take it back and confirm.",
+        "I can't commit to that here — I'll confirm it first.",
+        "That's not mine to decide in this meeting; I'll take it back and confirm."
+      ],
+      "unsure": [
+        "I'm not sure about that, so I'd rather not guess.",
+        "I can't verify that, so I won't guess.",
+        "I'm not confident enough to answer that well.",
+        "I don't have a good answer for that, and I'd rather not guess."
+      ],
+      "no_source": [
+        "I don't have anything I can point to that answers that, so I won't guess.",
+        "Nothing I can reach here answers that, so I'd rather not guess.",
+        "I can't support an answer to that from what I have here.",
+        "That isn't something I can back up from what I have, so I'll pass on guessing."
+      ]
     }
   },
   "id": {
@@ -151,8 +166,23 @@
       "own_action_status": "Saya belum melakukan aksi apa pun di meeting ini."
     },
     "speech": {
-      "owner_commitment": "Itu belum bisa saya putuskan di sini, nanti saya konfirmasi dulu.",
-      "unsure": "Saya belum yakin soal itu, jadi saya tidak mau menebak."
+      "owner_commitment": [
+        "Itu belum bisa saya putuskan di sini, nanti saya konfirmasi dulu.",
+        "Saya tidak bisa memutuskan itu di sini, saya konfirmasi dulu.",
+        "Itu bukan wewenang saya di meeting ini; saya teruskan untuk dikonfirmasi."
+      ],
+      "unsure": [
+        "Saya belum yakin soal itu, jadi saya tidak mau menebak.",
+        "Saya tidak bisa memastikan itu, jadi saya tidak mau menebak.",
+        "Saya belum cukup yakin untuk menjawab itu dengan baik.",
+        "Saya tidak punya jawaban yang bagus untuk itu, jadi saya tidak mau menebak."
+      ],
+      "no_source": [
+        "Saya tidak punya sumber yang bisa saya tunjuk untuk menjawab itu, jadi saya tidak mau menebak.",
+        "Tidak ada yang bisa saya jangkau yang menjawab itu, jadi saya tidak mau menebak.",
+        "Saya tidak bisa mendukung jawaban itu dari yang saya punya di sini.",
+        "Itu tidak bisa saya dukung dari yang saya punya, jadi saya lewati saja."
+      ]
     }
   }
 }

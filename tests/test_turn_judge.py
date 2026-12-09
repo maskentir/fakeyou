@@ -1,6 +1,7 @@
 import asyncio
 import json
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 from langchain_core.messages import AIMessage
@@ -197,7 +198,7 @@ async def test_the_model_judge_reads_its_structured_output() -> None:
             )
         ]
     )
-    judge = ModelTurnJudge(model, twin_names=("Rani",), timeout_seconds=1.0)
+    judge = ModelTurnJudge(model, twin_names=("Rani",), timeout_seconds=1.0, owner_names=("Rani",))
 
     result = await judge.judge(
         JudgeWindow((JudgeLine("twin", "Hi.", twin=True),), JudgeLine("ayu", "Rani, beta?"))
@@ -206,6 +207,21 @@ async def test_the_model_judge_reads_its_structured_output() -> None:
     assert result.action == "reply"
     sent = json.loads(model.seen[-1][-1].text)
     assert sent["twin_names"] == ["Rani"]
+    assert sent["owner_names"] == ["Rani"]
+    assert sent["owner_names_note"].startswith("owner_names are the people")
+    assert set(sent) == {
+        "twin_names",
+        "owner_names",
+        "owner_names_note",
+        "twin_is_speaking",
+        "human_speakers",
+        "participants",
+        "presence",
+        "sole_human_responder",
+        "earlier",
+        "latest",
+        "latest_names_twin",
+    }
     assert sent["earlier"] == [{"speaker": "twin", "text": "Hi.", "by_twin": True}]
     assert sent["latest"] == {"speaker": "ayu", "text": "Rani, beta?"}
 
@@ -255,6 +271,8 @@ async def test_the_judge_payload_carries_presence_certainty() -> None:
         )
     )
     sent = json.loads(model.seen[-1][-1].text)
+    assert sent["owner_names"] == []
+    assert "owner_names_note" not in sent
     assert sent["human_speakers"] == ["ayu"]
     assert sent["participants"] == [{"ref": "p1", "shown_as": "ayu", "name_is": "claimed"}]
     assert sent["presence"] == {
@@ -386,3 +404,162 @@ def test_the_owner_s_name_addresses_the_twin_only_as_a_vocative(
 
     assert window.names_twin is named
     record.close()
+
+
+async def test_the_cache_cancels_the_oldest_speculative_prefetches_over_the_bound() -> None:
+    judge = ScriptedJudge(lambda _window: judged("reply"), delay=0.2)
+    cache = JudgeCache(judge)
+    windows = [
+        JudgeWindow((), JudgeLine(UNIDENTIFIED_PARTICIPANT, f"Rani when is it {index}"))
+        for index in range(6)
+    ]
+
+    for window in windows:
+        assert cache.prefetch(window) is True
+    await asyncio.sleep(0.05)
+
+    assert [window.latest.text for window in judge.windows] == [
+        window.latest.text for window in windows[2:]
+    ]
+    latest = await cache.judgement(windows[-1])
+    assert latest.action == "reply"
+
+
+async def test_the_cache_never_cancels_a_final_prefetch_over_the_bound() -> None:
+    judge = ScriptedJudge(lambda _window: judged("reply"), delay=0.05)
+    cache = JudgeCache(judge)
+    final = JudgeWindow(
+        (), JudgeLine("ayu", "Rani, when is it?"), purpose="final", transcript_id="t1"
+    )
+    cache.prefetch(final)
+    for index in range(6):
+        cache.prefetch(
+            JudgeWindow((), JudgeLine(UNIDENTIFIED_PARTICIPANT, f"Rani when is it {index}"))
+        )
+
+    result = await cache.judgement(final)
+
+    assert result.action == "reply"
+
+
+class _GatedStructured:
+    def __init__(self) -> None:
+        self.entered: list[str] = []
+        self.started = asyncio.Event()
+        self.release = asyncio.Event()
+
+    async def ainvoke(self, messages: list[Any], config: Any = None) -> dict[str, object]:
+        del config
+        label = str(json.loads(messages[-1].content)["latest"]["text"])
+        self.entered.append(label)
+        self.started.set()
+        if len(self.entered) == 1:
+            await self.release.wait()
+        return {
+            "heard": label,
+            "finished": True,
+            "backchannel": False,
+            "addressee": "twin",
+            "action": "reply",
+            "confidence": 0.9,
+            "owner_claim": False,
+        }
+
+
+class _GatedModel:
+    def __init__(self, structured: _GatedStructured) -> None:
+        self._structured = structured
+
+    def with_structured_output(self, _schema: Any) -> _GatedStructured:
+        return self._structured
+
+
+async def test_a_final_judgement_is_not_queued_behind_speculative_work() -> None:
+    structured = _GatedStructured()
+    judge = ModelTurnJudge(
+        cast(ToolCallingFakeModel, _GatedModel(structured)),
+        twin_names=("Rani",),
+        timeout_seconds=5.0,
+        concurrency=1,
+    )
+    low_first = JudgeWindow((), JudgeLine(UNIDENTIFIED_PARTICIPANT, "low one"))
+    low_second = JudgeWindow((), JudgeLine(UNIDENTIFIED_PARTICIPANT, "low two"))
+    final = JudgeWindow((), JudgeLine("ayu", "final one"), purpose="final", transcript_id="t9")
+
+    first = asyncio.create_task(judge.judge(low_first))
+    await structured.started.wait()
+    second = asyncio.create_task(judge.judge(low_second))
+    await asyncio.sleep(0)
+    final_task = asyncio.create_task(judge.judge(final))
+    await asyncio.sleep(0)
+    structured.release.set()
+    await asyncio.gather(first, second, final_task)
+
+    assert structured.entered == ["low one", "final one", "low two"]
+
+
+async def test_a_final_sharing_an_interim_window_is_promoted_past_the_bound() -> None:
+    judge = ScriptedJudge(lambda _window: judged("reply"), delay=0.05)
+    cache = JudgeCache(judge)
+    interim = JudgeWindow((), JudgeLine(UNIDENTIFIED_PARTICIPANT, "Rani, when is it"))
+    final = JudgeWindow(
+        (),
+        JudgeLine(UNIDENTIFIED_PARTICIPANT, "Rani, when is it"),
+        purpose="final",
+        transcript_id="t1",
+    )
+
+    assert cache.prefetch(interim) is True
+    assert cache.prefetch(final) is False
+    for index in range(6):
+        cache.prefetch(
+            JudgeWindow((), JudgeLine(UNIDENTIFIED_PARTICIPANT, f"Rani when is it {index}"))
+        )
+    await asyncio.sleep(0.1)
+
+    assert cache.completed(interim) is not None
+
+
+async def test_the_bound_never_cancels_an_awaited_speculative_judgement() -> None:
+    judge = ScriptedJudge(lambda _window: judged("reply"), delay=0.2)
+    cache = JudgeCache(judge)
+    early = JudgeWindow(
+        (), JudgeLine(UNIDENTIFIED_PARTICIPANT, "Rani, when is it"), purpose="early_hold"
+    )
+
+    awaiting = asyncio.create_task(cache.judgement(early))
+    await asyncio.sleep(0)
+    for index in range(6):
+        cache.prefetch(
+            JudgeWindow((), JudgeLine(UNIDENTIFIED_PARTICIPANT, f"Rani when is it {index}"))
+        )
+
+    result = await awaiting
+    assert result.action == "reply"
+
+
+async def test_a_cancelled_speculative_waiter_does_not_block_a_final() -> None:
+    structured = _GatedStructured()
+    judge = ModelTurnJudge(
+        cast(ToolCallingFakeModel, _GatedModel(structured)),
+        twin_names=("Rani",),
+        timeout_seconds=5.0,
+        concurrency=1,
+    )
+    low_first = JudgeWindow((), JudgeLine(UNIDENTIFIED_PARTICIPANT, "low one"))
+    low_second = JudgeWindow((), JudgeLine(UNIDENTIFIED_PARTICIPANT, "low two"))
+    final = JudgeWindow((), JudgeLine("ayu", "final one"), purpose="final", transcript_id="t9")
+
+    first = asyncio.create_task(judge.judge(low_first))
+    await structured.started.wait()
+    second = asyncio.create_task(judge.judge(low_second))
+    await asyncio.sleep(0)
+    second.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await second
+    final_task = asyncio.create_task(judge.judge(final))
+    await asyncio.sleep(0)
+    structured.release.set()
+    await asyncio.gather(first, final_task)
+
+    assert structured.entered == ["low one", "final one"]

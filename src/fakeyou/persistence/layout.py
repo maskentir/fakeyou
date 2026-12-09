@@ -15,6 +15,7 @@ DIARIZATION_JSON_FILE_NAME = "diarization.json"
 DIARIZATION_RTTM_FILE_NAME = "diarization.rttm"
 CORRECTION_LABELS_FILE_NAME = "correction_labels.json"
 REPORT_FILE_NAME = "debrief.json"
+ACTION_LIFECYCLE_FILE_NAME = "action-lifecycle.json"
 MARKDOWN_FILE_NAME = "debrief.md"
 ATTEMPT_FILE_NAME = "debrief-attempt.json"
 LINEAGE_FILE_NAME = "decision-lineage.json"
@@ -90,6 +91,10 @@ class MeetingDir:
     @property
     def debrief_json(self) -> Path:
         return self.dir / REPORT_FILE_NAME
+
+    @property
+    def action_lifecycle(self) -> Path:
+        return self.dir / ACTION_LIFECYCLE_FILE_NAME
 
     @property
     def debrief_md(self) -> Path:
