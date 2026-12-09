@@ -75,6 +75,33 @@ function world(
       pending = [];
       return json(rejected ? { ...rejected, status: "rejected" } : rejected);
     }
+    if (method === "POST" && path === `${MODEL_PATH}/imports`) {
+      const lists = body as { facts?: string[]; preferences?: string[] };
+      const added: OwnerModelRevisionView[] = [];
+      const skipped: { kind: string; statement: string }[] = [];
+      const entries: [string, string][] = [
+        ...(lists.facts ?? []).map((statement): [string, string] => ["fact", statement]),
+        ...(lists.preferences ?? []).map((statement): [string, string] => [
+          "preference",
+          statement,
+        ]),
+      ];
+      for (const [kind, statement] of entries) {
+        if (model.some((entry) => entry.kind === kind && entry.statement === statement)) {
+          skipped.push({ kind, statement });
+          continue;
+        }
+        const created = item(`imp${added.length + 1}`, {
+          kind: kind as OwnerModelRevisionView["kind"],
+          topic: `imported ${kind}`,
+          statement,
+          source: "import",
+        });
+        added.push(created);
+        model = [...model, created];
+      }
+      return json({ added, skipped });
+    }
     if (method === "POST" && path === MODEL_PATH) {
       const added = item("new", body as object);
       model = [...model, added];
@@ -170,7 +197,7 @@ describe("OwnerModelPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add it" }));
 
     expect(await screen.findByText("Hire seniors first")).toBeTruthy();
-    expect(screen.getByRole("status").textContent).toBe("Added");
+    expect(screen.getByText("Added").getAttribute("role")).toBe("status");
     await waitFor(() =>
       expect(document.activeElement).toBe(
         screen.getByRole("button", { name: "Add to the owner model" }),
@@ -322,5 +349,102 @@ describe("OwnerModelPage", () => {
     await renderInRouter(<OwnerModelPage twin="nope" />, { at: "/owner-model" });
 
     expect(await screen.findByText("Second twin item")).toBeTruthy();
+  });
+
+  it("imports facts and preferences a line at a time, skipping what is held", async () => {
+    const exchanges = world([]);
+
+    await renderInRouter(<OwnerModelPage />, { at: "/owner-model" });
+    fireEvent.click(await screen.findByRole("button", { name: "Add many at once" }));
+    fireEvent.change(screen.getByLabelText("Facts it may rely on"), {
+      target: { value: "Beta ships in October\nStatement a\nBeta ships in October\n" },
+    });
+    fireEvent.change(screen.getByLabelText("Preferences and goals"), {
+      target: { value: "Keep Fridays meeting-free" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Import the list" }));
+
+    expect(await screen.findByText(/Added 2 items; 1 already there/)).toBeTruthy();
+    expect(await screen.findByText("Beta ships in October")).toBeTruthy();
+    expect(screen.getByText("Keep Fridays meeting-free")).toBeTruthy();
+    expect(exchanges.find((exchange) => exchange.path === `${MODEL_PATH}/imports`)?.body).toEqual({
+      facts: ["Beta ships in October", "Statement a"],
+      preferences: ["Keep Fridays meeting-free"],
+    });
+  });
+
+  it("loads a persona knowledge file into the boxes before importing", async () => {
+    world([]);
+
+    await renderInRouter(<OwnerModelPage />, { at: "/owner-model" });
+    fireEvent.click(await screen.findByRole("button", { name: "Add many at once" }));
+    const file = new File(
+      [
+        JSON.stringify({
+          twin_id: "twin_1",
+          verified_facts: ["From the file"],
+          goals: ["Ship the beta"],
+        }),
+      ],
+      "persona.json",
+      { type: "application/json" },
+    );
+    fireEvent.change(screen.getByLabelText(/persona knowledge file/), {
+      target: { files: [file] },
+    });
+
+    await waitFor(() =>
+      expect((screen.getByLabelText("Facts it may rely on") as HTMLTextAreaElement).value).toBe(
+        "From the file",
+      ),
+    );
+    expect((screen.getByLabelText("Preferences and goals") as HTMLTextAreaElement).value).toBe(
+      "Ship the beta",
+    );
+  });
+
+  it("refuses a persona knowledge file for another twin", async () => {
+    world([]);
+
+    await renderInRouter(<OwnerModelPage />, { at: "/owner-model" });
+    fireEvent.click(await screen.findByRole("button", { name: "Add many at once" }));
+    const file = new File(
+      [JSON.stringify({ twin_id: "twin_2", verified_facts: ["Nope"], goals: [] })],
+      "persona.json",
+      { type: "application/json" },
+    );
+    fireEvent.change(screen.getByLabelText(/persona knowledge file/), {
+      target: { files: [file] },
+    });
+
+    expect(await screen.findByText(/belongs to twin twin_2/)).toBeTruthy();
+    expect((screen.getByLabelText("Facts it may rely on") as HTMLTextAreaElement).value).toBe("");
+  });
+
+  it("keeps a typed draft when the file carries only goals", async () => {
+    world([]);
+
+    await renderInRouter(<OwnerModelPage />, { at: "/owner-model" });
+    fireEvent.click(await screen.findByRole("button", { name: "Add many at once" }));
+    fireEvent.change(screen.getByLabelText("Facts it may rely on"), {
+      target: { value: "Typed by hand" },
+    });
+    const file = new File(
+      [JSON.stringify({ twin_id: "twin_1", goals: ["Only a goal"] })],
+      "persona.json",
+      { type: "application/json" },
+    );
+    fireEvent.change(screen.getByLabelText(/persona knowledge file/), {
+      target: { files: [file] },
+    });
+
+    await waitFor(() =>
+      expect((screen.getByLabelText("Preferences and goals") as HTMLTextAreaElement).value).toBe(
+        "Only a goal",
+      ),
+    );
+    expect((screen.getByLabelText("Facts it may rely on") as HTMLTextAreaElement).value).toBe(
+      "Typed by hand",
+    );
   });
 });

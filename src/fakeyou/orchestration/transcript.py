@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -101,6 +101,7 @@ async def _emit_transcript(
     journal: Journal,
     record: MeetingRecord,
     extra: Mapping[str, Any] | None = None,
+    live: Callable[[TranscriptEvent], Awaitable[None]] | None = None,
 ) -> None:
     journal.record(
         "transcript_finalized",
@@ -116,6 +117,8 @@ async def _emit_transcript(
         **(extra or {}),
     )
     record.add_transcript(event)
+    if live is not None and event.finalized and event.text.strip():
+        await live(event)
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,6 +127,7 @@ class TranscriptSinks:
     record: MeetingRecord
     faults: FaultReporter | None = None
     kernel: KernelPort | None = None
+    live: Callable[[TranscriptEvent], Awaitable[None]] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -291,6 +295,7 @@ class TranscriptDrain:
                 journal=self._sinks.journal,
                 record=self._sinks.record,
                 extra=extra,
+                live=self._sinks.live,
             )
         self._pending[:] = [event for event in self._pending if event.id not in self._handled]
 
@@ -349,6 +354,7 @@ class TranscriptDrain:
             journal=self._sinks.journal,
             record=self._sinks.record,
             extra=extra,
+            live=self._sinks.live,
         )
         await self._score_turn(speaker_uuid, "", None, finalized=update.final)
 

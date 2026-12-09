@@ -476,6 +476,23 @@ async def test_join_without_wake_phrase_answers_only_when_the_twin_is_named(
     assert len(agent_calls) == 1
 
 
+def test_join_playback_events_reach_the_live_tap_after_the_spoken_log() -> None:
+    from fakeyou.orchestration.join import _log_playback_event
+
+    order: list[str] = []
+    event = PlaybackEvent("playback_started", "hello", "", utterance=Utterance("t1", 0))
+    run = SimpleNamespace(
+        kernel=None,
+        voice_activity=None,
+        spoken=SimpleNamespace(observe=lambda _event: order.append("spoken")),
+        on_playback=lambda _event: order.append("live"),
+    )
+
+    _log_playback_event(cast(Any, run), event)
+
+    assert order == ["spoken", "live"]
+
+
 def _audio_fakes() -> dict[str, Any]:
     async def prepare(text: str, **_kwargs: Any) -> FakePreparedSpeech:
         return FakePreparedSpeech(text, None, None, None)

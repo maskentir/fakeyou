@@ -17,7 +17,7 @@ import { asApiError } from "@/lib/api-error";
 import { AskBox } from "./ask-box";
 import { DecisionCard } from "./decision-card";
 import { KINDS, type Kind, type Status } from "./decision-labels";
-import { DigestStrip } from "./digest-strip";
+import { IntelligenceSection } from "./intelligence-section";
 import { useMeetingTitles } from "./meeting-titles";
 import { isStaleCursor } from "./register-errors";
 
@@ -36,7 +36,7 @@ export function DecisionsPage({ filters }: { filters: DecisionFilters }) {
         <h1 className="text-4xl">Decisions</h1>
       </header>
       <AskBox meetingTitle={meetingTitle} />
-      <DigestStrip />
+      <IntelligenceSection meetingTitle={meetingTitle} />
       <Register filters={filters} meetingTitle={meetingTitle} />
     </div>
   );

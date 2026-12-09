@@ -21,7 +21,7 @@ from fakeyou.conversation.session import SessionConfig
 from fakeyou.foundation.language import SpokenLanguage
 from fakeyou.foundation.sentences import sentence_end
 from fakeyou.foundation.transcript import EventSource, TranscriptEvent
-from fakeyou.memory.persona import PersonaProfile
+from fakeyou.memory.persona import PersonaProfile, owner_names
 from fakeyou.observability.diagnostics import Diagnostics
 from fakeyou.observability.journal import Journal
 from fakeyou.persistence.owner_model import FrozenOwnerModel
@@ -256,6 +256,7 @@ async def run_scenario(
                 on_transition=lambda *_: None,
                 wake_phrases=(profile.display_name,),
                 twin_names=(profile.display_name,),
+                owner_names=owner_names(profile),
                 barge_in=True,
             ),
             diagnostics=Diagnostics(journal=journal),

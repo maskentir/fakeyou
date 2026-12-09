@@ -1,7 +1,8 @@
-from typing import get_type_hints
+from typing import get_args, get_type_hints
 
 from fakeyou.conversation.reply_planner import (
     Claim,
+    FallbackMemory,
     PlanRead,
     ReplyHandlers,
     ReplyPlanner,
@@ -13,6 +14,7 @@ from fakeyou.conversation.reply_planner import (
     _PlanDraft,
     planned_reply,
 )
+from fakeyou.conversation.state_speech import FallbackKind, fallback_lines
 from fakeyou.foundation.sentences import split_sentences
 from fakeyou.session.speech import BookEntry, ClaimHeader, FactBook, SpeechVerdict
 from tests._conversation_support import claim, plan_reply
@@ -102,7 +104,7 @@ def test_an_unknown_intent_leaves_the_plan_unparsed() -> None:
         plan("The launch.", intent="banana"),
         max_sentences=2,
         language="en",
-        handlers=ReplyHandlers(on_gate=lambda verdict, _claim: rejected.append(verdict)),
+        handlers=ReplyHandlers(on_gate=lambda verdict, _claim, _sentence: rejected.append(verdict)),
         speech_gate=beta_gate(),
     )
 
@@ -327,3 +329,122 @@ def test_the_plan_schema_puts_claims_after_the_header_and_say_last_in_a_claim() 
 def test_the_partial_drafts_mirror_the_plan_models() -> None:
     assert list(get_type_hints(_PlanDraft)) == list(SpeechPlan.model_fields)
     assert list(get_type_hints(_ClaimDraft)) == list(Claim.model_fields)
+
+
+def test_every_fallback_kind_has_distinct_lines_in_each_language() -> None:
+    for locale in ("en", "id"):
+        for kind in get_args(FallbackKind):
+            lines = fallback_lines(kind, locale)
+            assert len(lines) >= 3
+            assert len(set(lines)) == len(lines)
+
+    assert fallback_lines("unsure", "en")[0] == "I'm not sure about that, so I'd rather not guess."
+    assert fallback_lines("owner_commitment", "en")[0] == (
+        "I can't decide that here, so I'll take it back and confirm."
+    )
+    assert set(fallback_lines("unsure", "id")).isdisjoint(fallback_lines("unsure", "en"))
+
+
+def blocked_planner(memory: FallbackMemory) -> ReplyPlanner:
+    return ReplyPlanner(
+        max_sentences=2, language="en", speech_gate=beta_gate(), fallback_memory=memory
+    )
+
+
+def test_a_shared_fallback_memory_never_repeats_the_unsure_line_consecutively() -> None:
+    memory = FallbackMemory()
+    raw = '{"language": "en", "intent": "answer", "text": "The beta is late."}'
+
+    first = blocked_planner(memory).speak(raw)
+    second = blocked_planner(memory).speak(raw)
+    third = blocked_planner(memory).speak(raw)
+
+    assert first == [fallback_lines("unsure", "en")[0]]
+    assert second == [fallback_lines("unsure", "en")[1]]
+    assert third == [fallback_lines("unsure", "en")[2]]
+    assert first != second != third
+
+
+def test_the_no_source_fallback_names_the_missing_source_and_rotates() -> None:
+    memory = FallbackMemory()
+    raw = plan_reply(claim("The beta launches on 14 October.", "om-ghost"))
+
+    first = blocked_planner(memory).speak(raw)
+    second = blocked_planner(memory).speak(raw)
+
+    assert first == [fallback_lines("no_source", "en")[0]]
+    assert "point to" in first[0]
+    assert second == [fallback_lines("no_source", "en")[1]]
+    assert first != second
+
+
+def test_the_owner_commitment_fallback_rotates_within_its_own_lines() -> None:
+    memory = FallbackMemory()
+    raw = plan_reply(claim("Sure, we accept that deadline.", "om-beta"), commits_owner=True)
+
+    first = blocked_planner(memory).speak(raw)
+    second = blocked_planner(memory).speak(raw)
+
+    assert first == [fallback_lines("owner_commitment", "en")[0]]
+    assert second == [fallback_lines("owner_commitment", "en")[1]]
+    assert first != second
+
+
+def test_the_fallback_rotation_wraps_without_repeating_consecutively() -> None:
+    memory = FallbackMemory()
+    raw = '{"language": "en", "intent": "answer", "text": "The beta is late."}'
+    lines = fallback_lines("unsure", "en")
+
+    spoken = [blocked_planner(memory).speak(raw)[0] for _ in range(len(lines) + 1)]
+
+    assert spoken == [lines[index % len(lines)] for index in range(len(lines) + 1)]
+    assert all(first != second for first, second in zip(spoken, spoken[1:], strict=False))
+
+
+def test_the_fallback_rotation_is_tracked_per_language() -> None:
+    memory = FallbackMemory()
+    raw_en = '{"language": "en", "intent": "answer", "text": "The beta is late."}'
+    raw_id = '{"language": "id", "intent": "answer", "text": "The beta is late."}'
+    planner_id = ReplyPlanner(
+        max_sentences=2, language="id", speech_gate=beta_gate(), fallback_memory=memory
+    )
+
+    first_en = blocked_planner(memory).speak(raw_en)
+    first_id = planner_id.speak(raw_id)
+    second_en = blocked_planner(memory).speak(raw_en)
+
+    assert first_en == [fallback_lines("unsure", "en")[0]]
+    assert first_id == [fallback_lines("unsure", "id")[0]]
+    assert second_en == [fallback_lines("unsure", "en")[1]]
+
+
+def test_a_proactive_block_stays_silent_without_consuming_the_rotation() -> None:
+    memory = FallbackMemory()
+    entry = BookEntry("om-beta", "The beta launches on 14 October.", "owner_model")
+    proactive_gate = SpeechGate(lambda: FactBook({"om-beta": entry}), proactive=True)
+    planner = ReplyPlanner(
+        max_sentences=2,
+        language="en",
+        speech_gate=proactive_gate,
+        fallback_memory=memory,
+    )
+
+    assert planner.speak(plan_reply(claim("The beta moved."))) == []
+    raw = '{"language": "en", "intent": "answer", "text": "The beta is late."}'
+    assert blocked_planner(memory).speak(raw) == [fallback_lines("unsure", "en")[0]]
+
+
+def test_the_blocked_sentence_reaches_the_gate_handler() -> None:
+    rejected: list[tuple[str, str | None]] = []
+    planner = ReplyPlanner(
+        max_sentences=2,
+        language="en",
+        handlers=ReplyHandlers(
+            on_gate=lambda verdict, _claim, sentence: rejected.append((verdict, sentence))
+        ),
+        speech_gate=beta_gate(),
+    )
+
+    planner.speak(plan_reply(claim("The beta launches on 3 November.", "om-beta")))
+
+    assert rejected == [("invented_number", "The beta launches on 3 November.")]

@@ -1,5 +1,6 @@
 import asyncio
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -47,8 +48,9 @@ IDENTITY_RULE = (
 DISCLOSURE_RULES: dict[AiDisclosure, str] = {
     "when_asked": "",
     "upfront": (
-        "The first time you speak in this meeting, say in one short clause that you are the "
-        "owner's AI twin."
+        "In your first reply in this meeting, before anything else, say in one short "
+        "clause that you are the owner's AI twin. This first-reply disclosure overrides the "
+        "general rule not to bring it up."
     ),
 }
 OWNER_ITEM_RULES = (
@@ -247,7 +249,13 @@ def number_keywords(language: str) -> tuple[str, ...]:
     return tuple(_NUMBER_VOCABULARY.get(language, ()))
 
 
-def speech_keywords(profile: PersonaProfile, twin_name: str) -> tuple[str, ...]:
+def speech_keywords(profile: PersonaProfile, names: Sequence[str]) -> tuple[str, ...]:
     return tuple(
-        dict.fromkeys((twin_name, *profile.vocabulary, *number_keywords(profile.language)))
+        dict.fromkeys(
+            (
+                *(name for name in names if name),
+                *profile.vocabulary,
+                *number_keywords(profile.language),
+            )
+        )
     )
