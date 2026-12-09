@@ -2009,6 +2009,23 @@
             "title": "Participant Policy Enabled",
             "type": "boolean"
           },
+          "participation_level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "observer",
+                  "addressed",
+                  "contributor",
+                  "owner-voice"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Participation Level"
+          },
           "persona": {
             "$ref": "#/components/schemas/PersonaProfile-Input"
           },
@@ -2106,6 +2123,23 @@
             "default": true,
             "title": "Participant Policy Enabled",
             "type": "boolean"
+          },
+          "participation_level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "observer",
+                  "addressed",
+                  "contributor",
+                  "owner-voice"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Participation Level"
           },
           "persona": {
             "$ref": "#/components/schemas/PersonaProfile-Output"
@@ -3948,6 +3982,23 @@
             "default": true,
             "title": "Participant Policy Enabled",
             "type": "boolean"
+          },
+          "participation_level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "observer",
+                  "addressed",
+                  "contributor",
+                  "owner-voice"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Participation Level"
           },
           "persona": {
             "anyOf": [

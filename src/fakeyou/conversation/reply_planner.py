@@ -8,8 +8,11 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 from fakeyou.config.settings import DEFAULTS
 from fakeyou.conversation.state_speech import FallbackKind, fallback_lines, locale_of
 from fakeyou.foundation.language import SpokenLanguage
+from fakeyou.foundation.participation import ParticipationLevel
 from fakeyou.foundation.sentences import split_sentences
 from fakeyou.session.speech import (
+    OWNER_STANCES,
+    OWNER_VIEWS,
     ClaimAct,
     ClaimBasis,
     ClaimCertainty,
@@ -128,6 +131,7 @@ class SpeechGate:
     compose: Callable[[], FactBook]
     proactive: bool = False
     verify: bool = True
+    authority_level: ParticipationLevel = "owner-voice"
     _book: FactBook | None = None
 
     @property
@@ -211,6 +215,23 @@ class ReplyHandlers:
     on_gate: GateHandler | None = None
     on_sentence: Callable[[int, str, bool], None] | None = None
     on_fallback: FallbackHandler | None = None
+
+
+def owner_view_blocked(claims: Sequence[ClaimHeader], gate: SpeechGate) -> ClaimHeader | None:
+    if not gate.proactive or gate.authority_level != "contributor":
+        return None
+    for claim in claims:
+        if _is_owner_view(claim, gate.book):
+            return claim
+    return None
+
+
+def _is_owner_view(claim: ClaimHeader, book: FactBook) -> bool:
+    if claim.act in OWNER_VIEWS:
+        return True
+    return claim.speaks_as == "owner_proxy" and any(
+        book.entries[ref].kind in OWNER_STANCES for ref in claim.refs if ref in book.entries
+    )
 
 
 class ReplyPlanner:
@@ -406,6 +427,14 @@ class ReplyPlanner:
         )
 
     def _judge(self, gate: SpeechGate, sentence: str, claim: int) -> SpeechVerdict:
+        header = self.claim_header(claim)
+        if (
+            gate.proactive
+            and gate.authority_level == "contributor"
+            and header is not None
+            and _is_owner_view(header, gate.book)
+        ):
+            return "level_blocked"
         if not gate.verify:
             return "pass"
         verdict = check_plan(

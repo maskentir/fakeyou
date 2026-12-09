@@ -5,6 +5,7 @@ from typing import get_args
 from fakeyou.conversation.contribution import OwnerModelSource, RecalledFact, source_registry
 from fakeyou.conversation.reply_planner import SpeechGate, planned_reply
 from fakeyou.conversation.speech_book import BookSource, TurnEvidence, fact_book
+from fakeyou.foundation.participation import ParticipationLevel
 from fakeyou.perception.view import ScreenFact
 from fakeyou.session.speech import ClaimBasis, ClaimHeader, check_claim
 from tests._conversation_support import claim, plan_reply
@@ -493,3 +494,69 @@ def test_the_owner_name_on_the_self_basis_speaks_under_brief_only_scope() -> Non
         )
         == "The owner is Rani."
     )
+
+
+def _proactive_gate(level: ParticipationLevel) -> SpeechGate:
+    registry = source_registry(
+        owner_model={
+            "om-ship": OwnerModelSource(
+                "Ship after the load test passes.", "room_speakable", kind="position"
+            )
+        }
+    )
+    source = BookSource(registry, EVERYTHING, persona_knowledge=True)
+    return SpeechGate(
+        lambda: fact_book(source, heard=TRIGGER, observed="", memory={}),
+        proactive=True,
+        authority_level=level,
+    )
+
+
+def test_a_proactive_owner_view_is_blocked_below_owner_voice() -> None:
+    assert (
+        say(
+            "Ship after the load test passes.",
+            _proactive_gate("contributor"),
+            ["om-ship"],
+            act="opinion",
+        )
+        == ""
+    )
+
+
+def test_a_proactive_owner_view_is_spoken_at_owner_voice() -> None:
+    assert (
+        say(
+            "Ship after the load test passes.",
+            _proactive_gate("owner-voice"),
+            ["om-ship"],
+            act="opinion",
+        )
+        == "Ship after the load test passes."
+    )
+
+
+def test_a_proactive_fact_in_owner_proxy_voice_is_blocked_below_owner_voice() -> None:
+    reply = plan_reply(
+        claim(
+            "Ship after the load test passes.",
+            "om-ship",
+            act="fact",
+            speaks_as="owner_proxy",
+        )
+    )
+
+    assert spoken(reply, _proactive_gate("contributor")) == ""
+
+
+def test_a_proactive_fact_in_reporting_voice_citing_a_stance_is_spoken() -> None:
+    reply = plan_reply(
+        claim(
+            "Ship after the load test passes.",
+            "om-ship",
+            act="fact",
+            speaks_as="reporting",
+        )
+    )
+
+    assert spoken(reply, _proactive_gate("contributor")) == "Ship after the load test passes."

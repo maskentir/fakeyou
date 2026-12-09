@@ -60,7 +60,9 @@ from fakeyou.conversation.turn_queue import (
 from fakeyou.conversation.turn_recovery import RecoveryOptions, TurnRecovery
 from fakeyou.foundation.clock import monotonic
 from fakeyou.foundation.participation import (
+    PROACTIVE_LEVELS,
     ParticipationContext,
+    ParticipationLevel,
     is_vocative,
     mentions_whole_phrase,
 )
@@ -182,6 +184,7 @@ class IngressOptions:
     wake_phrases: tuple[str, ...] = ()
     timing: IngressTiming = IngressTiming()
     barge_in_judge_enabled: bool = True
+    observer: bool = False
 
 
 DEFAULT_INGRESS_OPTIONS = IngressOptions()
@@ -301,10 +304,12 @@ class FloorActor:
         self._paused = False
         self._failure: ConversationError | None = None
         self._wake_phrases = addressing_phrases(ingress.wake_phrases)
+        self._silent_observer = ingress.observer
         self._addressing_names = addressing_phrases(
             (*ingress.addressing_names, *ingress.wake_phrases)
         )
         self._participant_policy = False
+        self._participation_level: ParticipationLevel = "contributor"
         self._others_speaking_signal: Callable[[], bool] | None = None
         self._duck_grace_seconds = resolved.duck_grace_seconds
         self._freeze_sustain_seconds = resolved.freeze_sustain_seconds
@@ -542,6 +547,14 @@ class FloorActor:
         self._participant_policy = options.enabled
         self._others_speaking_signal = options.others_speaking
 
+    @property
+    def participation_level(self) -> ParticipationLevel:
+        return self._participation_level
+
+    def configure_participation_level(self, level: ParticipationLevel) -> None:
+        self._participation_level = level
+        self._silent_observer = level == "observer"
+
     def _prepare_cues(self) -> None:
         session = self._session
         if self._cue is not None and isinstance(session, SupportsCues):
@@ -709,6 +722,15 @@ class FloorActor:
             turn = self._next_deferred(channel)
             if turn is None:
                 break
+            if self._silent_observer:
+                self._journal.record(
+                    "speech_blocked",
+                    source="agent",
+                    transcript_id=turn.event.id,
+                    authority_level="observer",
+                    reason="level",
+                )
+                continue
             sentences_before = self._sentences_spoken
             delivered = await run_deferred_turn(self, self._speech, turn)
             if (
@@ -932,12 +954,30 @@ class FloorActor:
     def receive_chat(self, event: TranscriptEvent) -> bool:
         if not event.text.strip():
             return False
+        if self._silent_observer:
+            self._journal.record(
+                "speech_blocked",
+                source="agent",
+                transcript_id=event.id,
+                authority_level="observer",
+                reason="level",
+            )
+            return False
         if self._judging is None and not self._mentioned(event.text):
             return False
         return self.defer(event, channel="chat", needs_quiet_floor=False)
 
     def receive_attention(self, event: TranscriptEvent, *, channel: ReplyChannel) -> bool:
         if not event.text.strip():
+            return False
+        if self._silent_observer or self._participation_level not in PROACTIVE_LEVELS:
+            self._journal.record(
+                "speech_blocked",
+                source="agent",
+                transcript_id=event.id,
+                authority_level=self._participation_level,
+                reason="level",
+            )
             return False
         if event.text == self._last_attention:
             return False
@@ -1485,6 +1525,16 @@ class FloorActor:
             )
             return None
         if event.id in self._seen:
+            return None
+        if self._silent_observer:
+            self._seen.add(event.id)
+            self._journal.record(
+                "speech_blocked",
+                source="agent",
+                transcript_id=event.id,
+                authority_level="observer",
+                reason="level",
+            )
             return None
         if self._is_overlap_duplicate(event):
             self._journal.record(

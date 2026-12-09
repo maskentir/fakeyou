@@ -62,6 +62,11 @@ from fakeyou.conversation.turn_judge import ModelTurnJudge, TurnJudge
 from fakeyou.db.engine import open_database
 from fakeyou.db.schema import require_current
 from fakeyou.db.voiceprint_store import VoiceprintRepository, VoiceprintStore
+from fakeyou.foundation.participation import (
+    PROACTIVE_LEVELS,
+    ParticipationLevel,
+    effective_participation_level,
+)
 from fakeyou.foundation.transcript import TranscriptEvent
 from fakeyou.identity.verify import CalibrationArtifact, load_calibration_artifact
 from fakeyou.identity.voiceprint_embed import SpeakerEmbedder, load_embedder
@@ -540,6 +545,8 @@ class _ConversationBuilder:
         agent: MeetingAgent,
         contributor: Any | None = None,
         critic: ContributionCritic | None = None,
+        *,
+        participation_level: ParticipationLevel = "addressed",
     ) -> MeetingResponder:
         return MeetingResponder(
             agent,
@@ -556,6 +563,7 @@ class _ConversationBuilder:
             critic=critic,
             critic_threshold=self._settings.perception.attention.critic_confidence,
             recall_feed=self.recall_listener,
+            participation_level=participation_level,
         )
 
     def build_turns(
@@ -563,6 +571,7 @@ class _ConversationBuilder:
         responder: MeetingResponder,
         *,
         participant_policy_enabled: bool = False,
+        participation_level: ParticipationLevel = "addressed",
     ) -> MeetingTurns:
         conversation_settings = self._settings.conversation
         judge_settings = self._settings.turn_judge
@@ -578,6 +587,7 @@ class _ConversationBuilder:
                 barge_in_judge_enabled=conversation_settings.barge_in_judge_enabled,
                 apologize=self._agent.apologize,
                 participant_policy_enabled=participant_policy_enabled,
+                participation_level=participation_level,
                 others_speaking=self._behavior.others_speaking,
                 presence=self._behavior.presence,
                 judge=self._judge(names),
@@ -633,13 +643,22 @@ async def open_conversation(
         builder.add_routing()
         builder.add_fallback()
         builder.add_speaker_attribution()
+        level = effective_participation_level(
+            getattr(config, "participation_level", None),
+            attention_enabled=config.attention.enabled,
+        )
         responder = builder.build_responder(
             builder.build_agent(model),
-            builder.build_contributor(model) if config.attention.enabled else None,
+            builder.build_contributor(model)
+            if config.attention.enabled and level in PROACTIVE_LEVELS
+            else None,
             LazyCritic(builder.build_critic),
+            participation_level=level,
         )
         turns = builder.build_turns(
-            responder, participant_policy_enabled=config.participant_policy_enabled
+            responder,
+            participant_policy_enabled=config.participant_policy_enabled,
+            participation_level=level,
         )
         resources.push_async_callback(turns.actor.close)
         if builder.recall_listener is not None:

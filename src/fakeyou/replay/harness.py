@@ -12,6 +12,7 @@ from fakeyou.config.settings import Settings
 from fakeyou.conversation.meeting_turns import MeetingTurns
 from fakeyou.conversation.session import MeetingAudio, SessionConfig
 from fakeyou.foundation.clock import using_clock
+from fakeyou.foundation.participation import ParticipationLevel
 from fakeyou.foundation.transcript import (
     AttentionContext,
     TranscriptEvent,
@@ -78,6 +79,7 @@ class RecordedBehavior:
     wake_phrases: tuple[str, ...] = ()
     barge_in: bool = False
     participant_policy_enabled: bool = False
+    participation_level: ParticipationLevel | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,6 +164,10 @@ def recorded_behavior(session_path: Path) -> RecordedBehavior:
         )
     )
     phrases = str(session.get("wake_phrase") or "")
+    raw_level = session.get("participation_level")
+    level: ParticipationLevel | None = (
+        raw_level if raw_level in ("observer", "addressed", "contributor", "owner-voice") else None
+    )
     return RecordedBehavior(
         owner_id=str(session.get("owner_id") or REPLAY_OWNER_ID),
         twin_id=str(session.get("twin_id") or REPLAY_TWIN_ID),
@@ -169,6 +175,7 @@ def recorded_behavior(session_path: Path) -> RecordedBehavior:
         wake_phrases=tuple(phrase.strip() for phrase in phrases.split(",") if phrase.strip()),
         barge_in=bool(session.get("barge_in")),
         participant_policy_enabled=bool(session.get("participant_policy_enabled")),
+        participation_level=level,
     )
 
 

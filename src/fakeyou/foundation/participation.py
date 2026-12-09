@@ -2,8 +2,21 @@ import json
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Literal
 
 from fakeyou.foundation.resources import read_package_text
+
+ParticipationLevel = Literal["observer", "addressed", "contributor", "owner-voice"]
+PROACTIVE_LEVELS: frozenset[ParticipationLevel] = frozenset({"contributor", "owner-voice"})
+
+
+def effective_participation_level(
+    explicit: ParticipationLevel | None, *, attention_enabled: bool
+) -> ParticipationLevel:
+    if explicit is not None:
+        return explicit
+    return "contributor" if attention_enabled else "addressed"
+
 
 _TOKEN = re.compile(r"[^\W_]+")
 _VOCATIVE_FOLLOW = ",.!?;:"

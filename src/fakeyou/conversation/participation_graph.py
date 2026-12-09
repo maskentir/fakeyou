@@ -44,6 +44,7 @@ class ParticipationRuntime:
     thresholds: JudgeThresholds
     cache: JudgeCache | None = None
     twin_busy: bool = False
+    authority_level: str = "addressed"
 
 
 class ParticipationState(TypedDict):
@@ -139,7 +140,7 @@ def fallback_decision(context: ParticipationContext) -> ParticipationDecision:
 
 
 def _record(
-    journal: JournalSink,
+    runtime: ParticipationRuntime,
     state: ParticipationState,
     verdict: ParticipationDecision,
     source: DecisionSource,
@@ -161,7 +162,7 @@ def _record(
             "state_question": judgement.state_question,
             "owner_claim": judgement.owner_claim,
         }
-    journal.record(
+    runtime.journal.record(
         "policy_decided",
         source="agent",
         transcript_id=state["transcript_id"],
@@ -169,6 +170,7 @@ def _record(
         reason=verdict.reason_code,
         decision_source=source,
         confidence=verdict.confidence,
+        authority_level=runtime.authority_level,
         **fields,
     )
     return {"last_participation": verdict, "decision_source": source}
@@ -178,13 +180,13 @@ def _hold_floor(state: ParticipationState, runtime: ParticipationRuntime) -> Par
     verdict = ParticipationDecision(
         decision="silent", confidence=1.0, reason_code="floor_occupied", addressee="everyone"
     )
-    return _record(runtime.journal, state, verdict, "floor")
+    return _record(runtime, state, verdict, "floor")
 
 
 async def _judge(state: ParticipationState, runtime: ParticipationRuntime) -> ParticipationVerdict:
     cache, window = runtime.cache, state["window"]
     if cache is None or window is None:
-        return _record(runtime.journal, state, fallback_decision(state["context"]), "fallback")
+        return _record(runtime, state, fallback_decision(state["context"]), "fallback")
     judgement, error = await capture_error(partial(cache.judgement, window))
     if judgement is None:
         return _fall_back(state, runtime, judge_failure_code(error))
@@ -195,7 +197,7 @@ async def _judge(state: ParticipationState, runtime: ParticipationRuntime) -> Pa
         sole_human_responder=window.sole_human_responder,
         twin_busy=window.twin_speaking or runtime.twin_busy,
     )
-    return _record(runtime.journal, state, verdict, "judge", judgement)
+    return _record(runtime, state, verdict, "judge", judgement)
 
 
 async def participate(
@@ -212,4 +214,4 @@ def _fall_back(
     runtime.journal.record(
         "policy_judge_failed", source="agent", transcript_id=state["transcript_id"], code=code
     )
-    return _record(runtime.journal, state, fallback_decision(state["context"]), "fallback")
+    return _record(runtime, state, fallback_decision(state["context"]), "fallback")

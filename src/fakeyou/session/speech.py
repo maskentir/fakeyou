@@ -25,6 +25,7 @@ SpeechVerdict = Literal[
     "guess_as_fact",
     "speaks_as_mismatch",
     "critic_refused",
+    "level_blocked",
 ]
 ClaimAct = Literal["fact", "opinion", "proposal", "question", "meta"]
 ClaimBasis = Literal[

@@ -18,6 +18,7 @@ from fakeyou.config.settings import Settings
 from fakeyou.conversation.session import SessionConfig, SessionResult
 from fakeyou.db.jobs import JobQueue
 from fakeyou.db.session_status import SECONDS_PER_MINUTE, SessionStatus, SessionStatusRepository
+from fakeyou.foundation.participation import ParticipationLevel
 from fakeyou.foundation.speakers import speaker_name
 from fakeyou.foundation.taxonomy import TERMINAL_PHASES, PublicPhase, TerminalReason
 from fakeyou.foundation.transcript import TranscriptEvent
@@ -116,6 +117,9 @@ class Snapshot(Protocol):
     def participant_policy_enabled(self) -> bool: ...
 
     @property
+    def participation_level(self) -> ParticipationLevel | None: ...
+
+    @property
     def participant_evidence_enabled(self) -> bool: ...
 
     @property
@@ -188,6 +192,7 @@ def join_request_for(snapshot: Snapshot, settings: Settings, *, resume: bool) ->
         wake_phrase=snapshot.wake_phrase,
         barge_in=snapshot.barge_in,
         participant_policy_enabled=snapshot.participant_policy_enabled,
+        participation_level=snapshot.participation_level,
         participant_evidence_enabled=snapshot.participant_evidence_enabled,
         brief_path=brief_path,
         owner_model=snapshot.owner_model,
