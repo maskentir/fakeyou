@@ -129,6 +129,19 @@ async def test_a_reviewed_supersession_counts_only_when_accepted(
     assert body["pending_review"] == []
 
 
+async def test_a_related_pending_suggestion_waits_for_review_without_conflict(
+    api: MemoryHarness,
+) -> None:
+    await suggest(api, ScriptedModel(postgres_versus_mysql("related_discussion")))
+
+    body = await digest(api)
+
+    assert pairs(body["pending_review"]) == [
+        ("related_discussion", "machine_suggested", POSTGRES, MYSQL)
+    ]
+    assert (body["conflicts"], body["changes"]) == ([], [])
+
+
 async def test_a_pair_both_curated_and_suggested_appears_once_as_curated(
     api: MemoryHarness,
 ) -> None:

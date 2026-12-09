@@ -58,13 +58,31 @@ class BookSource:
     permissions: frozenset[str] = frozenset()
     persona_knowledge: bool = True
     verify: bool = True
+    twin_names: tuple[str, ...] = ()
+    owner_names: tuple[str, ...] = ()
 
 
 def _speakable(permission: str, source: BookSource) -> Disclosure:
     return "room_speakable" if permission in source.permissions else "owner_only"
 
 
+def _self_entries(source: BookSource) -> Iterator[BookEntry]:
+    for index, name in enumerate(source.twin_names):
+        yield BookEntry(
+            f"self:name:{index}", f"One of the twin's names is {name}.", "self", "room_speakable"
+        )
+    for index, name in enumerate(source.owner_names):
+        yield BookEntry(f"self:owner:{index}", f"The owner is {name}.", "self", "room_speakable")
+    yield BookEntry(
+        "self:presence",
+        "The twin is present in this meeting and listening.",
+        "self",
+        "room_speakable",
+    )
+
+
 def _entries(source: BookSource, memory: Mapping[str, RecalledFact]) -> Iterator[BookEntry]:
+    yield from _self_entries(source)
     registry = source.registry
     facts = _speakable("explain_facts", source)
     questions = _speakable("ask_brief_questions", source)
