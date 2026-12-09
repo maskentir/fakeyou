@@ -80,6 +80,63 @@
         "title": "AccountView",
         "type": "object"
       },
+      "ActionItemStateSubmit": {
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "enum": [
+              "open",
+              "done"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "ActionItemStateSubmit",
+        "type": "object"
+      },
+      "ActionItemStateView": {
+        "additionalProperties": false,
+        "properties": {
+          "meeting_id": {
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "record_id": {
+            "title": "Record Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "done"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by": {
+            "title": "Updated By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "meeting_id",
+          "state",
+          "updated_by",
+          "updated_at"
+        ],
+        "title": "ActionItemStateView",
+        "type": "object"
+      },
       "AdminFlag": {
         "additionalProperties": false,
         "properties": {
@@ -274,6 +331,30 @@
         "title": "AnswerStatementView",
         "type": "object"
       },
+      "BriefCoverageView": {
+        "additionalProperties": false,
+        "properties": {
+          "debrief": {
+            "title": "Debrief",
+            "type": "string"
+          },
+          "meeting_id": {
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "record_count": {
+            "title": "Record Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "meeting_id",
+          "debrief",
+          "record_count"
+        ],
+        "title": "BriefCoverageView",
+        "type": "object"
+      },
       "BriefDocument": {
         "additionalProperties": false,
         "properties": {
@@ -379,6 +460,41 @@
         "title": "BriefDocument",
         "type": "object"
       },
+      "BriefEvidenceView": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "attribution": {
+            "title": "Attribution",
+            "type": "string"
+          },
+          "entry_id": {
+            "title": "Entry Id",
+            "type": "string"
+          },
+          "participant_id": {
+            "title": "Participant Id",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry_id",
+          "quote",
+          "participant_id",
+          "attribution",
+          "at"
+        ],
+        "title": "BriefEvidenceView",
+        "type": "object"
+      },
       "BriefItem": {
         "additionalProperties": false,
         "properties": {
@@ -399,6 +515,84 @@
           "text"
         ],
         "title": "BriefItem",
+        "type": "object"
+      },
+      "BriefItemView": {
+        "additionalProperties": false,
+        "properties": {
+          "assignee_claim": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Claim"
+          },
+          "due_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Text"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/BriefEvidenceView"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "lifecycle_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lifecycle State"
+          },
+          "meeting_id": {
+            "title": "Meeting Id",
+            "type": "string"
+          },
+          "record_id": {
+            "title": "Record Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "meeting_id",
+          "kind",
+          "status",
+          "text",
+          "assignee_claim",
+          "due_text",
+          "lifecycle_state",
+          "evidence"
+        ],
+        "title": "BriefItemView",
         "type": "object"
       },
       "BucketCountView": {
@@ -621,6 +815,72 @@
           "reply"
         ],
         "title": "ChatTurnView",
+        "type": "object"
+      },
+      "ChiefOfStaffBriefView": {
+        "additionalProperties": false,
+        "properties": {
+          "action_items": {
+            "items": {
+              "$ref": "#/components/schemas/BriefItemView"
+            },
+            "title": "Action Items",
+            "type": "array"
+          },
+          "corrupt_meetings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Corrupt Meetings",
+            "type": "array"
+          },
+          "coverage": {
+            "items": {
+              "$ref": "#/components/schemas/BriefCoverageView"
+            },
+            "title": "Coverage",
+            "type": "array"
+          },
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/BriefItemView"
+            },
+            "title": "Decisions",
+            "type": "array"
+          },
+          "meeting_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Id"
+          },
+          "open_questions": {
+            "items": {
+              "$ref": "#/components/schemas/BriefItemView"
+            },
+            "title": "Open Questions",
+            "type": "array"
+          },
+          "twin_id": {
+            "title": "Twin Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "twin_id",
+          "meeting_id",
+          "action_items",
+          "decisions",
+          "open_questions",
+          "coverage",
+          "corrupt_meetings"
+        ],
+        "title": "ChiefOfStaffBriefView",
         "type": "object"
       },
       "ClassifierIdentity": {
@@ -6089,6 +6349,67 @@
         ]
       }
     },
+    "/v1/sessions/{meeting_id}/action-items/{record_id}/state": {
+      "post": {
+        "operationId": "set_action_item_state",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "title": "Record Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "meeting_id",
+            "required": true,
+            "schema": {
+              "title": "Meeting Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActionItemStateSubmit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionItemStateView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Action Item State",
+        "tags": [
+          "debrief"
+        ]
+      }
+    },
     "/v1/sessions/{meeting_id}/debrief": {
       "get": {
         "operationId": "read_debrief_artifact",
@@ -6750,6 +7071,64 @@
         "summary": "Retire Twin",
         "tags": [
           "accounts"
+        ]
+      }
+    },
+    "/v1/twins/{twin_id}/chief-of-staff-brief": {
+      "get": {
+        "operationId": "read_chief_of_staff_brief",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "twin_id",
+            "required": true,
+            "schema": {
+              "title": "Twin Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "meeting_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Meeting Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChiefOfStaffBriefView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Chief Of Staff Brief",
+        "tags": [
+          "chief-of-staff"
         ]
       }
     },

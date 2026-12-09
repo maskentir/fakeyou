@@ -95,6 +95,9 @@
     "/v1/sessions/{meeting_id}": [
       "get"
     ],
+    "/v1/sessions/{meeting_id}/action-items/{record_id}/state": [
+      "post"
+    ],
     "/v1/sessions/{meeting_id}/debrief": [
       "get"
     ],
@@ -139,6 +142,9 @@
     "/v1/twins/{twin_id}": [
       "delete"
     ],
+    "/v1/twins/{twin_id}/chief-of-staff-brief": [
+      "get"
+    ],
     "/v1/twins/{twin_id}/join-profile": [
       "delete",
       "get",
@@ -180,17 +186,23 @@
   "schemas": [
     "AccountCreate",
     "AccountView",
+    "ActionItemStateSubmit",
+    "ActionItemStateView",
     "AdminFlag",
     "AgedRecordView",
     "AnswerStatementView",
+    "BriefCoverageView",
     "BriefDocument",
+    "BriefEvidenceView",
     "BriefItem",
+    "BriefItemView",
     "BucketCountView",
     "CalendarMeetingView",
     "CalendarPreferences",
     "CalendarView",
     "ChatTurn",
     "ChatTurnView",
+    "ChiefOfStaffBriefView",
     "ClassifierIdentity",
     "CuratedComparison",
     "DebriefItem",
