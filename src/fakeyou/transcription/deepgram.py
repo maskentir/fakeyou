@@ -39,6 +39,7 @@ KEEPALIVE_IDLE_SECONDS = 0.5
 KEEPALIVE_CHUNK_SECONDS = 0.1
 DEEPGRAM_LANGUAGES = frozenset({"en", "id"})
 _RECOVERABLE_MARKERS = (
+    "net-0001",
     "keepalive",
     "timed out",
     "timeout",

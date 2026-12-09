@@ -269,7 +269,12 @@ class _StatusError(WebSocketException):
 
 @pytest.mark.parametrize(
     ("status", "kind"),
-    [(401, "unauthorized"), (402, "payment_required"), (429, "rate_limited")],
+    [
+        (401, "unauthorized"),
+        (402, "payment_required"),
+        (429, "rate_limited"),
+        (500, "rate_limited"),
+    ],
 )
 async def test_connect_http_failure_maps_to_a_provider_rejection(
     status: int, kind: str, monkeypatch: pytest.MonkeyPatch
