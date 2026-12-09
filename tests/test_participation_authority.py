@@ -285,6 +285,7 @@ async def test_an_addressed_actor_blocks_attention_before_queueing() -> None:
         ),
     )
 
+    actor.configure_participation_level("addressed")
     accepted = actor.receive_attention(_attention_event(), channel="voice")
 
     assert accepted is False

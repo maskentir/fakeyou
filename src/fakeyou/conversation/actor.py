@@ -309,7 +309,7 @@ class FloorActor:
             (*ingress.addressing_names, *ingress.wake_phrases)
         )
         self._participant_policy = False
-        self._participation_level: ParticipationLevel = "addressed"
+        self._participation_level: ParticipationLevel = "contributor"
         self._others_speaking_signal: Callable[[], bool] | None = None
         self._duck_grace_seconds = resolved.duck_grace_seconds
         self._freeze_sustain_seconds = resolved.freeze_sustain_seconds
