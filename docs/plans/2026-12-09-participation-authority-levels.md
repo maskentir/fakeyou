@@ -56,8 +56,8 @@ attention enabled → `contributor`, disabled → `addressed` (the settings
 default is enabled, so default deployments derive `contributor`). The level
 is a ceiling, not a replacement switch: effective proactive speech still
 requires the existing attention gates conjunctively — moments binding needs
-level ≥ `contributor` **and** `transcript_moments`, contributor presence
-needs level ≥ `contributor` **and** attention enabled — and an explicit
+level ≥ `contributor` **and** attention enabled **and** `transcript_moments`,
+contributor presence needs level ≥ `contributor` **and** attention enabled — and an explicit
 `addressed` level disables both proactive sites (moments binding and
 contributor), because the regular agent would otherwise still speak
 proactively through the gated path. When set, the level wins over the
@@ -104,9 +104,11 @@ standing profile-level switch. There is no mid-session raise path.
 ## Audit and reporting
 
 Authority is recorded where the permitting happens, per lane: reactive
-`policy_decided` rows gain `authority_level`; proactive and chat utterances
-carry `authority_level` plus their permitting basis (claim headers) on
-`contribution_verified` / `critic_decided`; level blocks journal
+`policy_decided` rows gain `authority_level`; proactive utterances carry
+`authority_level` plus their permitting basis (claim headers) on
+`contribution_verified` / `critic_decided`, and chat utterances carry it on
+`reply_plan_observed` / `chat_reply_finished` (ordinary chat replies emit
+neither verified nor critic rows); level blocks journal
 `blocked_by_level` rows at the gating site. The session report counts
 spoken turns by authority path (addressed / proactive-cited / owner-voice /
 blocked-by-level) across both event families, so a C-5 report at a
@@ -128,7 +130,9 @@ configs predating the field derive the same effective behavior as today
 (attention-derived level, both proactive sites), covered by config/snapshot
 unit tests — explicitly not by replay parity, since replay configs never
 exercised the proactive lane. The field lands in `SessionConfig`, the join
-profile schemas, consumer resume re-derivation, and the replay harness's
+profile schemas (`SessionCreate`/`SessionSnapshot`/`JoinRequest`, by the
+`participant_policy_enabled` precedent, so snapshot-based resume preserves an
+explicit level), consumer resume re-derivation, and the replay harness's
 recorded-behavior mapping; persisted session snapshots predate it and load
 tolerantly (digest is not recomputed on load), so no snapshot migration is
 required.
