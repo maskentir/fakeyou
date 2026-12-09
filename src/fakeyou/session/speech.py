@@ -267,7 +267,25 @@ def _grounding(entry: BookEntry) -> str:
 
 
 _SELF_STOPWORDS = frozenset(
-    {"the", "is", "on", "a", "an", "your", "you", "are", "to", "of", "in", "one", "names", "name"}
+    {
+        "the",
+        "is",
+        "on",
+        "a",
+        "an",
+        "your",
+        "you",
+        "are",
+        "to",
+        "of",
+        "in",
+        "one",
+        "names",
+        "name",
+        "s",
+        "this",
+        "meeting",
+    }
 )
 
 
@@ -280,10 +298,6 @@ _SELF_REFERENCE_TOKENS = frozenset(
         "we",
         "us",
         "our",
-        "saya",
-        "aku",
-        "kami",
-        "kita",
         "here",
         "present",
         "listening",

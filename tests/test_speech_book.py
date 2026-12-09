@@ -458,7 +458,15 @@ def test_a_third_person_confirmation_on_the_self_basis_falls_back() -> None:
         self_gate(twin_names=("Fakeyou Twin",)),
     ) == ("I don't have anything I can point to that answers that, so I won't guess.")
     assert say_self(
-        "Peluncuran dikonfirmasi pada hari Jumat.",
+        "It's confirmed for Friday.",
+        self_gate(twin_names=("Fakeyou Twin",)),
+    ) == ("I don't have anything I can point to that answers that, so I won't guess.")
+    assert say_self(
+        "The launch's date is Friday.",
+        self_gate(twin_names=("Fakeyou Twin",)),
+    ) == ("I don't have anything I can point to that answers that, so I won't guess.")
+    assert say_self(
+        "This meeting confirms the launch is on Friday.",
         self_gate(twin_names=("Fakeyou Twin",)),
     ) == ("I don't have anything I can point to that answers that, so I won't guess.")
 

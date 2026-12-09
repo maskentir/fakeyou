@@ -279,4 +279,10 @@ async def test_a_state_question_turn_drops_its_draft_and_speaks_the_state_answer
     assert context.speaker.utterances == ["I can see Ana here."]
     assert journal.reasons("reply_draft_dropped") == ["unused"]
     assert not journal.has("reply_draft_accepted")
-    assert journal.has("state_answer_selected")
+    dropped_at = next(
+        index for index, (name, _) in enumerate(journal.rows) if name == "reply_draft_dropped"
+    )
+    selected_at = next(
+        index for index, (name, _) in enumerate(journal.rows) if name == "state_answer_selected"
+    )
+    assert dropped_at < selected_at
