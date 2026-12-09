@@ -21,7 +21,7 @@ dependencies = [
     "langchain-mcp-adapters>=0.2,<0.3",
     "langchain-openai>=1,<2",
     "langgraph==1.2.12",
-    "langgraph-checkpoint-postgres>=3,<4",
+    "langgraph-checkpoint-postgres>=3.2.1,<4",
     "mcp>=1.26,<2",
     "numpy>=2.5,<3",
     "openai==3.50.0",
