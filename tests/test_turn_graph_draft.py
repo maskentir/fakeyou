@@ -9,6 +9,8 @@ from fakeyou.conversation.reply_draft import HeldEffects, ReplyDrafts
 from fakeyou.conversation.reply_planner import SpokenChunk
 from fakeyou.conversation.turn_graph import (
     Responder,
+    StateAnswer,
+    StateSpeech,
     ToolStartHook,
     TurnInput,
     build_speech_graph,
@@ -116,11 +118,16 @@ class SlowFinalJudge:
 
 
 def runtime(
-    final: TurnJudgement, journal: Journal, model: Model, history: History | None = None
+    final: TurnJudgement,
+    journal: Journal,
+    model: Model,
+    history: History | None = None,
+    state_speech: StateSpeech | None = None,
 ) -> TurnTestContext:
     return TurnTestContext(
         speaker=Speaker(),
         journal=journal,
+        state_speech=state_speech,
         stream_turn=model,
         judging=TurnJudging(
             cache=JudgeCache(SlowFinalJudge(final, history)),
@@ -251,3 +258,25 @@ async def test_a_draft_starts_on_the_final_without_any_earlier_judgement() -> No
 
     assert model.requests == ["e1:draft"]
     assert journal.has("reply_draft_accepted")
+
+
+async def test_a_state_question_turn_drops_its_draft_and_speaks_the_state_answer() -> None:
+    journal, model = Journal(), Model()
+
+    def state_speech(_question: str, _language: str | None) -> StateAnswer:
+        return StateAnswer("I can see Ana here.", None)
+
+    context = runtime(
+        judged("reply", state_question="attendance"),
+        journal,
+        model,
+        state_speech=state_speech,
+    )
+
+    await converse(context, "twin who else is in")
+
+    assert isinstance(context.speaker, Speaker)
+    assert context.speaker.utterances == ["I can see Ana here."]
+    assert journal.reasons("reply_draft_dropped") == ["unused"]
+    assert not journal.has("reply_draft_accepted")
+    assert journal.has("state_answer_selected")

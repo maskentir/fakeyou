@@ -1074,11 +1074,13 @@ async def answer_state(
     if question is None or runtime.state_speech is None:
         return False
     if planned.plan.output == "chat" and bound is not None and bound.chat is not None:
+        _drop_draft(runtime, (final,), "unused")
         await _withhold_chat(runtime, final, planned, generation, bound)
         return True
     answer = runtime.state_speech(question, planned.plan.language)
     if answer is None:
         return False
+    _drop_draft(runtime, (final,), "unused")
     text = answer.text
     runtime.journal.record(
         "state_answer_selected",
