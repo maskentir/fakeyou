@@ -673,7 +673,7 @@ requires-dist = [
     { name = "pysastrawi", specifier = ">=1.2.1,<2" },
     { name = "python-dotenv", specifier = ">=1.2,<2" },
     { name = "redis", specifier = ">=8.1.0,<9" },
-    { name = "sentencex", specifier = "==1.0.31" },
+    { name = "sentencex", specifier = "==1.0.37" },
     { name = "sherpa-onnx", marker = "extra == 'voiceprint'", specifier = "==2.0.1" },
     { name = "sherpa-onnx-core", marker = "sys_platform == 'darwin' and extra == 'voiceprint'", specifier = "==2.0.1" },
     { name = "sqlalchemy", specifier = ">=2.0,<3" },
@@ -2685,16 +2685,20 @@ wheels = [
 
 [[package]]
 name = "sentencex"
-version = "1.0.31"
+version = "1.0.37"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/e7/07/7a8b59f575b9085fcfde10b560e5fd0332080bb7d2e418f35334d39fbfe6/sentencex-1.0.31.tar.gz", hash = "sha256:22c5f1de7c03e15fa7ad9f30a5efdc101be0f83d1f29a19d376a09de341cfdd4", size = 214557, upload-time = "2026-09-14T05:08:26.539Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c0/6f/c37d4302535b570855f6d6fb5abb63a756c521911d8eeb8ec9fb1ce9638f/sentencex-1.0.37.tar.gz", hash = "sha256:d64dcd65d8d2613e24c58973614fb2f669bca5d1384351f261373adb215565b9", size = 220618, upload-time = "2026-12-04T04:42:57.141Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f8/e0/0449e4f37b3b4b200fa72bd735eff10a1050c1adc8c4de8d05cdc28012b4/sentencex-1.0.31-cp312-cp312-macosx_10_12_x86_64.whl", hash = "sha256:4546cb8b2a6960a5944e0cd643c6ef9a706d572490dc97557b2130b438018819", size = 1095976, upload-time = "2026-09-14T05:07:36.144Z" },
-    { url = "https://files.pythonhosted.org/packages/22/1b/0353d205b0e8fffc92288e0d3ba524109e1cd2ea95ffa05d4eec108311b3/sentencex-1.0.31-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:e2fdac5bb9339cbbfbcbfa9e4b202eb75cddea745158b1f747e33e4c678d0114", size = 1070168, upload-time = "2026-09-14T05:07:37.411Z" },
-    { url = "https://files.pythonhosted.org/packages/71/92/76c0168afb5b0a543101f113025bd17a7f32adade8f2718a87f5d9a9f783/sentencex-1.0.31-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:0ee7991804b0d6df984ee5cdf643cc9ebb963b89b2c6e4d4a51f11c8e7d8fd28", size = 1227148, upload-time = "2026-09-14T05:07:38.827Z" },
-    { url = "https://files.pythonhosted.org/packages/27/c5/066cbf0a297e11ccbd2284334bb1bcf437edaf83f34d16c7e30722e51b0e/sentencex-1.0.31-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:30735c34e217365fe0e0c2bc9c03824187987613547c5cd76a1b484322df60ca", size = 1218099, upload-time = "2026-09-14T05:07:40.188Z" },
-    { url = "https://files.pythonhosted.org/packages/76/04/90dfae5d2de158dac6ea776b102e33a4157198dcb67b1c00ffe5bc79b1ed/sentencex-1.0.31-cp312-cp312-manylinux_2_5_i686.manylinux1_i686.whl", hash = "sha256:729461669583149e9a2a77aff260fdc769aa40808002aa0e4d991af8837ae0a2", size = 1252053, upload-time = "2026-09-14T05:07:41.518Z" },
-    { url = "https://files.pythonhosted.org/packages/9d/70/620607a07a4639ed72a9af6c07ccbd6f5da0ede5919a0e242473c2dc2d48/sentencex-1.0.31-cp312-cp312-win_amd64.whl", hash = "sha256:6a1cff5480379342c2150723b14be852343d7bc0d397eedad1ad1e7880244f74", size = 929769, upload-time = "2026-09-14T05:07:42.997Z" },
+    { url = "https://files.pythonhosted.org/packages/b3/88/1ba338be196a05bcd3163b87ae600c2d24265a8c1855ec448fa02383166b/sentencex-1.0.37-cp312-cp312-macosx_10_12_x86_64.whl", hash = "sha256:dc66ec2af795586572cf9e76053de7c5b786117e58598dfa799006f7bc60a954", size = 1108916, upload-time = "2026-12-04T04:41:33.528Z" },
+    { url = "https://files.pythonhosted.org/packages/d3/04/621e069daa88c85a1b2e4da7019f1517c9da04b9f5895543da1e92295a7c/sentencex-1.0.37-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:db69c6a93c81173c9747f9a579ce478234e7603d9e508e8ef076436032a1d945", size = 1081777, upload-time = "2026-12-04T04:41:34.969Z" },
+    { url = "https://files.pythonhosted.org/packages/93/d7/32101c59f3972cacdaef62d5bd14692ad5ec7b15f04b457c7aff9c40e718/sentencex-1.0.37-cp312-cp312-manylinux1_i686.manylinux_2_5_i686.whl", hash = "sha256:4857108960f6ed92471fc1f116c55bd3a9b3270cff9f373522f497e298d76dd8", size = 1264284, upload-time = "2026-12-04T04:41:37.499Z" },
+    { url = "https://files.pythonhosted.org/packages/8a/be/4c6851e3dc61fcab8283280288aa20a24be2ddf52f655f1a3cca4f10f1d2/sentencex-1.0.37-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:1c8e7641b932cdc401e55ee43db1f4222d8a7ad391e87e33856e08113b27dc47", size = 1234959, upload-time = "2026-12-04T04:41:39.101Z" },
+    { url = "https://files.pythonhosted.org/packages/c0/43/662d98c61c5afb55b51b98d32486af96acaada2fc8545fa00f871effd86e/sentencex-1.0.37-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:eeb93f361fa5fbf82d513ceb3b6326886143d8cd5fb6f8fc8b8e0ab64242503b", size = 1231664, upload-time = "2026-12-04T04:41:40.715Z" },
+    { url = "https://files.pythonhosted.org/packages/a4/53/2ed1d7083673a77890422e0b524c68e9daa333cb8bb3f8f75af0d5c0d1f4/sentencex-1.0.37-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:6425a8f2a7201142a431a0bce88a151291cb1184e82a1ee66109da978f56d839", size = 1413923, upload-time = "2026-12-04T04:41:42.177Z" },
+    { url = "https://files.pythonhosted.org/packages/7d/34/9bf02be6506ad71e81e3eb526b181890c2ec759dff7ae700d815efd8e777/sentencex-1.0.37-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:dcb6ad7bffa1afd1292968d6ab8537285cfdf117b74fdcf966e34648ef6346d4", size = 1479589, upload-time = "2026-12-04T04:41:43.624Z" },
+    { url = "https://files.pythonhosted.org/packages/c7/4c/cb3be34429ea858c87266917f4d5d9a17b833cab689b726c71e17e744222/sentencex-1.0.37-cp312-cp312-win_amd64.whl", hash = "sha256:d30e86829336d513c9f4ab0b82d6b280462ea073a81c8e20975e7737164f50d8", size = 945834, upload-time = "2026-12-04T04:41:45.051Z" },
+    { url = "https://files.pythonhosted.org/packages/eb/b3/556bd653b823ee00f44b1ff61732cba51c9d758cb444bb044fc114bb1d7b/sentencex-1.0.37-pp312-pypy312_pp80-musllinux_1_2_aarch64.whl", hash = "sha256:6b96aa55987e9d45da23d514db52e4f15d56d3f832fab0a18bbbf14ef027b19f", size = 1416021, upload-time = "2026-12-04T04:42:53.927Z" },
+    { url = "https://files.pythonhosted.org/packages/4d/6c/d7bbc25b5ed26d350f90daaaa8294181ef27a5fcb42def6553c3cd7a7330/sentencex-1.0.37-pp312-pypy312_pp80-musllinux_1_2_x86_64.whl", hash = "sha256:90bc0e1915317d5e3d461f138765be78b6b5a24c6e71c4e2fe7e6a1aa8eb345e", size = 1480821, upload-time = "2026-12-04T04:42:55.353Z" },
 ]
 
 [[package]]

@@ -28,7 +28,7 @@ dependencies = [
     "pillow>=13,<14",
     "loudness>=0.2,<1",
     "onnxruntime~=1.24.3",
-    "sentencex==1.0.31",
+    "sentencex==1.0.37",
     "websockets>=16,<17",
     "playwright>=1.63,<2",
     "psycopg[binary,pool]>=3.3.9,<4",
