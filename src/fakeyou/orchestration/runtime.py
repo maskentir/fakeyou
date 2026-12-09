@@ -926,7 +926,7 @@ class MeetingWorker:
     def protocol_admitted(self) -> bool:
         perception = self.perception
         sensors = perception.sensors if perception is not None else None
-        if sensors is None or not sensors.synced_within(DRAIN_STALE_SECONDS):
+        if sensors is None or not sensors.roster.synced:
             return False
         own = sensors.roster.own_user()
         return own is not None and own.present

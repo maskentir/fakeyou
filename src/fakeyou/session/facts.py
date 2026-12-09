@@ -9,7 +9,14 @@ StateQuestion = Literal[
     "attendance", "participant_count", "presenter", "screen_title", "own_action_status"
 ]
 Namespace = Literal[
-    "meeting_live", "conversation", "brief", "memory", "own_action", "owner_model", "screen"
+    "meeting_live",
+    "conversation",
+    "brief",
+    "memory",
+    "own_action",
+    "owner_model",
+    "screen",
+    "self",
 ]
 Modality = Literal[
     "directly_observed",

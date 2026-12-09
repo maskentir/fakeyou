@@ -69,7 +69,12 @@ async def _wait_for_job(
         view = await fetch()
         if view["completed"]:
             if not view["succeeded"]:
-                raise api_failure(ErrorCode.API_JOB_FAILED, kind=kind, job_id=job_id)
+                raise api_failure(
+                    ErrorCode.API_JOB_FAILED,
+                    kind=kind,
+                    job_id=job_id,
+                    status=str(view.get("status") or "failed"),
+                )
             return view
         if loop.time() >= deadline:
             raise api_failure(
