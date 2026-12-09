@@ -18,7 +18,7 @@ from fakeyou.config.settings import (
     PreflightSettings,
 )
 from fakeyou.foundation.invariants import TwinName
-from fakeyou.foundation.participation import ParticipationLevel
+from fakeyou.foundation.participation import ParticipationLevel, effective_participation_level
 from fakeyou.foundation.taxonomy import PublicPhase, TerminalReason
 from fakeyou.foundation.transcript import TranscriptEvent
 from fakeyou.foundation.triggers import ReplyChannel
@@ -144,9 +144,9 @@ class SessionConfig:
 
     @property
     def effective_participation_level(self) -> ParticipationLevel:
-        if self.participation_level is not None:
-            return self.participation_level
-        return "contributor" if self.attention.enabled else "addressed"
+        return effective_participation_level(
+            self.participation_level, attention_enabled=self.attention.enabled
+        )
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

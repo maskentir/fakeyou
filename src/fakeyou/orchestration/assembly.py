@@ -62,7 +62,11 @@ from fakeyou.conversation.turn_judge import ModelTurnJudge, TurnJudge
 from fakeyou.db.engine import open_database
 from fakeyou.db.schema import require_current
 from fakeyou.db.voiceprint_store import VoiceprintRepository, VoiceprintStore
-from fakeyou.foundation.participation import PROACTIVE_LEVELS, ParticipationLevel
+from fakeyou.foundation.participation import (
+    PROACTIVE_LEVELS,
+    ParticipationLevel,
+    effective_participation_level,
+)
 from fakeyou.foundation.transcript import TranscriptEvent
 from fakeyou.identity.verify import CalibrationArtifact, load_calibration_artifact
 from fakeyou.identity.voiceprint_embed import SpeakerEmbedder, load_embedder
@@ -639,7 +643,10 @@ async def open_conversation(
         builder.add_routing()
         builder.add_fallback()
         builder.add_speaker_attribution()
-        level = config.effective_participation_level
+        level = effective_participation_level(
+            getattr(config, "participation_level", None),
+            attention_enabled=config.attention.enabled,
+        )
         responder = builder.build_responder(
             builder.build_agent(model),
             builder.build_contributor(model)

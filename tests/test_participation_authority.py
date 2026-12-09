@@ -105,8 +105,6 @@ async def test_an_addressed_level_demotes_attention_to_the_direct_path() -> None
     agent = _PlainAgent()
     responder = MeetingResponder(cast(Any, agent), NoHistory(), participation_level="addressed")
 
-    # An attention event at addressed level takes the direct path (the plain
-    # agent is used and its reply is spoken), even with no contributor.
     chunk = await responder.respond([_attention_event()], lambda: None)
 
     assert chunk.text == "I am here."

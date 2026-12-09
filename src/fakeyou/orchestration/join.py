@@ -35,7 +35,7 @@ from fakeyou.conversation.meeting_turns import MeetingTurns
 from fakeyou.conversation.moments import ModelMomentJudge, MomentDetector
 from fakeyou.conversation.session import MeetingAudio, MeetingConversation, SessionResult
 from fakeyou.conversation.turn_graph import ConversationPhase
-from fakeyou.foundation.participation import PROACTIVE_LEVELS
+from fakeyou.foundation.participation import PROACTIVE_LEVELS, effective_participation_level
 from fakeyou.foundation.transcript import TranscriptEvent
 from fakeyou.identity.identity import SpeakerRegistry
 from fakeyou.meet.browser import profile_lock
@@ -383,7 +383,11 @@ async def _open_moment_detector(prepared: PreparedJoin, run: _JoinRun) -> None:
     attention = settings.perception.attention
     if (
         run.conversation is None
-        or prepared.config.effective_participation_level not in PROACTIVE_LEVELS
+        or effective_participation_level(
+            getattr(prepared.config, "participation_level", None),
+            attention_enabled=attention.enabled,
+        )
+        not in PROACTIVE_LEVELS
         or not (attention.enabled and attention.transcript_moments)
     ):
         return
@@ -575,7 +579,11 @@ async def _drive_join_session(
                 stop=stop,
                 open_audio=run.audio_factory,
                 initial_speech=prepared.request.initial_speech
-                if prepared.config.effective_participation_level != "observer"
+                if effective_participation_level(
+                    getattr(prepared.config, "participation_level", None),
+                    attention_enabled=prepared.config.attention.enabled,
+                )
+                != "observer"
                 else None,
                 conversation=cast(MeetingConversation, run.conversation),
                 faults=run.faults,
