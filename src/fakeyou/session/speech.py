@@ -266,7 +266,7 @@ def _grounding(entry: BookEntry) -> str:
 
 
 def check_sentence(sentence: str, claim: ClaimHeader | None, book: FactBook) -> SpeechVerdict:
-    if claim is not None and claim.act == "meta":
+    if claim is not None and claim.act == "meta" and claim.basis != "self":
         return "meta_with_content" if _counts(sentence) else _undisclosed(sentence, book)
     refs = claim.refs if claim is not None else ()
     grounded_parts = [

@@ -383,15 +383,30 @@ def test_a_rejected_later_claim_is_dropped_whole() -> None:
     )
 
 
-def self_gate(*, twin_names: tuple[str, ...] = (), owner_names: tuple[str, ...] = ()) -> SpeechGate:
+def self_gate(
+    *,
+    twin_names: tuple[str, ...] = (),
+    owner_names: tuple[str, ...] = (),
+    proactive: bool = False,
+    persona_knowledge: bool = True,
+) -> SpeechGate:
     source = BookSource(
-        REGISTRY, EVERYTHING, persona_knowledge=True, twin_names=twin_names, owner_names=owner_names
+        REGISTRY,
+        EVERYTHING,
+        persona_knowledge=persona_knowledge,
+        twin_names=twin_names,
+        owner_names=owner_names,
     )
-    return SpeechGate(lambda: fact_book(source, heard=TRIGGER, observed="", memory={}, screens={}))
+    return SpeechGate(
+        lambda: fact_book(source, heard=TRIGGER, observed="", memory={}, screens={}),
+        proactive=proactive,
+    )
 
 
-def say_self(text: str, speech_gate: SpeechGate, *, act: str = "fact") -> str:
-    return spoken(plan_reply(claim(text, act=act, basis="self")), speech_gate)
+def say_self(
+    text: str, speech_gate: SpeechGate, *, act: str = "fact", speaks_as: str | None = None
+) -> str:
+    return spoken(plan_reply(claim(text, act=act, basis="self", speaks_as=speaks_as)), speech_gate)
 
 
 def test_an_identity_claim_on_the_self_basis_is_spoken() -> None:
@@ -411,11 +426,29 @@ def test_a_numbered_name_is_grounded_by_the_self_entries() -> None:
     assert say_self("I am Fakeyou Twin DI-3.", self_gate(twin_names=("Fakeyou Twin DI-3",))) == (
         "I am Fakeyou Twin DI-3."
     )
+    assert (
+        say_self(
+            "I am Fakeyou Twin DI-3.", self_gate(twin_names=("Fakeyou Twin DI-3",)), act="meta"
+        )
+        == "I am Fakeyou Twin DI-3."
+    )
 
 
-def test_an_invented_number_on_the_self_basis_still_falls_back() -> None:
+def test_an_invented_number_on_the_self_basis_falls_back_without_a_grounding_name() -> None:
     assert say_self("The launch is on 3 November.", self_gate(twin_names=("Rani Twin",))) == (
         "I'm not sure about that, so I'd rather not guess."
+    )
+    assert say_self(
+        "I am Fakeyou Twin DI-3 on 7 November.",
+        self_gate(twin_names=("Fakeyou Twin DI-3",)),
+        act="meta",
+    ) == ("I'm not sure about that, so I'd rather not guess.")
+
+
+def test_a_numbered_twin_name_also_grounds_unrelated_self_numbers() -> None:
+    assert (
+        say_self("The launch is on 3 November.", self_gate(twin_names=("Fakeyou Twin DI-3",)))
+        == "The launch is on 3 November."
     )
 
 
@@ -423,3 +456,40 @@ def test_an_opinion_on_the_self_basis_still_needs_an_owner_position() -> None:
     assert say_self(
         "I think we should delay.", self_gate(twin_names=("Rani Twin",)), act="opinion"
     ) == ("I don't have anything I can point to that answers that, so I won't guess.")
+    assert say_self("What is my name?", self_gate(twin_names=("Rani Twin",)), act="question") == (
+        "I don't have anything I can point to that answers that, so I won't guess."
+    )
+
+
+def test_a_self_claim_in_reporting_voice_falls_back() -> None:
+    assert say_self(
+        "My name is Rani Twin.",
+        self_gate(twin_names=("Rani Twin",)),
+        speaks_as="reporting",
+    ) == ("I'm not sure about that, so I'd rather not guess.")
+
+
+def test_a_self_claim_citing_refs_falls_back() -> None:
+    gate = self_gate(twin_names=("Rani Twin",))
+    cited = spoken(plan_reply(claim("My name is Rani Twin.", "self:name:0", basis="self")), gate)
+    missing = spoken(plan_reply(claim("My name is Rani Twin.", "self:name:9", basis="self")), gate)
+
+    assert cited == "I don't have anything I can point to that answers that, so I won't guess."
+    assert missing == cited
+
+
+def test_a_proactive_self_claim_stays_silent() -> None:
+    assert (
+        say_self("My name is Rani Twin.", self_gate(twin_names=("Rani Twin",), proactive=True))
+        == ""
+    )
+
+
+def test_the_owner_name_on_the_self_basis_speaks_under_brief_only_scope() -> None:
+    assert (
+        say_self(
+            "The owner is Rani.",
+            self_gate(owner_names=("Rani",), persona_knowledge=False),
+        )
+        == "The owner is Rani."
+    )

@@ -85,19 +85,21 @@ are session/profile entries the system itself puts in the fact book: twin
 identity (display name, roster name, owner name), capability bounds, and
 qualitative session mechanics the journal can support without inventing
 numbers (for example that the twin is present and listening). Identity
-answers cite those entries as `act=fact` claims (`meta` with refs is already
-blocked), numbers still need a cited entry that contains them, voices still
-constrain who may say what, and factual assertions about the meeting world
-still need meeting evidence. The publication contract (#205) is untouched;
+answers use the self basis with no refs — as `fact` claims, or as `meta`
+claims whose numbers the gate grounds against the self entries (`meta` with
+refs stays blocked) — numbers still need a self entry or heard line that
+contains them, voices still constrain who may say what, and factual
+assertions about the meeting world still need meeting evidence. The publication contract (#205) is untouched;
 this basis is for conversational speech only, and it does not duplicate the
 deterministic state-question path (attendance, counts, presenter, screen,
-own actions stay there). Plumbing this needs, explicitly: a `self` entry in
-`CITED_NAMESPACES`, `SOURCED_BASES`, and `VOICES`; a `self` namespace for
-fact-book entries; identity input into `fact_book` (today it receives only
-registry/memory/screens) with `room_speakable` disclosure; and prompt/schema
-description updates so the model knows the basis and its entry ids. Those
-prompt/schema changes alter recorded request shapes, so C-4 lands with a
-cassette re-record.
+own actions stay there). Plumbing this needs, explicitly: a `self` voice
+entry and a `self` namespace for fact-book entries; identity input into
+`fact_book` (today it receives only registry/memory/screens) with
+`room_speakable` disclosure; and prompt/schema description updates so the
+model knows the basis. Because self claims cite no refs, `CITED_NAMESPACES`
+and `SOURCED_BASES` are deliberately unchanged (proactive self-only claims
+remain blocked at plan level). Those prompt/schema changes alter recorded
+request shapes, so C-4 lands with a cassette re-record.
 
 ## Proposed taxonomy (if C is approved)
 
