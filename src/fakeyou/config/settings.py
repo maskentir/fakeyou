@@ -297,7 +297,7 @@ TTSSettings = Annotated[
 
 
 class STTSettings(Section):
-    provider: Literal["muse"] = "muse"
+    provider: Literal["muse", "deepgram"] = "muse"
     model: str = "muse-voice-transcribe-1.0"
     api_key: SecretStr | None = None
     url: SecureURL = "wss://api.meta.ai/v1/asr/realtime"

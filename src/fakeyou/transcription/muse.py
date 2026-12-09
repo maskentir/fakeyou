@@ -21,6 +21,9 @@ from fakeyou.foundation.transcript import TranscriptUpdate
 from fakeyou.observability.faults import ConsumerSink, FaultReporter, guard_consumer
 from fakeyou.observability.journal import Journal
 from fakeyou.transcription.contract import (
+    KeywordSource as KeywordSource,
+)
+from fakeyou.transcription.contract import (
     SpeechSinks,
     SttConnectionLost,
     SttProviderRejected,
@@ -92,23 +95,6 @@ async def connect_muse_socket(url: str) -> MuseSocket:
     except (WebSocketException, OSError, TimeoutError) as error:
         raise TranscriptionError("Muse connection failed") from error
     return _LiveSocket(connection)
-
-
-class KeywordSource:
-    def __init__(self, terms: Sequence[str] = ()) -> None:
-        self._base = tuple(dict.fromkeys(term for term in terms if term))
-        self._context: tuple[str, ...] = ()
-
-    @property
-    def terms(self) -> tuple[str, ...]:
-        return tuple(dict.fromkeys((*self._base, *self._context)))
-
-    def update(self, terms: Sequence[str]) -> bool:
-        merged = tuple(dict.fromkeys(term for term in terms if term))
-        if merged == self._context:
-            return False
-        self._context = merged
-        return True
 
 
 @dataclass(frozen=True, slots=True)

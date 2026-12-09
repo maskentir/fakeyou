@@ -77,6 +77,11 @@ def transcribe_chunk(
     transport: httpx2.BaseTransport | None = None,
     sleep: Callable[[float], None] = time.sleep,
 ) -> list[DiarizedTurn]:
+    if settings.provider != "muse":
+        raise FakeYouError(
+            ErrorCode.CONFIG_INVALID,
+            reason="offline diarization requires the muse STT provider",
+        )
     api_key = require_secret(settings.api_key, ConfigKey.STT_API_KEY)
     with httpx2.Client(transport=transport) as client:
         post = _Post(
