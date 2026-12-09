@@ -106,6 +106,8 @@ def _rejected_for_status(status: int) -> SttProviderRejected:
         return SttProviderRejected(rejection_fault("rate_limit_error", "http_429"))
     if status in (401, 403):
         return SttProviderRejected(rejection_fault("authentication_error", f"http_{status}"))
+    if status >= 500:
+        return SttProviderRejected(rejection_fault("rate_limit_error", f"http_{status}"))
     return SttProviderRejected(rejection_fault("provider_error", f"http_{status}"))
 
 
@@ -129,7 +131,6 @@ class DeepgramOptions:
     language: str = DEFAULTS.speech.language
     keywords: KeywordSource = field(default_factory=KeywordSource)
     sample_rate: int = CAPTURE_SAMPLE_RATE
-    handshake_timeout_seconds: float = HANDSHAKE_TIMEOUT_SECONDS
     keepalive_idle_seconds: float = KEEPALIVE_IDLE_SECONDS
     keepalive_chunk_seconds: float = KEEPALIVE_CHUNK_SECONDS
 
@@ -279,8 +280,7 @@ class DeepgramClient:
             ("interim_results", "true"),
             ("diarize", "true"),
             ("punctuate", "true"),
-            ("smart_format", "true"),
-            ("endpointing", "true"),
+            ("endpointing", "300"),
         ]
         params.extend(("keyterm", term) for term in options.keywords.terms)
         separator = "&" if "?" in options.url else "?"
@@ -419,12 +419,17 @@ class DeepgramClient:
         if kind == "Results":
             await self._on_results(message)
         elif kind == "Error":
+            if str(message.get("variant") or "") == "SchemaError":
+                self._note("stt_message_skipped", message_type="SchemaError")
+                return
             code = str(message.get("code") or "")
-            detail = str(message.get("message") or code or "unknown")
+            detail = str(message.get("description") or message.get("message") or code or "unknown")
             if _is_recoverable(code, detail):
                 raise SttConnectionLost(f"Deepgram error: {detail}")
             raise TranscriptionError(f"Deepgram error: {detail}")
-        elif kind in ("UtteranceEnd", "Metadata"):
+        elif kind == "UtteranceEnd":
+            await self._flush_utterance()
+        elif kind == "Metadata":
             return
         else:
             self._note("stt_message_skipped", message_type=str(kind))
@@ -442,22 +447,27 @@ class DeepgramClient:
         if bool(message.get("is_final")):
             await self._on_final_segment(message, alternative, utterance)
             return
+        if bool(message.get("speech_final")):
+            await self._on_final_segment(message, alternative, utterance)
+            return
         if not text:
             return
         if utterance.first_interim_at is None:
             utterance.first_interim_at = self._clock()
         utterance.interims += 1
         if self._on_interim is not None:
+            interim_text = " ".join([*utterance.texts, text]).strip()
             await self._deliver(
-                self._on_interim, TranscriptUpdate(text=text, final=False, timestamp=_now())
+                self._on_interim,
+                TranscriptUpdate(text=interim_text, final=False, timestamp=_now()),
             )
 
     async def _on_final_segment(
         self, message: dict[str, Any], alternative: dict[str, Any], utterance: _Utterance
     ) -> None:
-        self._note("stt_final_observed", confidence=_confidence(alternative))
         text = str(alternative.get("transcript") or "").strip()
         if text:
+            self._note("stt_final_observed", confidence=_confidence(alternative))
             utterance.texts.append(text)
             for label in _word_labels(alternative):
                 if label not in utterance.labels:

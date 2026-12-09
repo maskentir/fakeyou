@@ -38,7 +38,6 @@ from tests._error_support import message_pattern
 
 FAST = DeepgramOptions(
     language="en",
-    handshake_timeout_seconds=1.0,
     keepalive_idle_seconds=0.05,
     keepalive_chunk_seconds=0.02,
 )
@@ -181,7 +180,8 @@ async def test_listen_url_asks_for_streaming_diarization_and_token_auth() -> Non
     assert query["sample_rate"] == ["16000"]
     assert query["interim_results"] == ["true"]
     assert query["diarize"] == ["true"]
-    assert query["endpointing"] == ["true"]
+    assert query["endpointing"] == ["300"]
+    assert "smart_format" not in query
     assert harness.headers[0] == {"Authorization": "Token dg-secret-key"}
 
 
@@ -298,7 +298,7 @@ async def test_recoverable_error_message_loses_the_socket() -> None:
     harness = Harness([socket])
 
     await harness.client.start()
-    socket.push({"type": "Error", "code": "NET-0001", "message": "KeepAlive timeout"})
+    socket.push({"type": "Error", "description": "NET-0001: keepalive timeout"})
     await _settle()
 
     assert harness.client.socket_dead is True
@@ -375,3 +375,59 @@ def test_offline_diarize_refuses_a_non_muse_provider() -> None:
         transcribe_chunk(b"audio", STTSettings(provider="deepgram", api_key=SecretStr("dg")))
 
     assert caught.value.code is ErrorCode.CONFIG_INVALID
+
+
+async def test_interim_after_a_final_segment_keeps_the_buffered_prefix() -> None:
+    socket = FakeSocket()
+    harness = Harness([socket])
+
+    await harness.client.start()
+    socket.push(_results("hello world", is_final=True, speaker=0))
+    socket.push(_results("again now", is_final=False, speaker=1))
+    await _settle()
+    await harness.client.close()
+
+    assert [update.text for update in harness.interims] == ["hello world again now"]
+
+
+async def test_speech_final_on_an_interim_frame_flushes_the_utterance() -> None:
+    socket = FakeSocket()
+    harness = Harness([socket])
+
+    await harness.client.start()
+    socket.push(_results("hello world", is_final=True, speaker=0))
+    socket.push(_results("again", is_final=False, speech_final=True, speaker=0))
+    await _settle()
+    await harness.client.close()
+
+    assert [update.text for update in harness.finals] == ["hello world again"]
+
+
+async def test_schema_error_frames_do_not_lose_the_socket() -> None:
+    socket = FakeSocket()
+    harness = Harness([socket])
+
+    await harness.client.start()
+    socket.push({"type": "Error", "variant": "SchemaError", "description": "unknown field"})
+    socket.push(_results("still here", is_final=True, speech_final=True))
+    await _settle()
+    await harness.client.close()
+
+    assert harness.client.socket_dead is False
+    assert harness.lost == []
+    assert [update.text for update in harness.finals] == ["still here"]
+    assert harness.journal.fields_of("stt_message_skipped")["message_type"] == "SchemaError"
+
+
+async def test_empty_final_segment_neither_journals_nor_emits() -> None:
+    socket = FakeSocket()
+    harness = Harness([socket])
+
+    await harness.client.start()
+    socket.push(_results("", is_final=True, speech_final=True))
+    await _settle()
+    await harness.client.close()
+
+    assert harness.finals == []
+    assert "stt_final_observed" not in harness.journal.names()
+    assert "stt_turn_skipped" in harness.journal.names()
