@@ -11,6 +11,7 @@ def test_parse_roster_excludes_twin_self() -> None:
     }
     assert parse_roster(payload, twin_name="Twin") == ("devices/1", "devices/2", "devices/3")
     assert parse_roster(payload) == ("devices/1", "devices/2", "devices/3", "devices/9")
+    assert parse_roster(payload, twin_name="twin!") == ("devices/1", "devices/2", "devices/3")
 
 
 def test_parse_roster_keeps_all_entries_when_twin_name_collides() -> None:

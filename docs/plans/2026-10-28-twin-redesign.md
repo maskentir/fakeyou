@@ -3334,10 +3334,9 @@ resources dari settings `sessions` baru — 12 leaf, total 207); sesi
 StatusWriter. Pengambilalihan tetap lease A2: pod mati → lease
 kedaluwarsa → Job baru (nama per attempt) → restore segmen D2b.
 Manifest `deploy/k8s/` (namespace, ServiceAccount + Role jobs
-create/list/get, Deployment launcher) tervalidasi parse + Job dict
-lolos deserialisasi model client resmi; belum ada cluster untuk
-smoke (kind tidak berjalan lokal) dan gate dua meeting bersamaan +
-kill pod menunggu sesi live.
+create/list/get, Deployment launcher) dipakai pada smoke test kind
+di bawah. Job meneruskan argumen worker lewat `args` agar entrypoint
+image tetap menyiapkan PulseAudio sebelum worker mulai.
 
 Bukti lokal takeover di luar cluster pada 2026-12-05: dua proses
 `WorkerConsumer` asli (port sesi palsu, tanpa join Meet nyata)
@@ -3351,9 +3350,22 @@ merestorasi record dari segmen, menambahkan transkrip
 `After takeover.`, dan settle `ended` dengan lease terlepas. Restore
 ketiga byte-identik terhadap record worker B (908 byte, dua segmen
 record kontigu); artefak probe (baris DB, bucket, key Redis)
-dibersihkan setelah lulus. Ini membuktikan takeover level
-proses/worker, **bukan** gate cluster (Job Kubernetes, dua pod
-bersamaan, kill pod) yang tetap menunggu cluster + sesi live.
+dibersihkan setelah lulus.
+
+Bukti smoke test kind pada 2026-12-08: launcher menjalankan dua Job
+sintetis secara paralel di cluster terisolasi dengan Postgres, Redis,
+dan RustFS. PulseAudio siap di kedua pod. Worker `kind-takeover`
+mengunggah segmen awal, lalu dihentikan dengan SIGKILL di dalam pod.
+Pod keluar dengan kode 137. Setelah lease kedaluwarsa secara alami,
+launcher membuat Job `session-kind-takeover-a2`. Worker pengganti
+merestorasi transkrip awal dan menulis `After takeover.`. Restore
+independen dari RustFS menghasilkan record 950 byte dengan kedua
+potongan transkrip dalam urutan semula. Kedua sesi berakhir dengan
+lease terlepas, masing-masing dalam satu dan dua attempt. Backup
+logis Postgres direstorasi ke database terpisah dan kedua baris sesi,
+termasuk snapshot dan data lease, cocok dengan sumber. Uji ini memakai
+runtime meeting dan koneksi memory sintetis. Gate dengan dua meeting
+Google Meet sungguhan masih menunggu sesi live.
 
 Status (D2d): selesai untuk propagasi konteks. `observability/trace.py`
 memakai API propagasi OpenTelemetry (W3C traceparent): API create
@@ -3366,9 +3378,9 @@ dipublish consumer ikut membawa `trace_id`, dan launcher menaruh
 env ambient di worker sengaja ditolak (snapshot otoritatif; env
 proses bisa bocor dari konteks lain). Tidak ada exporter/collector
 OTel di slice ini — latency lintas proses dibaca dari journal
-bertanda trace yang sama. Dengan ini D2 tuntas di kode; gate live
-(dua pod bersamaan, kill pod) masih menunggu cluster, sementara
-gate RustFS asli sudah terbukti byte-identical (lihat status D2b).
+bertanda trace yang sama. D2 tuntas di kode dan sudah melewati smoke
+test dengan sesi sintetis di kind. Gate live (dua pod bersamaan dan
+takeover saat meeting berlangsung) masih menunggu sesi Google Meet.
 
 ### D3: Config yang menyusut
 

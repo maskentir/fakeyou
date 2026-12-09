@@ -25,7 +25,7 @@ from fakeyou.memory.memory import (
     create_memory_recall_middleware,
     create_recall_listener,
 )
-from fakeyou.memory.persona import PersonaProfile
+from fakeyou.memory.persona import PersonaProfile, owner_names
 from fakeyou.observability.faults import capture_error
 from fakeyou.orchestration.assembly import build_source_registry
 from fakeyou.orchestration.persona_prompt import build_persona_prompt
@@ -179,7 +179,11 @@ async def _replay_session(
             middleware=[create_memory_recall_middleware(listener)],
         )
         record = MeetingRecord(Path(folder) / "record.jsonl")
-        book_source = BookSource(registry=build_source_registry(None, context.owner_model))
+        book_source = BookSource(
+            registry=build_source_registry(None, context.owner_model),
+            twin_names=(profile.display_name,),
+            owner_names=owner_names(profile),
+        )
         responder = (
             MeetingResponder(
                 agent,

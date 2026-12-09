@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/select";
 import { useCalendar } from "@/features/calendar/calendar-queries";
 import { asApiError } from "@/lib/api-error";
+import { ImportPanel } from "./import-panel";
 import { ItemCard } from "./item-card";
 import { ItemForm } from "./item-form";
 import { type ItemKind, KIND_ORDER, KINDS } from "./owner-model-labels";
@@ -118,6 +119,7 @@ function OwnerModel({ twinId }: { twinId: string }) {
     <>
       <ProposalsPanel twinId={twinId} />
       <AddItem twinId={twinId} buttonRef={addButton} />
+      <ImportPanel twinId={twinId} />
       {model.isPending ? <LoadingPanel label="Reading your views" /> : null}
       {model.isError ? <ErrorPanel error={model.error} /> : null}
       {model.data ? (
@@ -125,7 +127,8 @@ function OwnerModel({ twinId }: { twinId: string }) {
           <Panel title="Nothing yet" className="halftone">
             <p>
               Add what the twin may say on your behalf: where you stand, how you decide, what is
-              true. Meetings also suggest items for you to approve.
+              true — one at a time above, or start with a list. Meetings also suggest items for you
+              to approve.
             </p>
           </Panel>
         ) : (

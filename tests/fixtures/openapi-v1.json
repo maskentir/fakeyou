@@ -49,6 +49,9 @@
     "/v1/decisions/digest": [
       "get"
     ],
+    "/v1/decisions/intelligence": [
+      "get"
+    ],
     "/v1/decisions/lineage/review-statistics": [
       "get"
     ],
@@ -91,6 +94,9 @@
     ],
     "/v1/sessions/{meeting_id}": [
       "get"
+    ],
+    "/v1/sessions/{meeting_id}/action-items/{record_id}/state": [
+      "post"
     ],
     "/v1/sessions/{meeting_id}/debrief": [
       "get"
@@ -136,6 +142,9 @@
     "/v1/twins/{twin_id}": [
       "delete"
     ],
+    "/v1/twins/{twin_id}/chief-of-staff-brief": [
+      "get"
+    ],
     "/v1/twins/{twin_id}/join-profile": [
       "delete",
       "get",
@@ -177,15 +186,23 @@
   "schemas": [
     "AccountCreate",
     "AccountView",
+    "ActionItemStateSubmit",
+    "ActionItemStateView",
     "AdminFlag",
+    "AgedRecordView",
     "AnswerStatementView",
+    "BriefCoverageView",
     "BriefDocument",
+    "BriefEvidenceView",
     "BriefItem",
+    "BriefItemView",
+    "BucketCountView",
     "CalendarMeetingView",
     "CalendarPreferences",
     "CalendarView",
     "ChatTurn",
     "ChatTurnView",
+    "ChiefOfStaffBriefView",
     "ClassifierIdentity",
     "CuratedComparison",
     "DebriefItem",
@@ -196,6 +213,7 @@
     "DecisionAnswerView",
     "DecisionDigestView",
     "DecisionEvidenceView",
+    "DecisionIntelligenceView",
     "DecisionLineageView",
     "DecisionQuestion",
     "DecisionRecordView",
@@ -210,6 +228,7 @@
     "HTTPValidationError",
     "IngestionSubmit",
     "IngestionView",
+    "IntelligenceRelationView",
     "InvitationView",
     "IssuedTokenView",
     "JobView",
@@ -238,6 +257,11 @@
     "PersonaProfile-Input",
     "PersonaProfile-Output",
     "ProposalEvidenceView",
+    "RecordSectionView",
+    "RecordsCoverageView",
+    "RelationSectionView",
+    "RelationSidecarView",
+    "RelationsCoverageView",
     "ReviewTallyView",
     "RevisionEvidenceView",
     "SessionCreate",
