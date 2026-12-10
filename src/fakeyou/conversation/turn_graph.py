@@ -77,7 +77,7 @@ from fakeyou.foundation.participation import ParticipationContext
 from fakeyou.foundation.protocols import SupportsAclose
 from fakeyou.foundation.publication import SentenceBinding, StateProvenance, sentence_digest
 from fakeyou.foundation.resources import read_package_text
-from fakeyou.foundation.speakers import UNIDENTIFIED_PARTICIPANT
+from fakeyou.foundation.speakers import UNIDENTIFIED_PARTICIPANT, UNKNOWN_PARTICIPANT
 from fakeyou.foundation.transcript import TranscriptEvent, spoken_part, with_system_notes
 from fakeyou.foundation.triggers import ReplyChannel
 from fakeyou.observability.cleanup import close_safely
@@ -1231,7 +1231,7 @@ def _start_draft(
 
 def _start_interim_draft(runtime: TurnContext, state: TurnGraphState, window: JudgeWindow) -> None:
     event = _interim_event(state, window)
-    if event.participant_id == UNIDENTIFIED_PARTICIPANT:
+    if event.participant_id in {UNIDENTIFIED_PARTICIPANT, UNKNOWN_PARTICIPANT}:
         return
     _start_draft(runtime, event, window, interim=True)
 

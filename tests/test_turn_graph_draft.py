@@ -556,3 +556,33 @@ async def test_an_unnaming_interim_starts_no_draft() -> None:
     )
 
     assert not journal.has("reply_draft_started")
+
+
+async def test_an_unattributed_interim_starts_no_draft() -> None:
+    journal, model = Journal(), Model()
+    context = runtime(judged("reply"), journal, model)
+    graph = build_turn_graph()
+    judging = context.judging
+    assert judging is not None
+    window = judging.windows.for_interim(
+        QUESTION,
+        twin_speaking=False,
+        purpose="interim",
+        history_seq=None,
+        speaker="Speaker A, shown as Ana, unverified",
+    )
+
+    await graph.run(
+        TurnInput(
+            event=TurnEvent(kind="interim", event_id="e0", at=0.5, payload=QUESTION),
+            context=ParticipationContext(addressed=False),
+            speaking_generation=4,
+            judge_window=window,
+            participant_id="unknown",
+        ),
+        context=context,
+    )
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+
+    assert not journal.has("reply_draft_started")
