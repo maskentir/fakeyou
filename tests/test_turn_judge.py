@@ -563,3 +563,42 @@ async def test_a_cancelled_speculative_waiter_does_not_block_a_final() -> None:
     await asyncio.gather(first, final_task)
 
     assert structured.entered == ["low one", "final one"]
+
+
+async def test_watch_fires_when_the_judgement_completes() -> None:
+    judge = ScriptedJudge(lambda _window: judged("reply"), delay=0.05)
+    cache = JudgeCache(judge)
+    window = JudgeWindow((), JudgeLine("ayu", "Rani, hi"))
+    seen: list[tuple[JudgeWindow, str]] = []
+
+    cache.watch(window, lambda watched, judgement: seen.append((watched, judgement.action)))
+    assert seen == []
+
+    await asyncio.sleep(0.12)
+
+    assert seen == [(window, "reply")]
+
+
+async def test_watch_on_a_finished_judgement_fires_immediately() -> None:
+    judge = ScriptedJudge(lambda _window: judged("reply"), delay=0.0)
+    cache = JudgeCache(judge)
+    window = JudgeWindow((), JudgeLine("ayu", "Rani, hi"))
+    await cache.judgement(window)
+    seen: list[str] = []
+
+    cache.watch(window, lambda _watched, judgement: seen.append(judgement.action))
+
+    assert seen == ["reply"]
+
+
+async def test_watch_does_not_fire_for_a_cancelled_judgement() -> None:
+    judge = ScriptedJudge(lambda _window: judged("reply"), delay=0.05)
+    cache = JudgeCache(judge)
+    window = JudgeWindow((), JudgeLine("ayu", "Rani, hi"))
+    seen: list[str] = []
+
+    cache.watch(window, lambda _watched, judgement: seen.append(judgement.action))
+    cache.cancel()
+    await asyncio.sleep(0.12)
+
+    assert seen == []

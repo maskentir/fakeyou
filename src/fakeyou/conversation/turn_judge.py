@@ -428,6 +428,9 @@ class JudgeCache:
         self._tasks: dict[str, asyncio.Task[TurnJudgement]] = {}
         self._purposes: dict[str, JudgePurpose] = {}
         self._awaited: dict[str, int] = {}
+        self._watchers: dict[
+            str, list[tuple[JudgeWindow, Callable[[JudgeWindow, TurnJudgement], None]]]
+        ] = {}
 
     def _promote(self, key: str, window: JudgeWindow) -> None:
         if window.purpose not in SPECULATIVE_PURPOSES:
@@ -442,6 +445,7 @@ class JudgeCache:
         self._tasks[key] = task
         self._purposes[key] = window.purpose
         task.add_done_callback(_consume_failure)
+        task.add_done_callback(self._watchers_done(key))
         self._bound_speculative()
         self._prune()
         return True
@@ -479,6 +483,33 @@ class JudgeCache:
             else:
                 self._awaited.pop(key, None)
 
+    def watch(
+        self,
+        window: JudgeWindow,
+        callback: Callable[[JudgeWindow, TurnJudgement], None],
+    ) -> None:
+        self.prefetch(window)
+        key = window.key
+        task = self._tasks.get(key)
+        if task is None:
+            return
+        if task.done():
+            if not task.cancelled() and task.exception() is None:
+                callback(window, task.result())
+            return
+        self._watchers.setdefault(key, []).append((window, callback))
+
+    def _watchers_done(self, key: str) -> Callable[[asyncio.Task[TurnJudgement]], None]:
+        def done(task: asyncio.Task[TurnJudgement]) -> None:
+            watchers = self._watchers.pop(key, [])
+            if task.cancelled() or task.exception() is not None:
+                return
+            judgement = task.result()
+            for window, callback in watchers:
+                callback(window, judgement)
+
+        return done
+
     def completed(self, window: JudgeWindow) -> TurnJudgement | None:
         task = self._tasks.get(window.key)
         if task is None or not task.done() or task.cancelled() or task.exception() is not None:
@@ -490,6 +521,7 @@ class JudgeCache:
         self._tasks.clear()
         self._purposes.clear()
         self._awaited.clear()
+        self._watchers.clear()
         for task in tasks:
             if not task.done():
                 task.cancel()

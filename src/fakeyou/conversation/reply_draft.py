@@ -331,6 +331,28 @@ class ReplyDrafts:
         slot = self._slot
         return slot is not None and slot.interim and slot.participant_id == participant_id
 
+    def has_final_draft(self) -> bool:
+        slot = self._slot
+        return slot is not None and not slot.interim
+
+    def has_interim_slot(self) -> bool:
+        slot = self._slot
+        return slot is not None and slot.interim
+
+    def interim_pending(self) -> bool:
+        slot = self._slot
+        return slot is not None and slot.interim and slot.draft is None
+
+    def adoptable_interim(self, key: DraftKey | None) -> bool:
+        slot = self._slot
+        if slot is None or not slot.interim:
+            return False
+        if slot.draft is None:
+            return True
+        if key is None:
+            return True
+        return slot.participant_id == key.participant_id and _bridge_equal(slot.draft.key, key)
+
     def drop(
         self,
         transcript_ids: Collection[str],
