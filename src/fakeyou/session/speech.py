@@ -307,6 +307,64 @@ _SELF_REFERENCE_TOKENS = frozenset(
 )
 
 
+_CONFIRM_TOKENS = frozenset(
+    {
+        "confirm",
+        "confirms",
+        "confirmed",
+        "confirming",
+        "agree",
+        "agrees",
+        "agreed",
+        "guarantee",
+        "guarantees",
+        "guaranteed",
+        "assure",
+        "assures",
+        "assured",
+    }
+)
+
+_TEMPORAL_TOKENS = frozenset(
+    {
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+        "sunday",
+        "january",
+        "february",
+        "march",
+        "april",
+        "june",
+        "july",
+        "august",
+        "september",
+        "october",
+        "november",
+        "december",
+    }
+)
+
+
+def _external_self_assertion(sentence: str, book: FactBook) -> bool:
+    words = set(_words(sentence))
+    if words & _CONFIRM_TOKENS:
+        return True
+    temporal = words & _TEMPORAL_TOKENS
+    if not temporal:
+        return False
+    grounded = {
+        token
+        for entry in book.entries.values()
+        if entry.namespace == "self"
+        for token in _words(entry.text)
+    }
+    return bool(temporal - grounded)
+
+
 def _self_referential(sentence: str, book: FactBook) -> bool:
     words = set(_words(sentence))
     if words & _SELF_REFERENCE_TOKENS:
@@ -328,7 +386,7 @@ def check_sentence(sentence: str, claim: ClaimHeader | None, book: FactBook) -> 
         claim is not None
         and claim.basis == "self"
         and claim.act == "fact"
-        and not _self_referential(sentence, book)
+        and (not _self_referential(sentence, book) or _external_self_assertion(sentence, book))
     ):
         return "unbased_claim"
     refs = claim.refs if claim is not None else ()
