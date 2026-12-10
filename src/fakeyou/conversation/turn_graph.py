@@ -1203,6 +1203,7 @@ def _history_size(runtime: TurnContext, exclude: Collection[str] = ()) -> int:
 
 
 SPECULATIVE_READING = Reading("speak", "speculative")
+INTERIM_DRAFT_MIN_WORDS = 4
 
 
 def _start_draft(
@@ -1807,7 +1808,11 @@ class _TurnNodes:
         window = _prefetch_judgement(state, context) or state.get("judge_window")
         if window is None or context.judging is None:
             return
-        if not window.names_twin or window.twin_speaking:
+        if (
+            not window.names_twin
+            or window.twin_speaking
+            or len(window.latest.text.split()) < INTERIM_DRAFT_MIN_WORDS
+        ):
             return
         _start_interim_draft(context, state, window)
 

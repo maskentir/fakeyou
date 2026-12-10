@@ -127,7 +127,12 @@ latent defects found and fixed on the way: draft-key history excluded
 the interim event id, which aliases the previous final's entry (now
 excluded only for finalized draft events), and `_language_fragments`
 double-prefixed the system-note opening, silently making every noted
-request unbridgeable since #425.
+request unbridgeable since #425. Live session
+`live-415-measure-10` then showed the lexical trigger firing on the
+first naming interim (1–2 words: language not yet detectable, draft
+answering a fragment), so the trigger now requires at least four
+interim words and the prefix bridge tolerates a one-sided absent
+language note (both-present notes must still match).
 
 ### Phase 2 — Semantic turn-end evaluation (STT model variant)
 
