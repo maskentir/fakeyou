@@ -232,8 +232,9 @@ class _Slot:
 
 
 class ReplyDrafts:
-    def __init__(self, journal: JournalSink) -> None:
+    def __init__(self, journal: JournalSink, *, interim_enabled: bool = True) -> None:
         self._journal = journal
+        self.interim_enabled = interim_enabled
         self._slot: _Slot | None = None
         self._cancelling: set[asyncio.Task[None]] = set()
 

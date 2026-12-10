@@ -1209,6 +1209,7 @@ def _start_draft(
         or not (window.names_twin or interim)
         or (not interim and drafts.has_interim(event.participant_id))
         or (interim and drafts.has_interim(event.participant_id))
+        or (interim and not drafts.interim_enabled)
     ):
         return
     drafts.start(
