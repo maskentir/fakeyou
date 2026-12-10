@@ -557,3 +557,29 @@ async def test_a_diverged_draft_still_drops_as_key_mismatch() -> None:
     dropped = [fields for name, fields in journal.rows if name == "reply_draft_dropped"]
     assert dropped[0]["reason"] == "key_mismatch"
     assert "request" in dropped[0]["mismatch"]
+
+
+async def test_a_raising_revalidator_drops_the_prefix_draft() -> None:
+    journal = Journal()
+    drafts = ReplyDrafts(journal)
+    interim_key = DraftKey(
+        ("e0",), "twin, are you there", (), owner_claim=False, history=3, participant_id="Ana"
+    )
+
+    async def opener() -> DraftRequest:
+        return request(Model("Yes, I am here."), key=interim_key)
+
+    drafts.start("e0", opener, interim=True, participant_id="Ana")
+    await asyncio.sleep(0.1)
+
+    def boom(_draft: ReplyDraft) -> bool:
+        raise RuntimeError("book unavailable")
+
+    final_key = DraftKey(
+        ("e1",), "twin, are you there?", (), owner_claim=False, history=3, participant_id="Ana"
+    )
+
+    assert drafts.take(final_key, boom) is None
+    await drafts.close()
+
+    assert journal.reasons("reply_draft_dropped") == ["revalidation_failed"]

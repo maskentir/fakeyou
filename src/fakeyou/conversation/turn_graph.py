@@ -1293,7 +1293,12 @@ async def _take_draft(
         if method is None:
             return False
         texts = draft.texts()
-        return bool(texts) and bool(method(texts, batch))
+        if not texts:
+            return False
+        try:
+            return bool(method(texts, batch))
+        except Exception:
+            return False
 
     draft = drafts.take(
         DraftKey.of(
