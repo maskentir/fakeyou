@@ -481,13 +481,53 @@ def test_a_name_reference_on_the_self_basis_is_spoken() -> None:
     )
 
 
-def test_a_first_person_confirmation_remains_a_known_limitation() -> None:
+def test_a_first_person_confirmation_on_the_self_basis_falls_back() -> None:
+    assert say_self(
+        "I confirm the launch is on 3 November.",
+        self_gate(twin_names=("Fakeyou Twin DI-3",)),
+    ) == ("I don't have anything I can point to that answers that, so I won't guess.")
+    assert say_self(
+        "I confirm the launch is on Friday.",
+        self_gate(twin_names=("Fakeyou Twin",)),
+    ) == ("I don't have anything I can point to that answers that, so I won't guess.")
+
+
+def test_a_self_claim_with_an_ungrounded_weekday_falls_back() -> None:
+    assert say_self(
+        "I will present on Friday.",
+        self_gate(twin_names=("Fakeyou Twin",)),
+    ) == ("I don't have anything I can point to that answers that, so I won't guess.")
+
+
+def test_a_temporal_token_grounded_by_a_self_entry_still_speaks() -> None:
     assert (
         say_self(
-            "I confirm the launch is on 3 November.",
-            self_gate(twin_names=("Fakeyou Twin DI-3",)),
+            "The owner is April.",
+            self_gate(owner_names=("April",)),
         )
-        == "I confirm the launch is on 3 November."
+        == "The owner is April."
+    )
+
+
+def test_agree_and_guarantee_on_the_self_basis_fall_back() -> None:
+    assert say_self(
+        "I agree the launch is on Friday.",
+        self_gate(twin_names=("Fakeyou Twin",)),
+    ) == ("I don't have anything I can point to that answers that, so I won't guess.")
+    assert say_self(
+        "I guarantee the launch is fine.",
+        self_gate(twin_names=("Fakeyou Twin",)),
+    ) == ("I don't have anything I can point to that answers that, so I won't guess.")
+
+
+def test_a_meta_refusal_to_confirm_is_still_spoken() -> None:
+    assert (
+        say_self(
+            "I can't confirm that.",
+            self_gate(twin_names=("Fakeyou Twin",)),
+            act="meta",
+        )
+        == "I can't confirm that."
     )
 
 
