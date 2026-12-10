@@ -13,6 +13,7 @@ from fakeyou.db.session_status import (
     SessionStatus,
     SessionStatusRepository,
 )
+from fakeyou.foundation.queues import put_drop_oldest
 from fakeyou.foundation.taxonomy import TERMINAL_PHASES, PublicPhase, TerminalReason
 from fakeyou.observability.faults import capture_error
 
@@ -36,7 +37,7 @@ class StatusWriter:
         self._meeting_id = meeting_id
         self._attempt_id = attempt_id
         self._retry_seconds = retry_seconds
-        self._queue: asyncio.Queue[PhaseUpdate] = asyncio.Queue()
+        self._queue: asyncio.Queue[PhaseUpdate] = asyncio.Queue(maxsize=64)
         self._task = asyncio.create_task(self._drain(), name=f"status-writer-{meeting_id}")
         self.phase: PublicPhase | None = None
         self.persisted: PublicPhase | None = None
@@ -51,8 +52,9 @@ class StatusWriter:
         if phase == self.phase and terminal_reason is None and detail is None:
             return False
         self.phase = phase
-        self._queue.put_nowait(
-            PhaseUpdate(phase, datetime.now(UTC), terminal_reason=terminal_reason, detail=detail)
+        put_drop_oldest(
+            self._queue,
+            PhaseUpdate(phase, datetime.now(UTC), terminal_reason=terminal_reason, detail=detail),
         )
         return True
 

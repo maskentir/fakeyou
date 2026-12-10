@@ -165,3 +165,29 @@ async def test_a_failed_announcement_does_not_stop_the_writes() -> None:
     await writer.close()
 
     assert (status.written, writer.persisted) == (["joining", "ended"], "ended")
+
+
+async def test_status_queue_drops_oldest_on_overflow() -> None:
+    class DetailRecordingStatus(MemorySessionStatus):
+        def __init__(self) -> None:
+            super().__init__()
+            self.details: list[str | None] = []
+
+        @override
+        async def record_phase(
+            self, meeting_id: str, change: PhaseUpdate, *, attempt_id: str | None = None
+        ) -> SessionStatus | None:
+            self.details.append(change.detail)
+            return await super().record_phase(meeting_id, change, attempt_id=attempt_id)
+
+    status = DetailRecordingStatus()
+    await status.create("m1", "owner-1", AT)
+    writer = StatusWriter(status, "m1")
+
+    for index in range(70):
+        writer.note("active", detail=f"n{index}")
+    await writer.close()
+
+    assert len(status.details) == 64
+    assert status.details[0] == "n6"
+    assert status.details[-1] == "n69"
