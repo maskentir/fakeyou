@@ -54,10 +54,15 @@ jobs:
         env:
           FAKEYOU_MEMORY__STORE__PASSWORD: ci-config-check-only
           POSTGRES_PASSWORD: ci-config-check-only
+      # orjson 3.12.0/3.13.0 carry PYSEC-2026-4403..4406 with no fixed
+      # release yet (all versions <= 3.13.0 affected, published 2026-12-10).
+      # orjson is transitive (langsmith/langgraph) and nothing in src/
+      # feeds it untrusted JSON; revisit and drop these exemptions as
+      # soon as an orjson release fixes them.
       - name: Audit locked Python dependencies
         run: |
           uv export --frozen --no-hashes --all-groups --all-extras --no-emit-project --no-annotate --no-header > "$RUNNER_TEMP/requirements-audit.txt"
-          uvx pip-audit==2.10.1 --no-deps --strict --progress-spinner off -r "$RUNNER_TEMP/requirements-audit.txt"
+          uvx pip-audit==2.10.1 --no-deps --strict --progress-spinner off --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404 --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406 -r "$RUNNER_TEMP/requirements-audit.txt"
 
   node:
     runs-on: ubuntu-latest
