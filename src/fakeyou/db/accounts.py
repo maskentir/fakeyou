@@ -7,7 +7,7 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal, Protocol, cast, get_args
 
 from sqlalchemy import delete, exists, func, or_, select, update
@@ -27,6 +27,7 @@ from fakeyou.db.tables import (
     api_tokens,
     calendar_connections,
     meeting_sessions,
+    oauth_states,
     owner_lock,
     twins,
     web_sessions,
@@ -94,6 +95,14 @@ def _named(value: str, what: str) -> str:
     if not stripped:
         raise FakeYouError(ErrorCode.ACCOUNT_INVALID, reason=f"{what} is empty")
     return stripped
+
+
+@dataclass(frozen=True, slots=True)
+class OAuthStateRecord:
+    state: str
+    data: dict[str, Any]
+    invite: str | None
+    created_at: datetime
 
 
 @dataclass(frozen=True, slots=True)
@@ -172,6 +181,14 @@ class AccountRepository(Protocol):
     async def session_account(self, secret: str, at: datetime) -> Account | None: ...
 
     async def revoke_session(self, secret: str, at: datetime) -> None: ...
+
+    async def store_oauth_state(
+        self, state: str, data: dict[str, Any], invite: str | None, at: datetime
+    ) -> None: ...
+
+    async def pop_oauth_state(
+        self, state: str, at: datetime, max_age: timedelta
+    ) -> OAuthStateRecord | None: ...
 
     async def invite_account(
         self, account: NewAccount, at: datetime, lifetime: timedelta
@@ -692,6 +709,42 @@ class AccountStore:
             async with self._engine.connect() as connection:
                 account_id = (await connection.execute(statement)).scalar_one_or_none()
         return await self.account(account_id) if account_id is not None else None
+
+    async def store_oauth_state(
+        self, state: str, data: dict[str, Any], invite: str | None, at: datetime
+    ) -> None:
+        statement = insert(oauth_states).values(
+            state=state, data=data, invite=invite, created_at=at
+        )
+        statement = statement.on_conflict_do_update(
+            index_elements=["state"],
+            set_={"data": statement.excluded.data, "invite": statement.excluded.invite},
+        )
+        with _reachable():
+            async with self._engine.begin() as connection:
+                await connection.execute(statement)
+
+    async def pop_oauth_state(
+        self, state: str, at: datetime, max_age: timedelta
+    ) -> OAuthStateRecord | None:
+        select_statement = select(
+            oauth_states.c.data, oauth_states.c.invite, oauth_states.c.created_at
+        ).where(oauth_states.c.state == state)
+        delete_statement = delete(oauth_states).where(oauth_states.c.state == state)
+        with _reachable():
+            async with self._engine.begin() as connection:
+                row = (await connection.execute(select_statement)).mappings().first()
+                await connection.execute(delete_statement)
+        if row is None:
+            return None
+        created_at = row["created_at"]
+        if created_at.tzinfo is None:
+            created_at = created_at.replace(tzinfo=UTC)
+        if at - created_at > max_age:
+            return None
+        return OAuthStateRecord(
+            state=state, data=row["data"], invite=row["invite"], created_at=created_at
+        )
 
     async def revoke_session(self, secret: str, at: datetime) -> None:
         statement = (

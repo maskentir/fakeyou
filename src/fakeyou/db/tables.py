@@ -191,6 +191,16 @@ web_sessions = Table(
 )
 
 
+oauth_states = Table(
+    "oauth_states",
+    metadata,
+    Column("state", Text, primary_key=True),
+    Column("data", JSONB, nullable=False),
+    Column("invite", Text, nullable=True),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)
+
+
 def include_name(
     name: str | None,
     type_: Literal[

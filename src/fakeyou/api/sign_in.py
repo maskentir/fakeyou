@@ -2,6 +2,7 @@ import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Protocol, cast
+from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 import httpx
@@ -248,6 +249,7 @@ async def google_start(
     consent: Annotated[bool, Query()] = False,
 ) -> Response:
     response = await google.redirect(request, consent=consent)
+    await _store_oauth_state(request, response, invite)
     if invite:
         response.set_cookie(
             INVITE_COOKIE,
@@ -259,11 +261,30 @@ async def google_start(
     return response
 
 
+async def _store_oauth_state(request: Request, response: Response, invite: str | None) -> None:
+    accounts = cast("AccountRepository | None", request.app.state.accounts)
+    if accounts is None:
+        return
+    location = response.headers.get("location", "")
+    state = parse_qs(urlsplit(location).query).get("state", [None])[0]
+    session = request.scope.get("session")
+    if not state or not isinstance(session, dict):
+        return
+    entry = session.get(f"_state_google_{state}")
+    if not isinstance(entry, dict) or not isinstance(entry.get("data"), dict):
+        return
+    try:
+        await accounts.store_oauth_state(state, entry["data"], invite, datetime.now(UTC))
+    except FakeYouError as error:
+        logger.warning("OAuth state could not be stored: %s", error.code.value)
+
+
 @router.get("/google/callback")
 async def google_callback(request: Request, google: _Google, accounts: _Accounts) -> Response:
     sign_in = _sign_in(request)
     try:
-        return await _google_callback(request, google, accounts, sign_in)
+        invite = await _pop_oauth_state(request, accounts)
+        return await _google_callback(request, google, accounts, sign_in, invite)
     except FakeYouError as error:
         logger.warning("Google callback refused: %s", error.code.value)
         response = RedirectResponse(
@@ -273,11 +294,37 @@ async def google_callback(request: Request, google: _Google, accounts: _Accounts
         return response
 
 
+async def _pop_oauth_state(request: Request, accounts: AccountRepository) -> str | None:
+    state = request.query_params.get("state")
+    if not state:
+        return request.cookies.get(INVITE_COOKIE)
+    try:
+        record = await accounts.pop_oauth_state(
+            state, datetime.now(UTC), timedelta(seconds=SIGN_IN_SECONDS)
+        )
+    except FakeYouError as error:
+        logger.warning("OAuth state could not be loaded: %s", error.code.value)
+        return request.cookies.get(INVITE_COOKIE)
+    if record is None:
+        return request.cookies.get(INVITE_COOKIE)
+    session = request.scope.setdefault("session", {})
+    if isinstance(session, dict):
+        session[f"_state_google_{state}"] = {
+            "data": record.data,
+            "exp": datetime.now(UTC).timestamp() + SIGN_IN_SECONDS,
+        }
+    return record.invite or request.cookies.get(INVITE_COOKIE)
+
+
 async def _google_callback(
-    request: Request, google: GoogleSignIn, accounts: AccountRepository, sign_in: SignInSettings
+    request: Request,
+    google: GoogleSignIn,
+    accounts: AccountRepository,
+    sign_in: SignInSettings,
+    invite: str | None,
 ) -> Response:
     now = datetime.now(UTC)
-    attempt = SignInAttempt(await google.identity(request), now, request.cookies.get(INVITE_COOKIE))
+    attempt = SignInAttempt(await google.identity(request), now, invite)
     account = await signed_in_account(accounts, attempt, open_sign_up=sign_in.open_sign_up)
     granted = attempt.identity.refresh_token
     if granted is not None and attempt.identity.grants_calendar:
