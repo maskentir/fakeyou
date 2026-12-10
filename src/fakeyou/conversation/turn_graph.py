@@ -4,6 +4,7 @@ from collections.abc import (
     AsyncIterator,
     Awaitable,
     Callable,
+    Collection,
     Coroutine,
     Mapping,
     Sequence,
@@ -1189,9 +1190,16 @@ def _streams_replies(runtime: TurnContext) -> bool:
     return runtime.stream_turn is not None and runtime.whole_turn is None and runtime.whole is None
 
 
-def _history_size(runtime: TurnContext) -> int:
+def _history_size(runtime: TurnContext, exclude: Collection[str] = ()) -> int:
     judging = runtime.judging
-    return len(judging.windows.history.entries()) if judging is not None else 0
+    if judging is None:
+        return 0
+    excluded = set(exclude)
+    return sum(
+        1
+        for entry in judging.windows.history.entries()
+        if getattr(entry, "id", None) not in excluded
+    )
 
 
 SPECULATIVE_READING = Reading("speak", "speculative")
@@ -1207,9 +1215,10 @@ def _start_draft(
         or runtime.shadow
         or not _streams_replies(runtime)
         or not (window.names_twin or interim)
-        or (not interim and drafts.has_interim(event.participant_id))
         or (interim and drafts.has_interim(event.participant_id))
+        or (interim and drafts.has_final_draft())
         or (interim and not drafts.interim_enabled)
+        or (not interim and _interim_slot_blocks(runtime, event))
     ):
         return
     drafts.start(
@@ -1257,11 +1266,32 @@ def _prediction_draft(
     return start
 
 
-async def _open_draft(runtime: TurnContext, event: TranscriptEvent) -> DraftRequest | None:
+def _interim_slot_blocks(runtime: TurnContext, event: TranscriptEvent) -> bool:
+    drafts = runtime.drafts
+    if drafts is None or not drafts.has_interim_slot():
+        return False
+    if drafts.interim_pending():
+        return True
+    spec = _speculative_draft(runtime, event)
+    return drafts.adoptable_interim(spec[0] if spec is not None else None)
+
+
+def _speculative_draft(
+    runtime: TurnContext, event: TranscriptEvent
+) -> tuple[DraftKey, TranscriptEvent] | None:
     planned = plan_for(runtime, event, SPECULATIVE_READING, "speech", owner_claim=False)
     if planned.plan.template not in DRAFTED_TEMPLATES or planned.plan.action is not None:
         return None
     reply_event = for_reply(event, planned, None)
+    key = DraftKey.of((event,), reply_event, history=_history_size(runtime, {event.id}))
+    return key, reply_event
+
+
+async def _open_draft(runtime: TurnContext, event: TranscriptEvent) -> DraftRequest | None:
+    spec = _speculative_draft(runtime, event)
+    if spec is None:
+        return None
+    key, reply_event = spec
     request_id = f"{event.id}:{DRAFT_REQUEST}"
     effects, tool = HeldEffects(), ToolUse()
 
@@ -1272,7 +1302,6 @@ async def _open_draft(runtime: TurnContext, event: TranscriptEvent) -> DraftRequ
         async for chunk in responder.stream_reply(event.text):
             yield chunk
 
-    key = DraftKey.of((event,), reply_event, history=_history_size(runtime))
     return DraftRequest(key, request_id, chunks(), effects, tool)
 
 
@@ -1286,7 +1315,13 @@ async def _take_draft(
     if drafts is None:
         return None
     await drafts.await_opening()
-    draft = drafts.take(DraftKey.of(batch, reply_event, history=_history_size(runtime)))
+    draft = drafts.take(
+        DraftKey.of(
+            batch,
+            reply_event,
+            history=_history_size(runtime, {event.id for event in batch}),
+        )
+    )
     if draft is not None:
         draft.accept(on_tool_start)
     return draft
