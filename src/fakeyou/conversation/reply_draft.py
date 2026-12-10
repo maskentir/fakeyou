@@ -76,7 +76,7 @@ def _bridge_equal(drafted: DraftKey, final: DraftKey) -> bool:
             drafted.request, final.request
         )
     return (
-        _word_prefix(drafted_spoken, final_spoken)
+        _word_prefix(_normalized(drafted_spoken), _normalized(final_spoken))
         and set(drafted.evidence_needs) <= set(final.evidence_needs)
         and _fragments_match(drafted.request, final.request)
     )
@@ -90,6 +90,10 @@ def _fragments_match(drafted: str, final: str) -> bool:
     if not drafted_notes or not final_notes:
         return True
     return drafted_notes == final_notes
+
+
+def _normalized(text: str) -> str:
+    return " ".join(word.strip(".,!?;:\"'()[]").lower() for word in text.split())
 
 
 def _word_prefix(drafted: str, final: str) -> bool:
