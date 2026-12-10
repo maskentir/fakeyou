@@ -305,9 +305,7 @@ Expected: FAIL
 - [ ] **Step 3: Write minimal implementation**
 
 ```python
-self._outbox: asyncio.Queue[tuple[SocketContext, dict[str, Any], bool]] = asyncio.Queue(
-    maxsize=64
-)
+self._outbox: asyncio.Queue[tuple[SocketContext, dict[str, Any], bool]] = asyncio.Queue(maxsize=64)
 ```
 
 `send` keeps `put_nowait` — `QueueFull` propagates to the TTS caller, whose existing fault capture records it (verify during implementation that every `send` call site runs under a provider-fault guard; if any site is unguarded, wrap that site's call in the fault-recording helper already used nearby — do not add a new swallow).
