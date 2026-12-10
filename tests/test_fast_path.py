@@ -21,3 +21,7 @@ def test_unnamed_or_twin_speaking_never_fast_paths() -> None:
     assert not fast_path_speak(
         "Rani Twin, when does the beta launch?", names_twin=True, twin_speaking=True
     )
+
+
+def test_the_recorded_false_positive_shape_is_a_candidate() -> None:
+    assert fast_path_speak("Okay, Rani. How about", names_twin=True, twin_speaking=False)

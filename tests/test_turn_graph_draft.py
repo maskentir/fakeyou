@@ -771,7 +771,7 @@ async def test_a_two_word_naming_interim_starts_no_draft() -> None:
     assert not journal.has("reply_draft_started")
 
 
-async def test_fast_path_shadow_agrees_with_a_reply_judgement() -> None:
+async def test_fast_path_decided_agrees_with_a_reply_judgement() -> None:
     journal, model = Journal(), Model()
     context = runtime(judged("reply"), journal, model)
     graph = build_turn_graph()
@@ -781,14 +781,14 @@ async def test_fast_path_shadow_agrees_with_a_reply_judgement() -> None:
     if context.drafts is not None:
         await context.drafts.close()
 
-    rows = [fields for name, fields in journal.rows if name == "fast_path_shadow"]
+    rows = [fields for name, fields in journal.rows if name == "fast_path_decided"]
     assert rows
     assert rows[0]["fast_speak"] is True
     assert rows[0]["judge_speak"] is True
     assert rows[0]["agree"] is True
 
 
-async def test_fast_path_shadow_disagrees_with_a_silent_judgement() -> None:
+async def test_fast_path_decided_disagrees_with_a_silent_judgement() -> None:
     journal, model = Journal(), Model()
     context = runtime(judged("stay_silent"), journal, model)
     graph = build_turn_graph()
@@ -798,7 +798,7 @@ async def test_fast_path_shadow_disagrees_with_a_silent_judgement() -> None:
     if context.drafts is not None:
         await context.drafts.close()
 
-    rows = [fields for name, fields in journal.rows if name == "fast_path_shadow"]
+    rows = [fields for name, fields in journal.rows if name == "fast_path_decided"]
     assert rows
     assert rows[0]["fast_speak"] is True
     assert rows[0]["judge_speak"] is False

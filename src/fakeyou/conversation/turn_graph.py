@@ -624,7 +624,7 @@ async def _participate(
                 and decision.addressee == "twin"
             )
             runtime.journal.record(
-                "fast_path_shadow",
+                "fast_path_decided",
                 source="agent",
                 fast_speak=verdict,
                 judge_speak=judge_speak,
