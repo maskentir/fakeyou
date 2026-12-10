@@ -436,3 +436,25 @@ async def test_empty_final_segment_neither_journals_nor_emits() -> None:
     assert harness.finals == []
     assert "stt_final_observed" not in harness.journal.names()
     assert "stt_turn_skipped" in harness.journal.names()
+
+
+async def test_a_pause_after_a_complete_interim_emits_eager_once() -> None:
+    from dataclasses import replace
+
+    socket = FakeSocket()
+    harness = Harness([socket], options=replace(FAST, eager_pause_seconds=0.05))
+
+    await harness.client.start()
+    socket.push(_results("Rani Twin, when does the beta launch?", is_final=False))
+    await asyncio.sleep(0.15)
+
+    eager = [update for update in harness.interims if update.eager_end]
+    assert len(eager) == 1
+    assert eager[0].text == "Rani Twin, when does the beta launch?"
+
+    socket.push(_results("Rani Twin, when does the beta launch?", is_final=True, speech_final=True))
+    await _settle()
+    await harness.client.close()
+
+    assert len([update for update in harness.interims if update.eager_end]) == 1
+    assert harness.finals[0].final is True

@@ -29,6 +29,7 @@ from fakeyou.transcription.contract import (
     TranscriptSink,
     rejection_fault,
 )
+from fakeyou.transcription.eot import EAGER_PAUSE_SECONDS, looks_complete
 
 DEEPGRAM_DEFAULT_URL = "wss://api.deepgram.com/v1/listen"
 DEEPGRAM_DEFAULT_MODEL = "nova-3"
@@ -134,6 +135,7 @@ class DeepgramOptions:
     sample_rate: int = CAPTURE_SAMPLE_RATE
     keepalive_idle_seconds: float = KEEPALIVE_IDLE_SECONDS
     keepalive_chunk_seconds: float = KEEPALIVE_CHUNK_SECONDS
+    eager_pause_seconds: float = EAGER_PAUSE_SECONDS
 
     @classmethod
     def from_settings(
@@ -193,6 +195,8 @@ class DeepgramClient:
         self._socket: DeepgramSocket | None = None
         self._tasks: list[asyncio.Task[None]] = []
         self._utterance: _Utterance | None = None
+        self._eager_task: asyncio.Task[None] | None = None
+        self._eager_utterance: _Utterance | None = None
         self._sessions = 0
         self._last_audio_at: float | None = None
         self._last_keepalive_at: float | None = None
@@ -255,6 +259,7 @@ class DeepgramClient:
 
     async def close(self) -> None:
         self._closed = True
+        self._cancel_eager()
         await self._drop_socket()
 
     def send_audio(self, pcm: bytes) -> None:
@@ -458,10 +463,8 @@ class DeepgramClient:
         utterance.interims += 1
         if self._on_interim is not None:
             interim_text = " ".join([*utterance.texts, text]).strip()
-            await self._deliver(
-                self._on_interim,
-                TranscriptUpdate(text=interim_text, final=False, timestamp=_now()),
-            )
+            await self._deliver_interim(interim_text)
+            self._arm_eager(utterance, interim_text)
 
     async def _on_final_segment(
         self, message: dict[str, Any], alternative: dict[str, Any], utterance: _Utterance
@@ -476,7 +479,32 @@ class DeepgramClient:
         if bool(message.get("speech_final")):
             await self._flush_utterance()
 
+    async def _deliver_interim(self, text: str, *, eager: bool = False) -> None:
+        if self._on_interim is None:
+            return
+        await self._deliver(
+            self._on_interim,
+            TranscriptUpdate(text=text, final=False, eager_end=eager, timestamp=_now()),
+        )
+
+    def _arm_eager(self, utterance: _Utterance, text: str) -> None:
+        self._cancel_eager()
+        self._eager_utterance = utterance
+        self._eager_task = asyncio.create_task(self._fire_eager(utterance, text))
+
+    def _cancel_eager(self) -> None:
+        task, self._eager_task = self._eager_task, None
+        self._eager_utterance = None
+        if task is not None:
+            task.cancel()
+
+    async def _fire_eager(self, utterance: _Utterance, text: str) -> None:
+        await asyncio.sleep(self._options.eager_pause_seconds)
+        if self._utterance is utterance and looks_complete(text):
+            await self._deliver_interim(text, eager=True)
+
     async def _flush_utterance(self) -> None:
+        self._cancel_eager()
         utterance, self._utterance = self._utterance, None
         if utterance is None:
             return
