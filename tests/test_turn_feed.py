@@ -56,9 +56,14 @@ class Conversation:
         self.turn_ends.append(probability)
 
     async def handle_interim(
-        self, text: str, *, history_seq: int, speaker: str = UNIDENTIFIED_PARTICIPANT
+        self,
+        text: str,
+        *,
+        history_seq: int,
+        speaker: str = UNIDENTIFIED_PARTICIPANT,
+        participant_id: str = "",
     ) -> None:
-        del history_seq
+        del history_seq, participant_id
         self.interims.append(text)
         self.speakers.append(speaker)
         self.interim_heard.set()
@@ -340,11 +345,18 @@ async def test_a_failing_consumer_is_recorded_and_the_lane_keeps_going(tmp_path:
     class Broken(Conversation):
         @override
         async def handle_interim(
-            self, text: str, *, history_seq: int, speaker: str = UNIDENTIFIED_PARTICIPANT
+            self,
+            text: str,
+            *,
+            history_seq: int,
+            speaker: str = UNIDENTIFIED_PARTICIPANT,
+            participant_id: str = "",
         ) -> None:
             if text == "boom":
                 raise RuntimeError("broken")
-            await super().handle_interim(text, history_seq=history_seq, speaker=speaker)
+            await super().handle_interim(
+                text, history_seq=history_seq, speaker=speaker, participant_id=participant_id
+            )
 
     setup = Setup(tmp_path, Broken(), hold=None)
 
@@ -444,11 +456,18 @@ async def test_a_lane_survives_work_that_was_cancelled_under_it(tmp_path: Path) 
     class Cancelling(Conversation):
         @override
         async def handle_interim(
-            self, text: str, *, history_seq: int, speaker: str = UNIDENTIFIED_PARTICIPANT
+            self,
+            text: str,
+            *,
+            history_seq: int,
+            speaker: str = UNIDENTIFIED_PARTICIPANT,
+            participant_id: str = "",
         ) -> None:
             if text == "cancelled":
                 raise asyncio.CancelledError
-            await super().handle_interim(text, history_seq=history_seq, speaker=speaker)
+            await super().handle_interim(
+                text, history_seq=history_seq, speaker=speaker, participant_id=participant_id
+            )
 
     setup = Setup(tmp_path, Cancelling(), hold=None)
 
