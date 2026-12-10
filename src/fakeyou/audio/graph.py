@@ -10,6 +10,7 @@ from fakeyou.audio.vad import VadController, VadEvent, VadEventKind
 from fakeyou.audio.voice_activity import VoiceActivityTracker
 from fakeyou.foundation.invariants import CAPTURE_SAMPLE_RATE, PCM_CHANNELS
 from fakeyou.foundation.pcm import PCM16_SAMPLE_BYTES
+from fakeyou.foundation.queues import put_drop_oldest
 from fakeyou.identity.voiceprint_match import CLIP_GRID_MS, CLIP_PAD_MS, cut_turn_clip
 from fakeyou.observability.faults import ConsumerSink, guard_consumer
 from fakeyou.observability.journal import Journal
@@ -27,12 +28,13 @@ class SpeechToText(Protocol):
 
 
 class PcmQueue:
-    def __init__(self) -> None:
-        self._items: asyncio.Queue[bytes] = asyncio.Queue()
+    def __init__(self, maxsize: int = 100) -> None:
+        self._items: asyncio.Queue[bytes] = asyncio.Queue(maxsize=maxsize)
+        self.dropped = 0
 
     def put(self, pcm: bytes) -> None:
-        if pcm:
-            self._items.put_nowait(pcm)
+        if pcm and put_drop_oldest(self._items, pcm):
+            self.dropped += 1
 
     async def get(self, wait_seconds: float) -> bytes | None:
         try:
