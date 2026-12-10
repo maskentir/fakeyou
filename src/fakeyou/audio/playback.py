@@ -19,6 +19,7 @@ from fakeyou.foundation.publication import (
     SentenceBinding,
     sentence_digest,
 )
+from fakeyou.foundation.queues import put_drop_oldest
 from fakeyou.foundation.taxonomy import Subsystem
 from fakeyou.observability.cleanup import close_safely
 from fakeyou.observability.diagnostics import DEFAULT_DIAGNOSTICS, Diagnostics
@@ -75,6 +76,8 @@ FRAME_SECONDS = 0.02
 FADE_SECONDS = 0.01
 HALT_SECONDS = 0.1
 FRAME_BYTES = round(PLAYBACK_SAMPLE_RATE * FRAME_SECONDS) * PCM16_SAMPLE_BYTES
+SYNTH_CHUNK_BOUND = 80
+CLIP_QUEUE_BOUND = 4
 FADE_BYTES = round(PLAYBACK_SAMPLE_RATE * FADE_SECONDS) * PCM16_SAMPLE_BYTES
 FADE_SAMPLE_COUNT = round(PLAYBACK_SAMPLE_RATE * FADE_SECONDS)
 BYTES_PER_SECOND = PLAYBACK_SAMPLE_RATE * PCM16_SAMPLE_BYTES
@@ -247,7 +250,7 @@ class _PreparedSpeech:
         self._voicing = voicing
         self._line = line
         self._faults = faults
-        self._chunks: asyncio.Queue[bytes | None] = asyncio.Queue()
+        self._chunks: asyncio.Queue[bytes | None] = asyncio.Queue(maxsize=SYNTH_CHUNK_BOUND)
         self._failure: BaseException | None = None
         self._closed = False
         self._fill = asyncio.create_task(self._pull())
@@ -275,10 +278,10 @@ class _PreparedSpeech:
 
     async def _pull(self) -> None:
         async for chunk in self._source:
-            self._chunks.put_nowait(chunk)
+            await self._chunks.put(chunk)
 
     def _capture(self, fill: asyncio.Task[None]) -> None:
-        self._chunks.put_nowait(None)
+        put_drop_oldest(self._chunks, None)
         if fill.cancelled():
             return
         failure = fill.exception()
@@ -405,7 +408,7 @@ class PlaybackEngine:
         self._cleanup_timeout_seconds = timing.cleanup_timeout_seconds
         self._faults = diagnostics.faults
         self._journal = diagnostics.journal
-        self._queue: asyncio.Queue[_Clip] = asyncio.Queue()
+        self._queue: asyncio.Queue[_Clip] = asyncio.Queue(maxsize=CLIP_QUEUE_BOUND)
         self._cues: dict[str, bytes] = {}
         self._worker: asyncio.Task[None] | None = None
         self._play_tasks: set[asyncio.Task[Any]] = set()
