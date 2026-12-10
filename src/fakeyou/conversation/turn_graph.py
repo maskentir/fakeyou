@@ -76,6 +76,7 @@ from fakeyou.foundation.participation import ParticipationContext
 from fakeyou.foundation.protocols import SupportsAclose
 from fakeyou.foundation.publication import SentenceBinding, StateProvenance, sentence_digest
 from fakeyou.foundation.resources import read_package_text
+from fakeyou.foundation.speakers import UNIDENTIFIED_PARTICIPANT
 from fakeyou.foundation.transcript import TranscriptEvent, spoken_part, with_system_notes
 from fakeyou.foundation.triggers import ReplyChannel
 from fakeyou.observability.cleanup import close_safely
@@ -1205,6 +1206,7 @@ def _start_draft(
         or not _streams_replies(runtime)
         or not (window.names_twin or interim)
         or (not interim and drafts.has_interim(event.participant_id))
+        or (interim and drafts.has_interim(event.participant_id))
     ):
         return
     drafts.start(
@@ -1751,6 +1753,8 @@ class _TurnNodes:
             return
         judgement = context.judging.cache.completed(window)
         if judgement is None or judgement.action != "reply" or judgement.addressee != "twin":
+            return
+        if window.latest.speaker == UNIDENTIFIED_PARTICIPANT:
             return
         _start_draft(context, _interim_event(state, window), window, interim=True)
 
