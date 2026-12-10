@@ -10,7 +10,15 @@ from fakeyou.foundation.transcript import SYSTEM_NOTE_OPENING, TranscriptEvent, 
 from fakeyou.observability.faults import capture_error
 from fakeyou.observability.journal import JournalSink
 
-DropReason = Literal["key_mismatch", "not_admitted", "not_ready", "superseded", "unused", "closed"]
+DropReason = Literal[
+    "key_mismatch",
+    "not_admitted",
+    "not_ready",
+    "superseded",
+    "unused",
+    "closed",
+    "revalidation_failed",
+]
 DRAFT_REQUEST = "draft"
 
 
@@ -67,18 +75,28 @@ def _bridge_equal(drafted: DraftKey, final: DraftKey) -> bool:
 def _bridge_request_equal(drafted: str, final: str) -> bool:
     if drafted == final:
         return True
-    if spoken_part(drafted) != spoken_part(final):
+    drafted_spoken = spoken_part(drafted)
+    final_spoken = spoken_part(final)
+    if drafted_spoken != final_spoken and not _word_prefix(drafted_spoken, final_spoken):
         return False
     drafted_notes = _language_fragments(drafted)
     final_notes = _language_fragments(final)
     return drafted_notes is not None and drafted_notes == final_notes
 
 
+def _word_prefix(drafted: str, final: str) -> bool:
+    return (
+        bool(drafted)
+        and final.startswith(drafted)
+        and (len(final) == len(drafted) or not final[len(drafted)].isalnum())
+    )
+
+
 def _language_fragments(text: str) -> tuple[str, ...] | None:
     suffix = text[len(spoken_part(text)) :]
     if not suffix:
         return ()
-    inner = suffix.removeprefix("\n" + SYSTEM_NOTE_OPENING).removesuffix("]")
+    inner = suffix.removeprefix(SYSTEM_NOTE_OPENING).removesuffix("]")
     fragments = tuple(fragment.strip() for fragment in inner.split(". ") if fragment.strip())
     if not fragments or not all(
         fragment.startswith("The participant spoke ") for fragment in fragments
@@ -160,6 +178,9 @@ class ReplyDraft:
     @property
     def buffered(self) -> int:
         return len(self._chunks)
+
+    def texts(self) -> tuple[str, ...]:
+        return tuple(chunk.text for chunk in self._chunks)
 
     @property
     def age_ms(self) -> float:
@@ -293,7 +314,11 @@ class ReplyDrafts:
             if slot.opening.exception() is None:
                 self._opened(slot, slot.opening)
 
-    def take(self, key: DraftKey) -> ReplyDraft | None:
+    def take(
+        self,
+        key: DraftKey,
+        revalidate: Callable[[ReplyDraft], bool] | None = None,
+    ) -> ReplyDraft | None:
         slot = self._slot
         if slot is None:
             return None
@@ -316,6 +341,11 @@ class ReplyDrafts:
         accepted: dict[str, object] = {}
         if bridged and draft.key != key:
             accepted["interim"] = True
+            if spoken_part(draft.key.request) != spoken_part(key.request):
+                if revalidate is None or not revalidate(draft):
+                    self._dispose(slot, "revalidation_failed")
+                    return None
+                accepted["prefix_revalidated"] = True
         self._journal.record(
             "reply_draft_accepted",
             source="agent",

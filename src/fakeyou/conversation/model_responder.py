@@ -57,3 +57,8 @@ class ReplierStreamResponder:
         return self._source(
             self._events, self._on_tool_start, request_id=self._request_id, effects=self._effects
         )
+
+    def revalidate(self, sentences: Sequence[str], events: Sequence[TranscriptEvent]) -> bool:
+        owner = getattr(self._source, "__self__", None)
+        method = getattr(owner, "revalidate", None)
+        return bool(method is not None and method(sentences, events))

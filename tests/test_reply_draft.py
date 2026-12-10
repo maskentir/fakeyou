@@ -477,3 +477,83 @@ async def test_a_language_note_flip_is_not_bridge_adopted() -> None:
 
     dropped = [fields for name, fields in journal.rows if name == "reply_draft_dropped"]
     assert dropped[0]["reason"] == "key_mismatch"
+
+
+async def test_a_prefix_draft_adopts_when_revalidation_passes() -> None:
+    journal = Journal()
+    drafts = ReplyDrafts(journal)
+    interim_key = DraftKey(
+        ("e0",), "twin, are you there", (), owner_claim=False, history=3, participant_id="Ana"
+    )
+
+    async def opener() -> DraftRequest:
+        return request(Model("Yes, I am here."), key=interim_key)
+
+    drafts.start("e0", opener, interim=True, participant_id="Ana")
+    await asyncio.sleep(0.1)
+    final_key = DraftKey(
+        ("e1",), "twin, are you there?", (), owner_claim=False, history=3, participant_id="Ana"
+    )
+
+    draft = drafts.take(final_key, lambda opened: opened.texts() == ("Yes, I am here.",))
+    assert draft is not None
+    await drafts.close()
+
+    accepted = [fields for name, fields in journal.rows if name == "reply_draft_accepted"]
+    assert accepted[0].get("interim") is True
+    assert accepted[0].get("prefix_revalidated") is True
+
+
+async def test_a_prefix_draft_drops_when_revalidation_fails_or_is_absent() -> None:
+    journal = Journal()
+    drafts = ReplyDrafts(journal)
+    interim_key = DraftKey(
+        ("e0",), "twin, are you there", (), owner_claim=False, history=3, participant_id="Ana"
+    )
+
+    async def opener() -> DraftRequest:
+        return request(Model("Yes, I am here."), key=interim_key)
+
+    final_key = DraftKey(
+        ("e1",), "twin, are you there?", (), owner_claim=False, history=3, participant_id="Ana"
+    )
+    drafts.start("e0", opener, interim=True, participant_id="Ana")
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    assert drafts.take(final_key, lambda _opened: False) is None
+
+    drafts.start("e0", opener, interim=True, participant_id="Ana")
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    assert drafts.take(final_key) is None
+    await drafts.close()
+
+    assert journal.reasons("reply_draft_dropped") == [
+        "revalidation_failed",
+        "revalidation_failed",
+    ]
+
+
+async def test_a_diverged_draft_still_drops_as_key_mismatch() -> None:
+    journal = Journal()
+    drafts = ReplyDrafts(journal)
+    interim_key = DraftKey(
+        ("e0",), "twin, are you there", (), owner_claim=False, history=3, participant_id="Ana"
+    )
+
+    async def opener() -> DraftRequest:
+        return request(Model("Yes, I am here."), key=interim_key)
+
+    drafts.start("e0", opener, interim=True, participant_id="Ana")
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    final_key = DraftKey(
+        ("e1",), "twin, who else is here?", (), owner_claim=False, history=3, participant_id="Ana"
+    )
+
+    assert drafts.take(final_key, lambda _opened: True) is None
+    await drafts.close()
+
+    dropped = [fields for name, fields in journal.rows if name == "reply_draft_dropped"]
+    assert dropped[0]["reason"] == "key_mismatch"
+    assert "request" in dropped[0]["mismatch"]
