@@ -428,3 +428,52 @@ async def test_an_interim_draft_with_different_evidence_needs_is_dropped() -> No
 
     dropped = [fields for name, fields in journal.rows if name == "reply_draft_dropped"]
     assert dropped[0]["mismatch"] == "transcript_ids,evidence_needs"
+
+
+async def test_a_participant_only_mismatch_is_named_in_the_drop() -> None:
+    journal = Journal()
+    drafts = ReplyDrafts(journal)
+    await opened(drafts, request(Model("Yes, I am here.")))
+    changed = DraftKey(
+        ("e1",), "twin, are you there?", (), owner_claim=False, history=3, participant_id="Ana"
+    )
+
+    assert drafts.take(changed) is None
+    await drafts.close()
+
+    dropped = [fields for name, fields in journal.rows if name == "reply_draft_dropped"]
+    assert dropped[0]["mismatch"] == "participant_id"
+
+
+async def test_a_language_note_flip_is_not_bridge_adopted() -> None:
+    journal = Journal()
+    drafts = ReplyDrafts(journal)
+    interim_key = DraftKey(
+        ("e-interim",),
+        "twin, are you there?\n[System: The participant spoke English; answer in English.]",
+        (),
+        owner_claim=False,
+        history=3,
+        participant_id="Ana",
+    )
+
+    async def opener() -> DraftRequest:
+        return request(Model("Yes, I am here."), key=interim_key)
+
+    drafts.start("e-interim", opener, interim=True, participant_id="Ana")
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    final_key = DraftKey(
+        ("e1",),
+        "twin, are you there?\n[System: The participant spoke Indonesian; answer in Indonesian.]",
+        (),
+        owner_claim=False,
+        history=3,
+        participant_id="Ana",
+    )
+
+    assert drafts.take(final_key) is None
+    await drafts.close()
+
+    dropped = [fields for name, fields in journal.rows if name == "reply_draft_dropped"]
+    assert dropped[0]["reason"] == "key_mismatch"

@@ -490,6 +490,7 @@ class TurnInput(TypedDict):
     admission: NotRequired[Admission]
     judge_window: NotRequired[JudgeWindow | None]
     voice_active: NotRequired[bool]
+    participant_id: NotRequired[str]
 
 
 class TurnGraphState(TypedDict):
@@ -508,6 +509,7 @@ class TurnGraphState(TypedDict):
     delivered: NotRequired[tuple[str, ...]]
     judge_window: NotRequired[JudgeWindow | None]
     voice_active: NotRequired[bool]
+    participant_id: NotRequired[str]
 
 
 TurnRoute = Literal["speak", "end", "failed"]
@@ -562,7 +564,7 @@ def _interim_event(state: TurnGraphState, window: JudgeWindow) -> TranscriptEven
         source="meeting_audio",
         text=turn.payload,
         finalized=False,
-        participant_id=window.latest.speaker,
+        participant_id=state.get("participant_id") or window.latest.speaker,
         speaker_evidence_id=None,
     )
 
@@ -1754,9 +1756,10 @@ class _TurnNodes:
         judgement = context.judging.cache.completed(window)
         if judgement is None or judgement.action != "reply" or judgement.addressee != "twin":
             return
-        if window.latest.speaker == UNIDENTIFIED_PARTICIPANT:
+        event = _interim_event(state, window)
+        if event.participant_id == UNIDENTIFIED_PARTICIPANT:
             return
-        _start_draft(context, _interim_event(state, window), window, interim=True)
+        _start_draft(context, event, window, interim=True)
 
     async def decide(
         self, state: TurnGraphState, context: TurnContext

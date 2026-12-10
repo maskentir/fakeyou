@@ -299,7 +299,7 @@ async def test_an_interim_prediction_starts_a_draft_the_final_turn_adopts() -> N
         twin_speaking=False,
         purpose="interim",
         history_seq=None,
-        speaker="Ana",
+        speaker="Speaker A, shown as Ana, unverified",
     )
 
     def interim_input(at: float) -> TurnInput:
@@ -308,6 +308,7 @@ async def test_an_interim_prediction_starts_a_draft_the_final_turn_adopts() -> N
             context=ParticipationContext(addressed=False),
             speaking_generation=4,
             judge_window=window,
+            participant_id="Ana",
         )
 
     await graph.run(interim_input(0.5), context=context)

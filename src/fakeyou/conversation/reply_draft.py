@@ -49,12 +49,15 @@ def _mismatch_fields(drafted: DraftKey, final: DraftKey) -> str:
         fields.append("owner_claim")
     if drafted.history != final.history:
         fields.append("history")
+    if drafted.participant_id != final.participant_id:
+        fields.append("participant_id")
     return ",".join(fields)
 
 
 def _bridge_equal(drafted: DraftKey, final: DraftKey) -> bool:
     return (
-        _bridge_request_equal(drafted.request, final.request)
+        drafted.participant_id == final.participant_id
+        and _bridge_request_equal(drafted.request, final.request)
         and drafted.evidence_needs == final.evidence_needs
         and drafted.owner_claim == final.owner_claim
         and drafted.history == final.history
@@ -66,18 +69,22 @@ def _bridge_request_equal(drafted: str, final: str) -> bool:
         return True
     if spoken_part(drafted) != spoken_part(final):
         return False
-    return _language_notes_only(drafted) and _language_notes_only(final)
+    drafted_notes = _language_fragments(drafted)
+    final_notes = _language_fragments(final)
+    return drafted_notes is not None and drafted_notes == final_notes
 
 
-def _language_notes_only(text: str) -> bool:
+def _language_fragments(text: str) -> tuple[str, ...] | None:
     suffix = text[len(spoken_part(text)) :]
     if not suffix:
-        return True
+        return ()
     inner = suffix.removeprefix("\n" + SYSTEM_NOTE_OPENING).removesuffix("]")
-    fragments = [fragment.strip() for fragment in inner.split(". ") if fragment.strip()]
-    return bool(fragments) and all(
+    fragments = tuple(fragment.strip() for fragment in inner.split(". ") if fragment.strip())
+    if not fragments or not all(
         fragment.startswith("The participant spoke ") for fragment in fragments
-    )
+    ):
+        return None
+    return fragments
 
 
 ANSWERED_LIVE: frozenset[ReplyIntent] = frozenset({"repeat"})
@@ -276,6 +283,10 @@ class ReplyDrafts:
             try:
                 await asyncio.wait_for(asyncio.shield(slot.opening), timeout=OPENER_WAIT_SECONDS)
             except TimeoutError:
+                return
+            except asyncio.CancelledError:
+                if self._slot is slot:
+                    raise
                 return
         if slot.draft is None and not slot.opening.cancelled():
             if slot.opening.exception() is None:

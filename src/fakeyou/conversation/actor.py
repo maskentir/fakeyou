@@ -334,6 +334,7 @@ class FloorActor:
         self._early_answer: Callable[[TranscriptEvent], Awaitable[None]] | None = None
         self._early_text = ""
         self._interim_speaker = UNIDENTIFIED_PARTICIPANT
+        self._interim_participant_id = ""
         self._early_history_seq: int | None = None
         self._early_version = 0
         self._early_timer: asyncio.Task[None] | None = None
@@ -1366,9 +1367,15 @@ class FloorActor:
             await cancel_speech(self._floor, self._journal, reason=reason)
 
     async def handle_interim(
-        self, text: str, *, history_seq: int | None, speaker: str = UNIDENTIFIED_PARTICIPANT
+        self,
+        text: str,
+        *,
+        history_seq: int | None,
+        speaker: str = UNIDENTIFIED_PARTICIPANT,
+        participant_id: str = "",
     ) -> None:
         self._interim_speaker = speaker
+        self._interim_participant_id = participant_id
         if text.strip():
             self.note_activity()
         window: JudgeWindow | None = None
@@ -1617,6 +1624,7 @@ class FloorActor:
                 pending=self._in_flight or self._queue.pending,
                 judge_window=window,
                 voice_active=self._voice_active,
+                participant_id=self._interim_participant_id,
             ),
             self,
         )
