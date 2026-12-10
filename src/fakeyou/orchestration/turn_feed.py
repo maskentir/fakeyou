@@ -163,6 +163,7 @@ class TurnFeed:
             history_seq=history_seq,
             speaker=spoken_by(event),
             participant_id=event.participant_id,
+            eager_end=event.eager_end,
         )
         if self._early:
             await self._ingress.note_interim(text, history_seq=history_seq)

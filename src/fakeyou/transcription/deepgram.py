@@ -29,8 +29,12 @@ from fakeyou.transcription.contract import (
     TranscriptSink,
     rejection_fault,
 )
+from fakeyou.transcription.eot import EAGER_PAUSE_SECONDS, looks_complete
 
 DEEPGRAM_DEFAULT_URL = "wss://api.deepgram.com/v1/listen"
+FLUX_DEFAULT_URL = "wss://api.deepgram.com/v2/listen"
+FLUX_EVENTS = frozenset({"StartOfTurn", "Update", "EagerEndOfTurn", "TurnResumed", "EndOfTurn"})
+FLUX_MULTI_LANGUAGES = frozenset({"en", "es", "fr", "de", "hi", "ru", "pt", "ja", "it", "nl"})
 DEEPGRAM_DEFAULT_MODEL = "nova-3"
 DEEPGRAM_MAX_BACKLOG_SECONDS = 4
 DEEPGRAM_KEEPALIVE_MESSAGE_SECONDS = 5.0
@@ -134,6 +138,7 @@ class DeepgramOptions:
     sample_rate: int = CAPTURE_SAMPLE_RATE
     keepalive_idle_seconds: float = KEEPALIVE_IDLE_SECONDS
     keepalive_chunk_seconds: float = KEEPALIVE_CHUNK_SECONDS
+    eager_pause_seconds: float = EAGER_PAUSE_SECONDS
 
     @classmethod
     def from_settings(
@@ -175,6 +180,10 @@ class DeepgramClient:
     ) -> None:
         if options.language not in DEEPGRAM_LANGUAGES:
             raise ValueError(f"unsupported Deepgram language: {options.language}")
+        if options.model == "flux-general-en" and options.language != "en":
+            raise ValueError(f"flux-general-en only supports English, not {options.language}")
+        if options.model == "flux-general-multi" and options.language not in FLUX_MULTI_LANGUAGES:
+            raise ValueError(f"flux-general-multi does not support language: {options.language}")
         resolved = deps or DeepgramDeps()
         self._api_key = api_key
         self._options = options
@@ -193,6 +202,8 @@ class DeepgramClient:
         self._socket: DeepgramSocket | None = None
         self._tasks: list[asyncio.Task[None]] = []
         self._utterance: _Utterance | None = None
+        self._eager_task: asyncio.Task[None] | None = None
+        self._eager_utterance: _Utterance | None = None
         self._sessions = 0
         self._last_audio_at: float | None = None
         self._last_keepalive_at: float | None = None
@@ -255,6 +266,7 @@ class DeepgramClient:
 
     async def close(self) -> None:
         self._closed = True
+        self._cancel_eager()
         await self._drop_socket()
 
     def send_audio(self, pcm: bytes) -> None:
@@ -272,6 +284,8 @@ class DeepgramClient:
 
     def _listen_url(self) -> str:
         options = self._options
+        if options.model.startswith("flux-"):
+            return self._flux_url(options)
         params: list[tuple[str, str]] = [
             ("model", options.model),
             ("language", options.language),
@@ -286,6 +300,22 @@ class DeepgramClient:
         params.extend(("keyterm", term) for term in options.keywords.terms)
         separator = "&" if "?" in options.url else "?"
         return f"{options.url}{separator}{urlencode(params)}"
+
+    def _flux_url(self, options: DeepgramOptions) -> str:
+        base = FLUX_DEFAULT_URL if options.url == DEEPGRAM_DEFAULT_URL else options.url
+        params: list[tuple[str, str]] = [
+            ("model", options.model),
+            ("encoding", "linear16"),
+            ("sample_rate", str(options.sample_rate)),
+            ("eot_threshold", "0.7"),
+            ("eager_eot_threshold", "0.4"),
+            ("eot_timeout_ms", "6000"),
+        ]
+        if options.model == "flux-general-multi":
+            params.append(("language_hint", options.language))
+        params.extend(("keyterm", term) for term in options.keywords.terms)
+        separator = "&" if "?" in base else "?"
+        return f"{base}{separator}{urlencode(params)}"
 
     def _socket_ready(self) -> bool:
         socket = self._socket
@@ -417,7 +447,9 @@ class DeepgramClient:
             self._note("stt_message_dropped")
             return
         kind = message.get("type")
-        if kind == "Results":
+        if kind == "TurnInfo" or str(message.get("event") or "") in FLUX_EVENTS:
+            await self._on_turn_info(message)
+        elif kind == "Results":
             await self._on_results(message)
         elif kind == "Error":
             if str(message.get("variant") or "") == "SchemaError":
@@ -434,6 +466,30 @@ class DeepgramClient:
             return
         else:
             self._note("stt_message_skipped", message_type=str(kind))
+
+    async def _on_turn_info(self, message: dict[str, Any]) -> None:
+        event = str(message.get("event") or "")
+        transcript = str(message.get("transcript") or "").strip()
+        if event == "StartOfTurn":
+            self._utterance = _Utterance()
+        utterance = self._utterance
+        if utterance is None:
+            utterance = _Utterance()
+            self._utterance = utterance
+        if event == "EndOfTurn":
+            if transcript:
+                utterance.texts = [transcript]
+            confidence = _flux_confidence(message.get("words"))
+            if confidence is not None:
+                self._note("stt_final_observed", confidence=confidence)
+            await self._flush_utterance()
+            return
+        if not transcript:
+            return
+        if utterance.first_interim_at is None:
+            utterance.first_interim_at = self._clock()
+        utterance.interims += 1
+        await self._deliver_interim(transcript, eager=event == "EagerEndOfTurn")
 
     async def _on_results(self, message: dict[str, Any]) -> None:
         alternative = _first_alternative(message)
@@ -458,10 +514,8 @@ class DeepgramClient:
         utterance.interims += 1
         if self._on_interim is not None:
             interim_text = " ".join([*utterance.texts, text]).strip()
-            await self._deliver(
-                self._on_interim,
-                TranscriptUpdate(text=interim_text, final=False, timestamp=_now()),
-            )
+            await self._deliver_interim(interim_text)
+            self._arm_eager(utterance, interim_text)
 
     async def _on_final_segment(
         self, message: dict[str, Any], alternative: dict[str, Any], utterance: _Utterance
@@ -476,7 +530,32 @@ class DeepgramClient:
         if bool(message.get("speech_final")):
             await self._flush_utterance()
 
+    async def _deliver_interim(self, text: str, *, eager: bool = False) -> None:
+        if self._on_interim is None:
+            return
+        await self._deliver(
+            self._on_interim,
+            TranscriptUpdate(text=text, final=False, eager_end=eager, timestamp=_now()),
+        )
+
+    def _arm_eager(self, utterance: _Utterance, text: str) -> None:
+        self._cancel_eager()
+        self._eager_utterance = utterance
+        self._eager_task = asyncio.create_task(self._fire_eager(utterance, text))
+
+    def _cancel_eager(self) -> None:
+        task, self._eager_task = self._eager_task, None
+        self._eager_utterance = None
+        if task is not None:
+            task.cancel()
+
+    async def _fire_eager(self, utterance: _Utterance, text: str) -> None:
+        await asyncio.sleep(self._options.eager_pause_seconds)
+        if self._utterance is utterance and looks_complete(text):
+            await self._deliver_interim(text, eager=True)
+
     async def _flush_utterance(self) -> None:
+        self._cancel_eager()
         utterance, self._utterance = self._utterance, None
         if utterance is None:
             return
@@ -528,6 +607,17 @@ class DeepgramClient:
     def _note(self, event: str, **fields: Any) -> None:
         if self._journal is not None:
             self._journal.record(event, source="stt", **fields)
+
+
+def _flux_confidence(words: Any) -> float | None:
+    if not isinstance(words, list) or not words:
+        return None
+    values = [
+        float(word["confidence"])
+        for word in words
+        if isinstance(word, dict) and isinstance(word.get("confidence"), (int, float))
+    ]
+    return sum(values) / len(values) if values else None
 
 
 def _first_alternative(message: dict[str, Any]) -> dict[str, Any] | None:

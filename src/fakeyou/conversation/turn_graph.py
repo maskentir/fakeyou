@@ -490,6 +490,7 @@ class TurnInput(TypedDict):
     pending: NotRequired[bool]
     admission: NotRequired[Admission]
     judge_window: NotRequired[JudgeWindow | None]
+    eager_end: NotRequired[bool]
     voice_active: NotRequired[bool]
     participant_id: NotRequired[str]
 
@@ -509,6 +510,7 @@ class TurnGraphState(TypedDict):
     admission: NotRequired[Admission]
     delivered: NotRequired[tuple[str, ...]]
     judge_window: NotRequired[JudgeWindow | None]
+    eager_end: NotRequired[bool]
     voice_active: NotRequired[bool]
     participant_id: NotRequired[str]
 
