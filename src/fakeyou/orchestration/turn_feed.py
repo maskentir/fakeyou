@@ -6,6 +6,7 @@ from functools import partial
 
 from fakeyou.conversation.actor import EarlyOptions, FloorActor
 from fakeyou.conversation.meeting_messages import spoken_by
+from fakeyou.foundation.queues import put_drop_oldest
 from fakeyou.foundation.transcript import TranscriptEvent
 from fakeyou.observability.faults import (
     ConsumerSink,
@@ -29,10 +30,13 @@ FinalObserver = Callable[[TranscriptEvent], Awaitable[None]]
 
 
 class _Lane:
-    def __init__(self, name: str, sink: ConsumerSink) -> None:
+    def __init__(
+        self, name: str, sink: ConsumerSink, *, maxsize: int = 32, drop_oldest: bool = False
+    ) -> None:
         self._name = name
         self._sink = sink
-        self._work: asyncio.Queue[Work] = asyncio.Queue()
+        self._work: asyncio.Queue[Work] = asyncio.Queue(maxsize=maxsize)
+        self._drop_oldest = drop_oldest
         self._task: asyncio.Task[None] | None = None
         self._closed = False
 
@@ -41,7 +45,10 @@ class _Lane:
             return
         if self._task is None:
             self._task = asyncio.create_task(self._run(), name=f"turn-feed-{self._name}")
-        self._work.put_nowait(work)
+        if self._drop_oldest:
+            put_drop_oldest(self._work, work)
+        else:
+            self._work.put_nowait(work)
 
     async def idle(self) -> None:
         await self._work.join()
@@ -90,9 +97,9 @@ class TurnFeed:
         sink = ConsumerSink(faults, journal)
         self._ingress = ingress
         self._on_final = on_final
-        self._voice = _Lane("voice", sink)
-        self._finals = _Lane("finals", sink)
-        self._moments = _Lane("moments", sink)
+        self._voice = _Lane("voice", sink, maxsize=32, drop_oldest=True)
+        self._finals = _Lane("finals", sink, maxsize=32)
+        self._moments = _Lane("moments", sink, maxsize=8, drop_oldest=True)
         self._early = early is not None
         if early is not None:
             ingress.configure_early(
