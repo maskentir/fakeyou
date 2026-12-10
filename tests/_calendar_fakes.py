@@ -91,6 +91,8 @@ class MemoryCalendarMeetings:
         current = self.rows.get(key)
         if current is None or current.skipped or current.settled_at is not None:
             return False
+        if not current.attended:
+            return False
         if current.meeting_id not in (None, meeting_id):
             return False
         self.rows[key] = replace(current, meeting_id=meeting_id, updated_at=at)
@@ -122,7 +124,9 @@ class MemoryCalendarMeetings:
         current = self.rows.get((account_id, event_id))
         if current is None or current.meeting_id is not None:
             raise FakeYouError(ErrorCode.CALENDAR_MEETING_UNKNOWN, event_id=event_id)
-        updated = replace(current, skipped=skipped, updated_at=at)
+        updated = replace(
+            current, skipped=skipped, attended=current.attended or not skipped, updated_at=at
+        )
         self.rows[(account_id, event_id)] = updated
         return updated
 

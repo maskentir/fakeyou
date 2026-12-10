@@ -39,6 +39,16 @@ PAGES = [
             _event("organized", organizer={"self": True}, attendees=[]),
             _event("declined", attendees=[{"self": True, "responseStatus": "declined"}]),
             _event("needs-action", attendees=[{"self": True, "responseStatus": "needsAction"}]),
+            _event(
+                "not-listed",
+                organizer={"email": "someone@example.com"},
+                attendees=[{"email": "other@example.com", "responseStatus": "accepted"}],
+            ),
+            _event(
+                "organized-but-declined",
+                organizer={"self": True},
+                attendees=[{"self": True, "responseStatus": "declined"}],
+            ),
             _event("tentative", attendees=[{"self": True, "responseStatus": "tentative"}]),
             _event("cancelled", status="cancelled"),
             _event("no-link", hangoutLink=None),
@@ -85,6 +95,7 @@ async def test_only_non_declined_meet_events_with_times_are_kept_across_pages() 
         "accepted",
         "organized",
         "needs-action",
+        "not-listed",
         "tentative",
         "conference",
     ]
@@ -92,6 +103,7 @@ async def test_only_non_declined_meet_events_with_times_are_kept_across_pages() 
         "accepted": True,
         "organized": True,
         "needs-action": False,
+        "not-listed": False,
         "tentative": False,
         "conference": True,
     }

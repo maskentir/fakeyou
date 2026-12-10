@@ -23,6 +23,15 @@ describe("meetingStatus", () => {
     });
   });
 
+  it("labels an unattended meeting manual-only instead of will-join", () => {
+    expect(meetingStatus({ ...MEETING, attended: false }, true)).toMatchObject({
+      label: "Not RSVP'd",
+      tone: "idle",
+      canSkip: true,
+      canUnskip: true,
+    });
+  });
+
   it("only offers unskip for a skipped meeting", () => {
     expect(meetingStatus({ ...MEETING, skipped: true }, true)).toMatchObject({
       label: "Skipped",

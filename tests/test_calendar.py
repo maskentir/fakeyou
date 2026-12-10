@@ -249,6 +249,16 @@ async def test_unattended_meetings_are_listed_but_never_due_in_postgresql(
         ("unattended", True)
     ]
 
+    await store.sync("rani", [_event("unattended", 1, attended=False)], window)
+    assert [m.event_id for m in await store.due(due_now)] == []
+    assert [(m.event_id, m.attended) for m in await store.upcoming("rani", AT)] == [
+        ("unattended", False)
+    ]
+
+    sent = await store.set_skipped("rani", "unattended", skipped=False, at=AT)
+    assert sent.attended is True
+    assert [m.event_id for m in await store.due(due_now)] == ["unattended"]
+
 
 async def test_a_meeting_moved_while_its_session_runs_keeps_that_session(
     migrated_async_engine: AsyncEngine,

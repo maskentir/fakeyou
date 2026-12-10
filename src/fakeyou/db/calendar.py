@@ -195,6 +195,7 @@ class CalendarMeetingStore:
                 or_(table.c.meeting_id.is_(None), table.c.meeting_id == meeting_id),
                 table.c.settled_at.is_(None),
                 ~table.c.skipped,
+                table.c.attended,
             )
             .values(meeting_id=meeting_id, updated_at=at)
             .returning(table.c.event_id)
@@ -244,7 +245,11 @@ class CalendarMeetingStore:
                 calendar_meetings.c.event_id == event_id,
                 calendar_meetings.c.meeting_id.is_(None),
             )
-            .values(skipped=skipped, updated_at=at)
+            .values(
+                skipped=skipped,
+                updated_at=at,
+                **({} if skipped else {"attended": True}),
+            )
             .returning(calendar_meetings)
         )
         with database_reachable():
