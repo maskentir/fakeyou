@@ -1,4 +1,5 @@
 import asyncio
+import re
 import time
 from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Collection
 from dataclasses import dataclass
@@ -33,6 +34,27 @@ class DraftKey:
             reply_event.owner_claim,
             history,
         )
+
+
+def _adoptable(drafted: DraftKey, final: DraftKey) -> bool:
+    if drafted.transcript_ids != final.transcript_ids:
+        return False
+    if drafted.evidence_needs != final.evidence_needs:
+        return False
+    if drafted.owner_claim != final.owner_claim:
+        return False
+    if drafted.history != final.history:
+        return False
+    return _extends(drafted.request, final.request)
+
+
+def _extends(interim: str, final: str) -> bool:
+    head = _words(interim)[:-1]
+    return head == _words(final)[: len(head)]
+
+
+def _words(text: str) -> tuple[str, ...]:
+    return tuple(re.findall(r"\w+", text.casefold().replace("-", " ")))
 
 
 ANSWERED_LIVE: frozenset[ReplyIntent] = frozenset({"repeat"})
@@ -213,7 +235,7 @@ class ReplyDrafts:
         if draft is None:
             self._dispose(slot, "not_ready")
             return None
-        if draft.key != key:
+        if draft.key != key and not _adoptable(draft.key, key):
             self._dispose(slot, "key_mismatch")
             return None
         self._journal.record(

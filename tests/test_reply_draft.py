@@ -281,3 +281,40 @@ async def test_closing_survives_an_opener_that_failed() -> None:
     await asyncio.sleep(0)
 
     await drafts.close()
+
+
+async def test_a_draft_from_an_interim_prefix_is_adopted_for_the_final_text() -> None:
+    journal = Journal()
+    drafts = ReplyDrafts(journal)
+    interim_key = DraftKey(("e1",), "twin, are you", (), owner_claim=False, history=3)
+    await opened(drafts, request(Model("Yes, I am here."), key=interim_key))
+
+    draft = drafts.take(KEY)
+
+    assert draft is not None
+    assert [name for name, _ in journal.rows] == ["reply_draft_started", "reply_draft_accepted"]
+    await drafts.close()
+
+
+async def test_a_draft_with_a_rewritten_middle_is_dropped() -> None:
+    journal = Journal()
+    drafts = ReplyDrafts(journal)
+    interim_key = DraftKey(("e1",), "twin please are you", (), owner_claim=False, history=3)
+    await opened(drafts, request(Model("Yes, I am here."), key=interim_key))
+
+    assert drafts.take(KEY) is None
+    await drafts.close()
+
+    assert journal.reasons("reply_draft_dropped") == ["key_mismatch"]
+
+
+async def test_a_prefix_draft_with_different_evidence_needs_is_still_dropped() -> None:
+    journal = Journal()
+    drafts = ReplyDrafts(journal)
+    interim_key = DraftKey(("e1",), "twin, are you", ("memory",), owner_claim=False, history=3)
+    await opened(drafts, request(Model("Yes, I am here."), key=interim_key))
+
+    assert drafts.take(KEY) is None
+    await drafts.close()
+
+    assert journal.reasons("reply_draft_dropped") == ["key_mismatch"]
