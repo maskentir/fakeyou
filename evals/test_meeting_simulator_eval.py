@@ -651,10 +651,9 @@ async def test_the_meeting_hears_the_twin_answer_quickly_and_stop_when_cut_off(
         await meeting.next_turn(0)
         before = len(meeting.twin_speech())
         request_plan = await simulator.say("walk-through-plan.wav", speaker=HARUN)
-        await simulator.wait_for_twin_voice(
-            lambda span: (
-                span.start > request_plan.end and span.end - span.start >= INTERRUPT_AFTER_SECONDS
-            ),
+        await simulator.wait_for_twin_voice_total(
+            INTERRUPT_AFTER_SECONDS,
+            after=request_plan.end,
             expecting=f"{INTERRUPT_AFTER_SECONDS} s of the plan",
         )
         cut = await simulator.say("hold-on.wav", speaker=HARUN)
