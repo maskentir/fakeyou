@@ -558,7 +558,7 @@ async def test_an_unnaming_interim_starts_no_draft() -> None:
     assert not journal.has("reply_draft_started")
 
 
-async def test_an_unattributed_interim_starts_no_draft() -> None:
+async def test_an_unattributed_interim_draft_adopts_when_the_final_is_unattributed() -> None:
     journal, model = Journal(), Model()
     context = runtime(judged("reply"), journal, model)
     graph = build_turn_graph()
@@ -569,9 +569,8 @@ async def test_an_unattributed_interim_starts_no_draft() -> None:
         twin_speaking=False,
         purpose="interim",
         history_seq=None,
-        speaker="Speaker A, shown as Ana, unverified",
+        speaker="Speaker with unverified identity",
     )
-
     await graph.run(
         TurnInput(
             event=TurnEvent(kind="interim", event_id="e0", at=0.5, payload=QUESTION),
@@ -584,5 +583,32 @@ async def test_an_unattributed_interim_starts_no_draft() -> None:
     )
     await asyncio.sleep(0)
     await asyncio.sleep(0)
+    assert journal.has("reply_draft_started")
 
-    assert not journal.has("reply_draft_started")
+    await graph.run(
+        TurnInput(
+            event=TurnEvent(kind="final", event_id="e1", at=1.0, payload=QUESTION),
+            context=ParticipationContext(addressed=False),
+            speaking_generation=4,
+            transcript_event=TranscriptEvent(
+                id="e1",
+                timestamp="2026-11-08T10:00:00+00:00",
+                source="meeting_audio",
+                text=QUESTION,
+                finalized=True,
+                participant_id="unknown",
+                speaker_evidence_id=None,
+            ),
+        ),
+        context=context,
+    )
+    await context.start_pending()
+    assert context.drafts is not None
+    await context.drafts.close()
+
+    assert isinstance(context.speaker, Speaker)
+    assert context.speaker.utterances == [TWIN_REPLY]
+    assert model.requests == ["e0:draft"]
+    accepted = [fields for name, fields in journal.rows if name == "reply_draft_accepted"]
+    assert accepted
+    assert accepted[0].get("interim") is True
