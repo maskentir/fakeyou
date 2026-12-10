@@ -10,6 +10,7 @@ from websockets.exceptions import ConnectionClosed, InvalidStatus, WebSocketExce
 
 from fakeyou.foundation.invariants import PLAYBACK_SAMPLE_RATE
 from fakeyou.foundation.pcm import PCM16_SAMPLE_BYTES
+from fakeyou.foundation.queues import put_drop_oldest
 from fakeyou.observability.provider_faults import FaultEvidence, ProviderFault, classify_http
 from fakeyou.speech.contract import WordTiming
 
@@ -88,7 +89,9 @@ class SpeechConnection:
         self._dialing = asyncio.Lock()
         self._redial: asyncio.Task[None] | None = None
         self._reader: asyncio.Task[None] | None = None
-        self._outbox: asyncio.Queue[tuple[SocketContext, dict[str, Any], bool]] = asyncio.Queue()
+        self._outbox: asyncio.Queue[tuple[SocketContext, dict[str, Any], bool]] = asyncio.Queue(
+            maxsize=64
+        )
         self._writer: asyncio.Task[None] | None = None
         self._contexts: dict[str, SocketContext] = {}
         self._warm = False
@@ -235,9 +238,14 @@ def close_code(error: WebSocketException | OSError) -> tuple[int | None, str]:
     return None, ""
 
 
+SENTENCE_CHUNK_BOUND = 300
+
+
 class SentenceAudio:
     def __init__(self) -> None:
-        self.chunks: asyncio.Queue[bytes | ProviderFault | None] = asyncio.Queue()
+        self.chunks: asyncio.Queue[bytes | ProviderFault | None] = asyncio.Queue(
+            maxsize=SENTENCE_CHUNK_BOUND
+        )
         self.words: list[WordTiming] = []
         self.audio_bytes = 0
         self.detached = False
@@ -249,10 +257,17 @@ class SentenceAudio:
     def feed(self, pcm: bytes) -> None:
         self.audio_bytes += len(pcm)
         if not self.detached:
-            self.chunks.put_nowait(pcm)
+            try:
+                self.chunks.put_nowait(pcm)
+            except asyncio.QueueFull:
+                self.detached = True
+                put_drop_oldest(self.chunks, None)
 
     def end(self, fault: ProviderFault | None = None) -> None:
-        self.chunks.put_nowait(fault)
+        try:
+            self.chunks.put_nowait(fault)
+        except asyncio.QueueFull:
+            put_drop_oldest(self.chunks, fault)
 
     async def pcm(self) -> AsyncGenerator[bytes]:
         try:
