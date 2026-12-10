@@ -266,6 +266,7 @@ window.__simListen = async () => {
   context.createMediaStreamSource(stream).connect(analyser);
   const samples = new Float32Array(analyser.fftSize);
   let open = null;
+  let silentMs = 0;
   setInterval(() => {
     analyser.getFloatTimeDomainData(samples);
     const energy = samples.reduce((total, value) => total + value * value, 0);
@@ -276,8 +277,13 @@ window.__simListen = async () => {
         window.__simTwin.segments.push(open);
       }
       open.end = now;
-    } else if (open && now - open.end > 0.4) {
-      open = null;
+      silentMs = 0;
+    } else if (open) {
+      silentMs += 20;
+      if (silentMs > 400) {
+        open = null;
+        silentMs = 0;
+      }
     }
   }, 20);
   const recorder = new MediaRecorder(stream, { mimeType: "audio/webm" });
@@ -492,6 +498,24 @@ class MeetingSimulator:
                     found = [span for span in heard if condition(span)]
                     if found:
                         return found[0]
+                    await asyncio.sleep(VOICE_POLL_SECONDS)
+        except TimeoutError as error:
+            raise ScenarioFailure(
+                "audio_failure",
+                f"the meeting never heard {expecting} within {within} s; twin voice {heard}",
+            ) from error
+
+    async def wait_for_twin_voice_total(
+        self, seconds: float, *, after: float, expecting: str, within: float = 60.0
+    ) -> list[Span]:
+        heard: list[Span] = []
+        try:
+            async with asyncio.timeout(within):
+                while True:
+                    heard = await self.twin_voice()
+                    total = sum(max(0.0, span.end - max(span.start, after)) for span in heard)
+                    if total >= seconds:
+                        return heard
                     await asyncio.sleep(VOICE_POLL_SECONDS)
         except TimeoutError as error:
             raise ScenarioFailure(
