@@ -105,25 +105,14 @@ class History:
 
 
 class SlowFinalJudge:
-    def __init__(
-        self,
-        final: TurnJudgement,
-        history: History | None = None,
-        interim_delay: float | None = None,
-    ) -> None:
+    def __init__(self, final: TurnJudgement, history: History | None = None) -> None:
         self._final = final
         self._history = history
-        self._interim_delay = interim_delay
 
     async def judge(self, window: JudgeWindow) -> TurnJudgement:
         if window.latest.speaker == UNIDENTIFIED_PARTICIPANT:
             return judged("reply")
-        delay = (
-            self._interim_delay
-            if window.purpose == "interim" and self._interim_delay is not None
-            else FINAL_JUDGE_SECONDS
-        )
-        await asyncio.sleep(delay)
+        await asyncio.sleep(FINAL_JUDGE_SECONDS)
         if self._history is not None:
             self._history.lines.append(object())
         return self._final
@@ -379,7 +368,7 @@ async def test_disabled_interim_drafts_never_start_from_a_prediction() -> None:
     assert accepted[0].get("interim") is not True
 
 
-async def test_a_prediction_completing_after_refresh_still_starts_the_draft() -> None:
+async def test_a_naming_interim_starts_a_draft_before_any_prediction() -> None:
     journal, model = Journal(), Model()
     context = runtime(judged("reply"), journal, model)
     graph = build_turn_graph()
@@ -392,18 +381,21 @@ async def test_a_prediction_completing_after_refresh_still_starts_the_draft() ->
         history_seq=None,
         speaker="Speaker A, shown as Ana, unverified",
     )
-    interim = TurnInput(
-        event=TurnEvent(kind="interim", event_id="e0", at=0.5, payload=QUESTION),
-        context=ParticipationContext(addressed=False),
-        speaking_generation=4,
-        judge_window=window,
-        participant_id="Ana",
+
+    await graph.run(
+        TurnInput(
+            event=TurnEvent(kind="interim", event_id="e0", at=0.5, payload=QUESTION),
+            context=ParticipationContext(addressed=False),
+            speaking_generation=4,
+            judge_window=window,
+            participant_id="Ana",
+        ),
+        context=context,
     )
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    assert journal.has("reply_draft_started")
 
-    await graph.run(interim, context=context)
-    assert not journal.has("reply_draft_started")
-
-    await asyncio.sleep(0.15)
     await graph.run(final_input(), context=context)
     await context.start_pending()
     assert context.drafts is not None
@@ -417,23 +409,22 @@ async def test_a_prediction_completing_after_refresh_still_starts_the_draft() ->
     assert accepted[0].get("interim") is True
 
 
-async def test_a_late_prediction_never_supersedes_the_final_draft() -> None:
+async def test_an_interim_start_never_supersedes_a_running_final_draft() -> None:
     journal, model = Journal(), Model()
     context = runtime(judged("reply"), journal, model)
-    assert context.judging is not None
-    context.judging = TurnJudging(
-        cache=JudgeCache(SlowFinalJudge(judged("reply"), interim_delay=0.25)),
-        windows=context.judging.windows,
-        thresholds=context.judging.thresholds,
-    )
     graph = build_turn_graph()
-    window = context.judging.windows.for_interim(
+    judging = context.judging
+    assert judging is not None
+    window = judging.windows.for_interim(
         QUESTION,
         twin_speaking=False,
         purpose="interim",
         history_seq=None,
         speaker="Speaker A, shown as Ana, unverified",
     )
+
+    final_run = asyncio.create_task(graph.run(final_input(), context=context))
+    await asyncio.sleep(0.02)
     await graph.run(
         TurnInput(
             event=TurnEvent(kind="interim", event_id="e0", at=0.5, payload=QUESTION),
@@ -444,18 +435,18 @@ async def test_a_late_prediction_never_supersedes_the_final_draft() -> None:
         ),
         context=context,
     )
-    await graph.run(final_input(), context=context)
+    await final_run
     await context.start_pending()
-    await asyncio.sleep(0.3)
     assert context.drafts is not None
     await context.drafts.close()
 
     assert isinstance(context.speaker, Speaker)
     assert context.speaker.utterances == [TWIN_REPLY]
-    assert model.requests[0] == "e1:draft"
+    assert model.requests == ["e1:draft"]
     accepted = [fields for name, fields in journal.rows if name == "reply_draft_accepted"]
     assert accepted
     assert accepted[0].get("request_id") == "e1:draft"
+    assert accepted[0].get("interim") is not True
 
 
 async def test_a_stale_interim_draft_yields_to_the_next_final_draft() -> None:
@@ -535,3 +526,33 @@ async def test_the_final_noted_in_history_does_not_break_interim_adoption() -> N
     accepted = [fields for name, fields in journal.rows if name == "reply_draft_accepted"]
     assert accepted
     assert accepted[0].get("interim") is True
+
+
+async def test_an_unnaming_interim_starts_no_draft() -> None:
+    journal, model = Journal(), Model()
+    context = runtime(judged("reply"), journal, model)
+    graph = build_turn_graph()
+    judging = context.judging
+    assert judging is not None
+    window = judging.windows.for_interim(
+        "the weather is nice today",
+        twin_speaking=False,
+        purpose="interim",
+        history_seq=None,
+        speaker="Speaker A, shown as Ana, unverified",
+    )
+
+    await graph.run(
+        TurnInput(
+            event=TurnEvent(
+                kind="interim", event_id="e0", at=0.5, payload="the weather is nice today"
+            ),
+            context=ParticipationContext(addressed=False),
+            speaking_generation=4,
+            judge_window=window,
+            participant_id="Ana",
+        ),
+        context=context,
+    )
+
+    assert not journal.has("reply_draft_started")
