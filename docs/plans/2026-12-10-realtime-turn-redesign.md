@@ -87,6 +87,34 @@ is rechecked*, in slices:
   adoption rate and final→PCM p50 reported from journal; gate verdicts on
   replay suites unchanged for non-draft turns.
 
+#### Amendment from live evidence (2026-12-10, sessions `live-415-measure{,-2,-3}`)
+
+Phase 1 as built (#425, completion-trigger follow-up #426) produced zero
+interim-triggered drafts across the admitted live sessions (a third
+session never left the lobby — no host present to admit the twin — and
+measured nothing). Two structural reasons, both measured: the live
+judge takes a median 2.5 s in session `live-415-measure-3` (n=21;
+utterances are 2.5–3.5 s, so a prediction almost never completes before
+the final),
+and the interim prefetch path is gated off during user speech
+(pending/voice-activity gates designed for barge-in judging). Polling
+`completed()` at refresh (the #425 form) and completion callbacks
+(#426) both wait on judge latency the utterance does not have.
+
+Revised trigger: lexical addressing. The refresh node starts the
+interim draft as soon as the interim window names the twin
+(`window.names_twin`, already computed by `WindowSource`) and the twin
+is not speaking. No judge call is needed to start generation (the
+refresh node still prefetches when its pre-existing gates pass, which
+only suppresses that side effect, not the trigger); the final
+judge remains the admission authority, and bridge adoption stays
+exact-match on the final text (prefix relaxation + ClaimHeader replay
+revalidation remain the designed Phase 1b, measured by #423 mismatch
+fields). Slot ownership rules from #426 stand: interim starts yield to
+a live final draft, final starts yield only to a still-adoptable
+interim slot, and draft-key history excludes the final's own entry
+(recorded before the turn graph runs).
+
 ### Phase 2 — Semantic turn-end evaluation (STT model variant)
 
 - Evaluate Deepgram Flux (phrase endpointing + eager EOT) against nova-3 on
