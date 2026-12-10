@@ -1,10 +1,10 @@
-# Perception slice Perception (EOT + Flux) Implementation Plan
+# Perception EOT Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use galyarder-framework:subagent-driven-development (recommended) or galyarder-framework:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Ship the perception slice of the FakeYou V2 blueprint: a model-native eager end-of-turn signal for the nova-3 Indonesian path (own detector), a Flux adapter for English, and measured endpoint-latency distributions — without changing speaking admission (Deepgram finals remain authoritative in this slice).
 
-**Architecture:** `TranscriptUpdate` gains an `eager_end` flag. On nova-3, `DeepgramClient` arms a pause timer after each interim; when the interim text stops changing for the pause window and `looks_complete` (≥4 words, tail word not an incomplete continuation) passes, it re-delivers the last interim with `eager_end=True`. On Flux (`flux-general-en`/`-multi`), TurnInfo events map onto the same update stream (Update→interim, EagerEndOfTurn→eager interim, EndOfTurn→final). The actor journals eager receipts and threads the flag into `TurnInput`; the refresh trigger is unchanged in this slice (lexical addressing stays the trigger — eager consumption is Phase 03 conversation-engine work).
+**Architecture:** `TranscriptUpdate` gains an `eager_end` flag. On nova-3, `DeepgramClient` arms a pause timer after each interim; when the interim text stops changing for the pause window and `looks_complete` (≥4 words, tail word not an incomplete continuation) passes, it re-delivers the last interim with `eager_end=True`. On Flux (`flux-general-en`/`-multi`), TurnInfo events map onto the same update stream (Update→interim, EagerEndOfTurn→eager interim, EndOfTurn→final). The actor journals eager receipts and threads the flag into `TurnInput`; the refresh trigger is unchanged in this slice (lexical addressing stays the trigger — eager consumption is perception slice conversation-engine work).
 
 **Tech Stack:** Python 3.12 asyncio, Deepgram Listen v1 (nova-3) + v2 (Flux) WebSocket protocols, pytest with existing fake-socket Deepgram harness.
 
@@ -265,7 +265,7 @@ Expected: all green
 
 - [ ] **Step 2: Simulator suite**
 
-Run: `docker run --rm -e SIMULATOR_PROVIDERS=replay -e SIMULATOR_ARTIFACT_DIR=/artifacts -v "$PWD/evals/fixtures/simulator/cassettes:/workspace/evals/fixtures/simulator/cassettes" -v "$PWD/src:/workspace/src:ro" -v "$PWD/evals:/workspace/evals:ro" -v "$PWD/tests:/workspace/tests:ro" -v "$PWD/conftest.py:/workspace/conftest.py:ro" -v "$PWD/pyproject.toml:/workspace/pyproject.toml:ro" -v /tmp/sim-phase02:/artifacts fakeyou-test:local uv run --no-sync pytest -m simulator evals/test_meeting_simulator_eval.py -q`
+Run: `docker run --rm -e SIMULATOR_PROVIDERS=replay -e SIMULATOR_ARTIFACT_DIR=/artifacts -v "$PWD/evals/fixtures/simulator/cassettes:/workspace/evals/fixtures/simulator/cassettes" -v "$PWD/src:/workspace/src:ro" -v "$PWD/evals:/workspace/evals:ro" -v "$PWD/tests:/workspace/tests:ro" -v "$PWD/conftest.py:/workspace/conftest.py:ro" -v "$PWD/pyproject.toml:/workspace/pyproject.toml:ro" -v /tmp/sim-perception:/artifacts fakeyou-test:local uv run --no-sync pytest -m simulator evals/test_meeting_simulator_eval.py -q`
 Expected: 9 passed (nova-3 path unchanged for simulator; eager flag inert there)
 
 - [ ] **Step 3: Live smoke (requires founder admission)**
