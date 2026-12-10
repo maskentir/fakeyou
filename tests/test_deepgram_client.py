@@ -458,3 +458,65 @@ async def test_a_pause_after_a_complete_interim_emits_eager_once() -> None:
 
     assert len([update for update in harness.interims if update.eager_end]) == 1
     assert harness.finals[0].final is True
+
+
+async def test_flux_url_uses_v2_with_eager_thresholds() -> None:
+    from dataclasses import replace
+
+    socket = FakeSocket()
+    harness = Harness([socket], options=replace(FAST, model="flux-general-en"))
+
+    await harness.client.start()
+    await harness.client.close()
+
+    url = harness.urls[0]
+    assert "/v2/listen" in url
+    query = parse_qs(urlparse(url).query)
+    assert query["model"] == ["flux-general-en"]
+    assert query["eager_eot_threshold"] == ["0.4"]
+    assert query["eot_threshold"] == ["0.7"]
+
+
+async def test_flux_turn_info_maps_to_interim_eager_and_final() -> None:
+    from dataclasses import replace
+
+    socket = FakeSocket()
+    harness = Harness([socket], options=replace(FAST, model="flux-general-en"))
+
+    def turn_info(event: str, transcript: str) -> dict[str, Any]:
+        return {
+            "type": "TurnInfo",
+            "event": event,
+            "turn_index": 0,
+            "transcript": transcript,
+            "words": [],
+            "end_of_turn_confidence": 0.5,
+        }
+
+    await harness.client.start()
+    socket.push(turn_info("StartOfTurn", "Rani Twin, when does the beta"))
+    socket.push(turn_info("Update", "Rani Twin, when does the beta launch?"))
+    socket.push(turn_info("EagerEndOfTurn", "Rani Twin, when does the beta launch?"))
+    socket.push(turn_info("EndOfTurn", "Rani Twin, when does the beta launch?"))
+    await _settle()
+    await harness.client.close()
+
+    assert [update.text for update in harness.interims] == [
+        "Rani Twin, when does the beta",
+        "Rani Twin, when does the beta launch?",
+        "Rani Twin, when does the beta launch?",
+    ]
+    assert [update.eager_end for update in harness.interims] == [False, False, True]
+    assert [update.text for update in harness.finals] == [
+        "Rani Twin, when does the beta launch?"
+    ]
+    assert harness.finals[0].final is True
+
+
+def test_flux_english_model_rejects_indonesian() -> None:
+    with pytest.raises(ValueError, match="flux"):
+        DeepgramClient(
+            api_key="dg-secret-key",
+            options=DeepgramOptions(model="flux-general-en", language="id"),
+            sinks=SpeechSinks(on_update=_never, on_interim=_never, on_lost=_discard_lost),
+        )
