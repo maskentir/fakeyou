@@ -656,3 +656,28 @@ async def test_a_byte_identical_noted_draft_adopts_without_fragment_parsing() ->
 
     assert drafts.take(final_key) is not None
     await drafts.close()
+
+
+async def test_a_prefix_draft_without_a_language_note_adopts_against_a_noted_final() -> None:
+    journal = Journal()
+    drafts = ReplyDrafts(journal)
+    interim_key = DraftKey(
+        ("e0",), "twin, are you there", (), owner_claim=False, history=3, participant_id="Ana"
+    )
+
+    async def opener() -> DraftRequest:
+        return request(Model("Yes, I am here."), key=interim_key)
+
+    drafts.start("e0", opener, interim=True, participant_id="Ana")
+    await asyncio.sleep(0.1)
+    final_key = DraftKey(
+        ("e1",),
+        "twin, are you there?\n[System: The participant spoke English; answer in English.]",
+        (),
+        owner_claim=False,
+        history=3,
+        participant_id="Ana",
+    )
+
+    assert drafts.take(final_key, lambda _opened: True) is not None
+    await drafts.close()

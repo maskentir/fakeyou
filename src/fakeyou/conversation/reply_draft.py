@@ -84,7 +84,12 @@ def _bridge_equal(drafted: DraftKey, final: DraftKey) -> bool:
 
 def _fragments_match(drafted: str, final: str) -> bool:
     drafted_notes = _language_fragments(drafted)
-    return drafted_notes is not None and drafted_notes == _language_fragments(final)
+    final_notes = _language_fragments(final)
+    if drafted_notes is None or final_notes is None:
+        return False
+    if not drafted_notes or not final_notes:
+        return True
+    return drafted_notes == final_notes
 
 
 def _word_prefix(drafted: str, final: str) -> bool:
