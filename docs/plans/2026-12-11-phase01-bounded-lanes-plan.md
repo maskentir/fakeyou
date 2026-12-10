@@ -167,7 +167,7 @@ git commit -m "feat(audio): bound PCM queue with drop-oldest overflow"
 - Modify: `src/fakeyou/orchestration/turn_feed.py` (`_Lane` lines 31–37, instantiations lines 93–95)
 - Test: `tests/test_turn_feed.py`
 
-Policy: voice lane `maxsize=1, drop_oldest=True` (interim coalescing — latest wins); finals lane `maxsize=32, drop_oldest=False` (`QueueFull` propagates fail-visible; unreachable in practice); moments lane `maxsize=8, drop_oldest=True`.
+Policy: voice lane `maxsize=32, drop_oldest=True` (overflow valve only — dropping queued interim work items at maxsize=1 broke early-commit/barge-in consumers that need every interim; true interim coalescing is Phase 03 lane redesign); finals lane `maxsize=32, drop_oldest=False` (`QueueFull` propagates fail-visible; unreachable in practice); moments lane `maxsize=8, drop_oldest=True`.
 
 - [ ] **Step 1: Write the failing test**
 
