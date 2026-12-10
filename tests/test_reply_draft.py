@@ -583,3 +583,76 @@ async def test_a_raising_revalidator_drops_the_prefix_draft() -> None:
     await drafts.close()
 
     assert journal.reasons("reply_draft_dropped") == ["revalidation_failed"]
+
+
+async def test_a_prefix_draft_with_subset_evidence_adopts_after_revalidation() -> None:
+    journal = Journal()
+    drafts = ReplyDrafts(journal)
+    interim_key = DraftKey(
+        ("e0",), "twin, are you there", (), owner_claim=False, history=3, participant_id="Ana"
+    )
+
+    async def opener() -> DraftRequest:
+        return request(Model("Yes, I am here."), key=interim_key)
+
+    drafts.start("e0", opener, interim=True, participant_id="Ana")
+    await asyncio.sleep(0.1)
+    final_key = DraftKey(
+        ("e1",),
+        "twin, are you there?",
+        ("participant",),
+        owner_claim=False,
+        history=3,
+        participant_id="Ana",
+    )
+
+    draft = drafts.take(final_key, lambda _opened: True)
+
+    assert draft is not None
+    await drafts.close()
+
+
+async def test_an_exact_spoken_draft_with_subset_evidence_still_drops() -> None:
+    journal = Journal()
+    drafts = ReplyDrafts(journal)
+    interim_key = DraftKey(
+        ("e0",), "twin, are you there?", (), owner_claim=False, history=3, participant_id="Ana"
+    )
+
+    async def opener() -> DraftRequest:
+        return request(Model("Yes, I am here."), key=interim_key)
+
+    drafts.start("e0", opener, interim=True, participant_id="Ana")
+    await asyncio.sleep(0.1)
+    final_key = DraftKey(
+        ("e1",),
+        "twin, are you there?",
+        ("participant",),
+        owner_claim=False,
+        history=3,
+        participant_id="Ana",
+    )
+
+    assert drafts.take(final_key, lambda _opened: True) is None
+    await drafts.close()
+
+    dropped = [fields for name, fields in journal.rows if name == "reply_draft_dropped"]
+    assert dropped[0]["reason"] == "key_mismatch"
+    assert dropped[0]["mismatch"] == "transcript_ids,evidence_needs"
+
+
+async def test_a_byte_identical_noted_draft_adopts_without_fragment_parsing() -> None:
+    journal = Journal()
+    drafts = ReplyDrafts(journal)
+    noted = "twin, are you there?\n[System: Look at the shared screen carefully.]"
+    interim_key = DraftKey(("e0",), noted, (), owner_claim=False, history=3, participant_id="Ana")
+
+    async def opener() -> DraftRequest:
+        return request(Model("Yes, I am here."), key=interim_key)
+
+    drafts.start("e0", opener, interim=True, participant_id="Ana")
+    await asyncio.sleep(0.1)
+    final_key = DraftKey(("e1",), noted, (), owner_claim=False, history=3, participant_id="Ana")
+
+    assert drafts.take(final_key) is not None
+    await drafts.close()
