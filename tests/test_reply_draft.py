@@ -281,3 +281,44 @@ async def test_closing_survives_an_opener_that_failed() -> None:
     await asyncio.sleep(0)
 
     await drafts.close()
+
+
+async def test_a_key_mismatch_drops_journals_the_differing_fields() -> None:
+    journal = Journal()
+    drafts = ReplyDrafts(journal)
+    await opened(drafts, request(Model("Yes, I am here.")))
+
+    assert drafts.take(OTHER_KEY) is None
+    await drafts.close()
+
+    dropped = [fields for name, fields in journal.rows if name == "reply_draft_dropped"]
+    assert dropped[0]["reason"] == "key_mismatch"
+    assert dropped[0]["mismatch"] == "evidence_needs"
+
+
+async def test_a_request_only_mismatch_is_named_in_the_drop() -> None:
+    journal = Journal()
+    drafts = ReplyDrafts(journal)
+    await opened(drafts, request(Model("Yes, I am here.")))
+    changed = DraftKey(
+        ("e1",), "twin, are you there? (outcome note)", (), owner_claim=False, history=3
+    )
+
+    assert drafts.take(changed) is None
+    await drafts.close()
+
+    dropped = [fields for name, fields in journal.rows if name == "reply_draft_dropped"]
+    assert dropped[0]["mismatch"] == "request"
+
+
+async def test_a_history_only_mismatch_is_named_in_the_drop() -> None:
+    journal = Journal()
+    drafts = ReplyDrafts(journal)
+    await opened(drafts, request(Model("Yes, I am here.")))
+    changed = DraftKey(("e1",), "twin, are you there?", (), owner_claim=False, history=4)
+
+    assert drafts.take(changed) is None
+    await drafts.close()
+
+    dropped = [fields for name, fields in journal.rows if name == "reply_draft_dropped"]
+    assert dropped[0]["mismatch"] == "history"
