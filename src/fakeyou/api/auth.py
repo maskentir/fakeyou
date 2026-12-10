@@ -3,18 +3,36 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Annotated, cast
+from typing import TYPE_CHECKING, Annotated, Any, cast
 
 from fastapi import Depends, Request
 
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
-from fakeyou.config.settings import Settings
+from fakeyou.config.settings import Settings, SignInSettings
 from fakeyou.db.accounts import Account, AccountRepository, AccountStore, secret_digest
 
 if TYPE_CHECKING:
     from fakeyou.api.ratelimit import FailedSignIns, RateLimiter
 
-SESSION_COOKIE = "__Host-fakeyou_session"
+
+def session_cookie_name(sign_in: SignInSettings) -> str:
+    if sign_in.web_origin.startswith("https://"):
+        return "__Host-fakeyou_session"
+    return "fakeyou_session"
+
+
+def cookie_flags(sign_in: SignInSettings) -> dict[str, Any]:
+    return {
+        "httponly": True,
+        "secure": sign_in.web_origin.startswith("https://"),
+        "samesite": "lax",
+    }
+
+
+def _sign_in_settings(request: Request) -> SignInSettings:
+    return cast(Settings, request.app.state.settings).sign_in
+
+
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
@@ -59,7 +77,7 @@ async def _presented_account(
     request: Request, accounts: AccountRepository, failures: FailedSignIns
 ) -> tuple[Account | None, str | None]:
     authorization = request.headers.get("authorization")
-    session = request.cookies.get(SESSION_COOKIE)
+    session = request.cookies.get(session_cookie_name(_sign_in_settings(request)))
     if authorization is None and not session:
         raise FakeYouError(ErrorCode.API_UNAUTHORIZED)
     now = datetime.now(UTC)

@@ -10,7 +10,7 @@ import pytest
 from procrastinate.testing import InMemoryConnector
 
 from fakeyou.api.app import ApiDeps, create_app
-from fakeyou.api.auth import SESSION_COOKIE, Principal, account_store, require_owned
+from fakeyou.api.auth import Principal, account_store, require_owned, session_cookie_name
 from fakeyou.api.owner_model import owner_model
 from fakeyou.api.ratelimit import RateLimiter
 from fakeyou.api.schemas import SessionCreate, build_snapshot
@@ -102,7 +102,7 @@ async def test_a_web_session_cookie_signs_the_owner_in(settings: Settings) -> No
     accounts = seeded_accounts()
     secret = await accounts.open_session("demo_owner", datetime.now(UTC), timedelta(hours=1))
     async with _client(settings, accounts=accounts) as client:
-        cookie = {"Cookie": f"{SESSION_COOKIE}={secret}"}
+        cookie = {"Cookie": f"{session_cookie_name(settings.sign_in)}={secret}"}
         signed_in = await client.get("/v1/test/owner", headers=cookie)
         await accounts.revoke_session(secret, ACCOUNTS_AT)
         revoked = await client.get("/v1/test/owner", headers=cookie)

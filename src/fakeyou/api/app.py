@@ -201,7 +201,7 @@ def create_app(settings: Settings, deps: ApiDeps | None = None) -> FastAPI:
             max_age=SIGN_IN_SECONDS,
             path=GOOGLE_PATH,
             same_site="lax",
-            https_only=True,
+            https_only=settings.sign_in.web_origin.startswith("https://"),
         )
 
     @app.get("/v1/health")

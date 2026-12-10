@@ -1,7 +1,7 @@
 import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Any, Protocol, cast
+from typing import Annotated, Protocol, cast
 from uuid import uuid4
 
 import httpx
@@ -12,7 +12,12 @@ from fastapi.responses import RedirectResponse
 from joserfc.errors import JoseError
 from pydantic import BaseModel, ConfigDict, SecretStr, ValidationError
 
-from fakeyou.api.auth import SESSION_COOKIE, account_store, require_web_origin
+from fakeyou.api.auth import (
+    account_store,
+    cookie_flags,
+    require_web_origin,
+    session_cookie_name,
+)
 from fakeyou.catalog.config import ConfigKey
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.settings import Settings, SignInSettings, require_secret
@@ -234,9 +239,6 @@ def _sign_in(request: Request) -> SignInSettings:
     return cast(Settings, request.app.state.settings).sign_in
 
 
-_COOKIE_FLAGS: dict[str, Any] = {"httponly": True, "secure": True, "samesite": "lax"}
-
-
 @router.get("/google/start")
 async def google_start(
     request: Request,
@@ -248,7 +250,11 @@ async def google_start(
     response = await google.redirect(request, consent=consent)
     if invite:
         response.set_cookie(
-            INVITE_COOKIE, invite, max_age=SIGN_IN_SECONDS, path=GOOGLE_PATH, **_COOKIE_FLAGS
+            INVITE_COOKIE,
+            invite,
+            max_age=SIGN_IN_SECONDS,
+            path=GOOGLE_PATH,
+            **cookie_flags(_sign_in(request)),
         )
     return response
 
@@ -256,6 +262,20 @@ async def google_start(
 @router.get("/google/callback")
 async def google_callback(request: Request, google: _Google, accounts: _Accounts) -> Response:
     sign_in = _sign_in(request)
+    try:
+        return await _google_callback(request, google, accounts, sign_in)
+    except FakeYouError as error:
+        logger.warning("Google callback refused: %s", error.code.value)
+        response = RedirectResponse(
+            f"{sign_in.web_origin}/?auth_error={error.code.value}", status_code=303
+        )
+        response.delete_cookie(INVITE_COOKIE, path=GOOGLE_PATH, **cookie_flags(sign_in))
+        return response
+
+
+async def _google_callback(
+    request: Request, google: GoogleSignIn, accounts: AccountRepository, sign_in: SignInSettings
+) -> Response:
     now = datetime.now(UTC)
     attempt = SignInAttempt(await google.identity(request), now, request.cookies.get(INVITE_COOKIE))
     account = await signed_in_account(accounts, attempt, open_sign_up=sign_in.open_sign_up)
@@ -270,18 +290,23 @@ async def google_callback(request: Request, google: _Google, accounts: _Accounts
     secret = await accounts.open_session(account.account_id, now, lifetime)
     response = RedirectResponse(sign_in.web_origin, status_code=303)
     response.set_cookie(
-        SESSION_COOKIE, secret, max_age=int(lifetime.total_seconds()), **_COOKIE_FLAGS
+        session_cookie_name(sign_in),
+        secret,
+        max_age=int(lifetime.total_seconds()),
+        **cookie_flags(sign_in),
     )
-    response.delete_cookie(INVITE_COOKIE, path=GOOGLE_PATH, **_COOKIE_FLAGS)
+    response.delete_cookie(INVITE_COOKIE, path=GOOGLE_PATH, **cookie_flags(sign_in))
     return response
 
 
 @router.post("/logout", status_code=204)
 async def logout(request: Request, accounts: _Accounts) -> Response:
-    session = request.cookies.get(SESSION_COOKIE)
+    session = request.cookies.get(session_cookie_name(_sign_in(request)))
     if session:
         require_web_origin(request)
         await accounts.revoke_session(session, datetime.now(UTC))
     response = Response(status_code=204)
-    response.delete_cookie(SESSION_COOKIE, **_COOKIE_FLAGS)
+    response.delete_cookie(
+        session_cookie_name(_sign_in(request)), **cookie_flags(_sign_in(request))
+    )
     return response

@@ -6,13 +6,14 @@ from fastapi import APIRouter, Depends, Path, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from fakeyou.api.auth import (
-    SESSION_COOKIE,
     OwnerContext,
     Principal,
     account_store,
+    cookie_flags,
     owner_context,
     require_admin,
     require_owner,
+    session_cookie_name,
 )
 from fakeyou.api.calendar import release_calendar
 from fakeyou.api.limits import USAGE_LABELS, Spender, daily_limit
@@ -177,7 +178,8 @@ async def revoke_credentials(request: Request, principal: _Owner, accounts: _Acc
     await release_calendar(request, accounts, principal.owner_id)
     await accounts.revoke_credentials(principal.owner_id, _now())
     response = Response(status_code=204)
-    response.delete_cookie(SESSION_COOKIE, httponly=True, secure=True, samesite="lax")
+    sign_in = cast(Settings, request.app.state.settings).sign_in
+    response.delete_cookie(session_cookie_name(sign_in), **cookie_flags(sign_in))
     return response
 
 
