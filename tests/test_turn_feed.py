@@ -596,3 +596,48 @@ async def test_an_interim_heard_after_a_final_is_still_judged(tmp_path: Path) ->
     [interim] = [window for window in windows if window.purpose == "interim"]
     assert [line.text for line in interim.earlier] == ["Budi, the export flow is fixed."]
     await setup.close()
+
+
+async def test_a_drop_oldest_lane_discards_only_on_overflow() -> None:
+    from functools import partial
+
+    from fakeyou.observability.faults import ConsumerSink
+    from fakeyou.orchestration.turn_feed import _Lane
+
+    lane = _Lane("voice", ConsumerSink(), maxsize=2, drop_oldest=True)
+    calls: list[int] = []
+
+    async def work(n: int) -> None:
+        calls.append(n)
+
+    lane.put(partial(work, 1))
+    lane.put(partial(work, 2))
+    lane.put(partial(work, 3))
+    await lane.idle()
+    await lane.close()
+
+    assert calls == [2, 3]
+
+
+async def test_a_bounded_lane_raises_instead_of_dropping_finals() -> None:
+    from functools import partial
+
+    import pytest
+
+    from fakeyou.observability.faults import ConsumerSink
+    from fakeyou.orchestration.turn_feed import _Lane
+
+    journal = RecordingJournal()
+    lane = _Lane("finals", ConsumerSink(journal=journal), maxsize=2)
+
+    async def work() -> None:
+        return None
+
+    lane.put(partial(work))
+    lane.put(partial(work))
+    with pytest.raises(asyncio.QueueFull):
+        lane.put(partial(work))
+    await lane.close()
+
+    faults = journal.events("fault_recorded")
+    assert any(row.get("detail") == "turn_feed_finals: QueueFull" for row in faults)

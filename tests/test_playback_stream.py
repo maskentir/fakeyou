@@ -247,3 +247,31 @@ async def test_a_louder_playback_scales_the_audio() -> None:
 
     assert louder != plain
     assert louder == b"\x13\x00" * 10
+
+
+async def test_clipper_backpressures_the_synth_source_at_the_bound() -> None:
+
+    from fakeyou.audio.playback import (
+        SYNTH_CHUNK_BOUND,
+        Utterance,
+        _Line,
+        _PreparedSpeech,
+        _Voicing,
+    )
+
+    yielded = 0
+
+    async def source() -> AsyncIterator[bytes]:
+        nonlocal yielded
+        for _ in range(200):
+            yielded += 1
+            yield b"chunk"
+
+    line = _Line(text="hello", utterance=Utterance(transcript_id="t1"), language="en")
+    clipper = _PreparedSpeech(source(), line, None, _Voicing())
+    await asyncio.sleep(0.2)
+
+    assert yielded <= SYNTH_CHUNK_BOUND + 1
+
+    received = [chunk async for chunk in clipper]
+    assert received == [b"chunk"] * 200

@@ -323,6 +323,37 @@ def test_broad_catches_live_only_in_observability_containers(path: Path) -> None
     assert offenders == []
 
 
+def _is_queue_constructor(node: ast.Call) -> bool:
+    func = node.func
+    if isinstance(func, ast.Attribute):
+        return func.attr == "Queue"
+    return isinstance(func, ast.Name) and func.id == "Queue"
+
+
+def _queue_is_unbounded(node: ast.Call) -> bool:
+    for keyword in node.keywords:
+        if keyword.arg != "maxsize":
+            continue
+        value = keyword.value
+        if isinstance(value, ast.Constant) and isinstance(value.value, (int, float)):
+            return value.value <= 0
+        if isinstance(value, ast.UnaryOp):
+            return True
+        return False
+    return True
+
+
+@pytest.mark.parametrize("path", SOURCE_FILES, ids=_relative)
+def test_every_queue_is_bounded(path: Path) -> None:
+    offenders = [
+        node.lineno
+        for node in ast.walk(ast.parse(path.read_text()))
+        if isinstance(node, ast.Call) and _is_queue_constructor(node) and _queue_is_unbounded(node)
+    ]
+
+    assert offenders == []
+
+
 def _identifiers(tree: ast.AST) -> set[str]:
     names: set[str] = set()
     for node in ast.walk(tree):

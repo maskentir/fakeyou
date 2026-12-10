@@ -282,3 +282,44 @@ async def test_the_speech_turn_survives_a_checkpointed_parent() -> None:
 
     assert out["spoken"] is True
     assert sink.sentences == ["Hello there."]
+
+
+async def test_the_lookahead_never_prepares_past_its_depth_plus_one() -> None:
+    from fakeyou.conversation.turn_graph import LOOKAHEAD_DEPTH
+
+    prepared: list[str] = []
+
+    class HoldingSink(PreparedSink):
+        def __init__(self) -> None:
+            self.playing = asyncio.Event()
+            self.release = asyncio.Event()
+
+        @override
+        async def prepare(self, sentence: str, language: str) -> PreparedSpeech | None:
+            prepared.append(sentence)
+            return FakePreparedSpeech(sentence, language, None, None)
+
+        async def say(self, prepared_speech: PreparedSpeech) -> None:
+            del prepared_speech
+            self.playing.set()
+            await self.release.wait()
+
+    sink = HoldingSink()
+    graph = build_speech_graph()
+    delivery = asyncio.create_task(
+        graph.ainvoke(
+            speech_input(),
+            context=SpeechRuntime(
+                responder=FakeResponder([f"Sentence {index}." for index in range(6)]),
+                sink=sink,
+                journal=FakeJournal(),
+            ),
+        )
+    )
+    await asyncio.wait_for(sink.playing.wait(), timeout=2)
+    await asyncio.sleep(0.2)
+
+    assert len(prepared) <= LOOKAHEAD_DEPTH + 1
+
+    sink.release.set()
+    await asyncio.wait_for(delivery, timeout=5)

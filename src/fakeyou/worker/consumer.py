@@ -19,6 +19,7 @@ from fakeyou.conversation.session import SessionConfig, SessionResult
 from fakeyou.db.jobs import JobQueue
 from fakeyou.db.session_status import SECONDS_PER_MINUTE, SessionStatus, SessionStatusRepository
 from fakeyou.foundation.participation import ParticipationLevel
+from fakeyou.foundation.queues import put_drop_oldest
 from fakeyou.foundation.speakers import speaker_name
 from fakeyou.foundation.taxonomy import TERMINAL_PHASES, PublicPhase, TerminalReason
 from fakeyou.foundation.transcript import TranscriptEvent
@@ -365,7 +366,7 @@ class WorkerConsumer:
         session_settings = apply_role_overrides(self._settings, overrides)
         self._active = meeting_id
         self._trace_id = snapshot.trace_id
-        self._live_queue = asyncio.Queue()
+        self._live_queue = asyncio.Queue(maxsize=256)
         self._live_task = asyncio.create_task(self._drain_live(meeting_id, self._live_queue))
         self._wiring_stop = None
         self._stop_requested = False
@@ -615,7 +616,7 @@ class WorkerConsumer:
         queue = self._live_queue
         if queue is None or self._active != meeting_id or self._lease_lost:
             return
-        queue.put_nowait((event_type, fields))
+        put_drop_oldest(queue, (event_type, fields))
 
     async def _drain_live(
         self,
@@ -671,7 +672,7 @@ class WorkerConsumer:
             if self._lease_lost:
                 task.cancel()
             else:
-                queue.put_nowait(None)
+                put_drop_oldest(queue, None)
             await asyncio.gather(task, return_exceptions=True)
 
     async def _publish(
