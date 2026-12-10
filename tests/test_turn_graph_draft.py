@@ -365,3 +365,41 @@ async def test_disabled_interim_drafts_never_start_from_a_prediction() -> None:
     accepted = [fields for name, fields in journal.rows if name == "reply_draft_accepted"]
     assert accepted
     assert accepted[0].get("interim") is not True
+
+
+async def test_a_prediction_completing_after_refresh_still_starts_the_draft() -> None:
+    journal, model = Journal(), Model()
+    context = runtime(judged("reply"), journal, model)
+    graph = build_turn_graph()
+    judging = context.judging
+    assert judging is not None
+    window = judging.windows.for_interim(
+        QUESTION,
+        twin_speaking=False,
+        purpose="interim",
+        history_seq=None,
+        speaker="Speaker A, shown as Ana, unverified",
+    )
+    interim = TurnInput(
+        event=TurnEvent(kind="interim", event_id="e0", at=0.5, payload=QUESTION),
+        context=ParticipationContext(addressed=False),
+        speaking_generation=4,
+        judge_window=window,
+        participant_id="Ana",
+    )
+
+    await graph.run(interim, context=context)
+    assert not journal.has("reply_draft_started")
+
+    await asyncio.sleep(0.15)
+    await graph.run(final_input(), context=context)
+    await context.start_pending()
+    assert context.drafts is not None
+    await context.drafts.close()
+
+    assert isinstance(context.speaker, Speaker)
+    assert context.speaker.utterances == [TWIN_REPLY]
+    assert model.requests == ["e0:draft"]
+    accepted = [fields for name, fields in journal.rows if name == "reply_draft_accepted"]
+    assert accepted
+    assert accepted[0].get("interim") is True

@@ -51,7 +51,7 @@ from fakeyou.conversation.thinking_cue import (
     cue_when_slow,
     speak_opener,
 )
-from fakeyou.conversation.turn_judge import JudgeWindow
+from fakeyou.conversation.turn_judge import JudgeWindow, TurnJudgement
 from fakeyou.conversation.turn_queue import (
     AdmittedFinals,
     BargeLatch,
@@ -1220,6 +1220,43 @@ def _start_draft(
     )
 
 
+def _start_interim_draft(runtime: TurnContext, state: TurnGraphState, window: JudgeWindow) -> None:
+    event = _interim_event(state, window)
+    if event.participant_id == UNIDENTIFIED_PARTICIPANT:
+        return
+    _start_draft(runtime, event, window, interim=True)
+
+
+def _prediction_draft(
+    runtime: TurnContext,
+    participant_id: str,
+    event_id: str,
+    transcript_event: TranscriptEvent | None,
+) -> Callable[[JudgeWindow, TurnJudgement], None]:
+    def start(window: JudgeWindow, judgement: TurnJudgement) -> None:
+        if judgement.action != "reply" or judgement.addressee != "twin":
+            return
+        if runtime.speaker.is_speaking:
+            return
+        turn = TurnEvent(
+            kind="interim",
+            event_id=event_id,
+            at=datetime.now(UTC).timestamp(),
+            payload=window.latest.text,
+        )
+        state = cast(
+            TurnGraphState,
+            {
+                "event": turn,
+                "participant_id": participant_id,
+                "transcript_event": transcript_event,
+            },
+        )
+        _start_interim_draft(runtime, state, window)
+
+    return start
+
+
 async def _open_draft(runtime: TurnContext, event: TranscriptEvent) -> DraftRequest | None:
     planned = plan_for(runtime, event, SPECULATIVE_READING, "speech", owner_claim=False)
     if planned.plan.template not in DRAFTED_TEMPLATES or planned.plan.action is not None:
@@ -1754,13 +1791,22 @@ class _TurnNodes:
         window = _prefetch_judgement(state, context)
         if window is None or context.judging is None:
             return
-        judgement = context.judging.cache.completed(window)
-        if judgement is None or judgement.action != "reply" or judgement.addressee != "twin":
+        cache = context.judging.cache
+        judgement = cache.completed(window)
+        if judgement is not None:
+            if judgement.action == "reply" and judgement.addressee == "twin":
+                _start_interim_draft(context, state, window)
             return
-        event = _interim_event(state, window)
-        if event.participant_id == UNIDENTIFIED_PARTICIPANT:
-            return
-        _start_draft(context, event, window, interim=True)
+        turn = state["event"]
+        cache.watch(
+            window,
+            _prediction_draft(
+                context,
+                state.get("participant_id", ""),
+                turn.event_id,
+                state.get("transcript_event"),
+            ),
+        )
 
     async def decide(
         self, state: TurnGraphState, context: TurnContext
