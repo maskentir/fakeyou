@@ -4,6 +4,7 @@ import { Marquee } from "./marquee";
 import { Wordmark } from "./wordmark";
 
 export function SignIn() {
+  const authFailed = new URLSearchParams(window.location.search).has("auth_error");
   return (
     <div className="flex min-h-dvh flex-col">
       <main className="relative mx-auto grid w-full max-w-5xl flex-1 items-center gap-10 px-4 py-12 md:grid-cols-[1.2fr_1fr]">
@@ -19,6 +20,11 @@ export function SignIn() {
             Sign in with Google. Your twin joins the meetings on your calendar, listens, and
             remembers what the team decided.
           </p>
+          {authFailed ? (
+            <p role="alert" className="max-w-md font-bold text-red-text">
+              Sign-in didn&apos;t complete. Please try again.
+            </p>
+          ) : null}
           <Button asChild size="lg" className="motion-safe:animate-pop [animation-delay:.45s]">
             <a href={SIGN_IN_PATH}>Sign in with Google</a>
           </Button>

@@ -1,7 +1,7 @@
 # API reference
 
 Routes are authenticated with `Authorization: Bearer <token>` using a personal account
-token, or with the `__Host-fakeyou_session` cookie that Google sign-in sets. Admin routes
+token, or with the session cookie that Google sign-in sets (`__Host-fakeyou_session` on https origins, `fakeyou_session` on http loopback origins). Admin routes
 need an account with the admin flag. The endpoint list is in the [README](../README.md#api);
 the running API serves interactive documentation at `http://127.0.0.1:8000/docs`.
 This page describes the behaviour behind the endpoints.

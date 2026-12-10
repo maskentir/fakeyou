@@ -550,6 +550,10 @@ class SignInSettings(Section):
     token_key: SecretStr | None = None
     open_sign_up: bool = False
 
+    @property
+    def secure_cookies(self) -> bool:
+        return self.web_origin.startswith("https://")
+
 
 class LimitSettings(Section):
     twins_per_account: int = Field(default=10, gt=0)

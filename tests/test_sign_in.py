@@ -14,7 +14,7 @@ from joserfc.jwk import KeySet, RSAKey
 from pydantic import SecretStr, ValidationError
 
 from fakeyou.api.app import ApiDeps, create_app
-from fakeyou.api.auth import SESSION_COOKIE, account_store
+from fakeyou.api.auth import account_store, session_cookie_name
 from fakeyou.api.sign_in import (
     CALENDAR_SCOPE,
     INVITE_COOKIE,
@@ -275,7 +275,7 @@ async def client(settings: Settings) -> AsyncIterator[tuple[httpx2.AsyncClient, 
         yield http, accounts
 
 
-async def test_the_callback_sets_a_host_only_session_cookie_and_returns_to_the_web(
+async def test_the_callback_sets_a_session_cookie_for_the_origin_scheme(
     client: tuple[httpx2.AsyncClient, MemoryAccounts],
 ) -> None:
     http, _accounts = client
@@ -285,18 +285,65 @@ async def test_the_callback_sets_a_host_only_session_cookie_and_returns_to_the_w
     assert response.status_code == 303
     assert response.headers["location"] == WEB_ORIGIN
     cookie = response.headers.get_list("set-cookie")[0]
-    assert cookie.startswith("__Host-fakeyou_session=fys_")
-    for attribute in ("HttpOnly", "Secure", "SameSite=lax", "Max-Age=1209600", "Path=/"):
+    assert cookie.startswith("fakeyou_session=fys_")
+    for attribute in ("HttpOnly", "SameSite=lax", "Max-Age=1209600", "Path=/"):
         assert attribute in cookie
+    assert "Secure" not in cookie
     assert "Domain" not in cookie
+
+
+async def test_the_callback_sets_a_host_only_secure_cookie_for_https_origins(
+    settings: Settings,
+) -> None:
+    settings.sign_in.web_origin = "https://testserver"
+    settings.sign_in.open_sign_up = True
+    accounts = MemoryAccounts()
+    app = create_app(settings, ApiDeps(test_routes=True))
+    app.state.google = FakeGoogle(RANI)
+    app.dependency_overrides[account_store] = lambda: accounts
+
+    async with httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=app), base_url="https://testserver"
+    ) as http:
+        response = await http.get("/v1/auth/google/callback")
+
+    cookie = response.headers.get_list("set-cookie")[0]
+    assert cookie.startswith("__Host-fakeyou_session=fys_")
+    assert "Secure" in cookie
+
+
+class _FailingGoogle(FakeGoogle):
+    @override
+    async def identity(self, request: Request) -> GoogleIdentity:
+        raise FakeYouError(ErrorCode.AUTH_GOOGLE_FAILED)
+
+
+async def test_a_failed_callback_redirects_back_to_the_web_with_an_error(
+    settings: Settings,
+) -> None:
+    settings.sign_in.open_sign_up = True
+    accounts = MemoryAccounts()
+    app = create_app(settings, ApiDeps(test_routes=True))
+    app.state.google = _FailingGoogle(RANI)
+    app.dependency_overrides[account_store] = lambda: accounts
+
+    async with httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=app), base_url="https://testserver"
+    ) as http:
+        response = await http.get("/v1/auth/google/callback")
+
+    assert response.status_code == 303
+    assert response.headers["location"] == f"{WEB_ORIGIN}/?auth_error=auth.google_failed"
 
 
 async def test_a_cookie_session_reads_freely_but_writes_only_from_the_web_origin(
     client: tuple[httpx2.AsyncClient, MemoryAccounts],
+    settings: Settings,
 ) -> None:
     http, _accounts = client
-    secret = (await http.get("/v1/auth/google/callback")).cookies[SESSION_COOKIE]
-    cookie = {"Cookie": f"{SESSION_COOKIE}={secret}"}
+    cookie_name = session_cookie_name(settings.sign_in)
+    secret = (await http.get("/v1/auth/google/callback")).cookies[cookie_name]
+    cookie = {"Cookie": f"{cookie_name}={secret}"}
 
     read = await http.get("/v1/test/owner", headers=cookie)
     forged = await http.post("/v1/auth/logout", headers={**cookie, "Origin": "https://evil.test"})
@@ -310,30 +357,34 @@ async def test_a_cookie_session_reads_freely_but_writes_only_from_the_web_origin
         "api.origin_refused",
     ]
     assert logout.status_code == 204
-    assert f'{SESSION_COOKIE}=""' in logout.headers["set-cookie"]
+    assert f'{cookie_name}=""' in logout.headers["set-cookie"]
     assert after.status_code == 401
 
 
 async def test_logout_clears_a_stale_cookie(
     client: tuple[httpx2.AsyncClient, MemoryAccounts],
+    settings: Settings,
 ) -> None:
     http, _accounts = client
-    stale = {"Cookie": f"{SESSION_COOKIE}=fys_expired", "Origin": WEB_ORIGIN}
+    cookie_name = session_cookie_name(settings.sign_in)
+    stale = {"Cookie": f"{cookie_name}=fys_expired", "Origin": WEB_ORIGIN}
 
     response = await http.post("/v1/auth/logout", headers=stale)
 
     assert response.status_code == 204
-    assert f'{SESSION_COOKIE}=""' in response.headers["set-cookie"]
+    assert f'{cookie_name}=""' in response.headers["set-cookie"]
 
 
 async def test_a_personal_token_skips_the_origin_check_even_beside_a_cookie(
     client: tuple[httpx2.AsyncClient, MemoryAccounts],
+    settings: Settings,
 ) -> None:
     http, accounts = client
-    session = (await http.get("/v1/auth/google/callback")).cookies[SESSION_COOKIE]
+    cookie_name = session_cookie_name(settings.sign_in)
+    session = (await http.get("/v1/auth/google/callback")).cookies[cookie_name]
     [account] = await accounts.accounts()
     _token, secret = await accounts.issue_token(account.account_id, "cli", AT)
-    headers = {"Authorization": f"Bearer {secret}", "Cookie": f"{SESSION_COOKIE}={session}"}
+    headers = {"Authorization": f"Bearer {secret}", "Cookie": f"{cookie_name}={session}"}
 
     response = await http.post("/v1/sessions", headers=headers, json={})
 
@@ -399,8 +450,9 @@ async def test_start_redirects_to_google_with_state_nonce_and_pkce(settings: Set
     assert {"state", "nonce", "code_challenge"} <= set(query)
     cookie = response.headers["set-cookie"]
     assert cookie.startswith(f"{SIGN_IN_COOKIE}=")
-    for attribute in ("path=/v1/auth/google", "httponly", "secure", "samesite=lax"):
+    for attribute in ("path=/v1/auth/google", "httponly", "samesite=lax"):
         assert attribute in cookie.lower()
+    assert "secure" not in cookie.lower()
 
 
 def _id_token(issued_nonce: str, **overrides: object) -> str:
@@ -467,7 +519,7 @@ async def test_a_genuine_google_id_token_signs_in(
     response = await _google_round_trip(settings, monkeypatch)
 
     assert response.status_code == 303
-    assert response.headers["set-cookie"].startswith(f"{SESSION_COOKIE}=fys_")
+    assert response.headers["set-cookie"].startswith("fakeyou_session=fys_")
 
 
 @pytest.mark.usefixtures("google_metadata")
@@ -487,11 +539,8 @@ async def test_a_rejected_google_id_token_is_a_sign_in_failure(
 ) -> None:
     response = await _google_round_trip(settings, monkeypatch, **overrides)
 
-    assert response.status_code == 401
-    assert response.json()["error"] == {
-        "code": "auth.google_failed",
-        "message": "Google sign-in failed",
-    }
+    assert response.status_code == 303
+    assert response.headers["location"] == f"{WEB_ORIGIN}/?auth_error=auth.google_failed"
 
 
 @pytest.mark.usefixtures("google_metadata")
@@ -505,9 +554,9 @@ async def test_a_callback_without_the_sign_in_state_is_refused(settings: Setting
             "/v1/auth/google/callback?error=Your+account+is+locked&state=forged"
         )
 
-    assert response.status_code == 401
-    assert response.json()["error"]["message"] == "Google sign-in failed"
-    assert SESSION_COOKIE not in response.headers.get("set-cookie", "")
+    assert response.status_code == 303
+    assert response.headers["location"] == f"{WEB_ORIGIN}/?auth_error=auth.google_failed"
+    assert session_cookie_name(settings.sign_in) not in response.headers.get("set-cookie", "")
 
 
 async def test_an_invite_link_carries_its_code_through_google_and_is_spent(
