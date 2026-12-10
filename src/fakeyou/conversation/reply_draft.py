@@ -63,25 +63,26 @@ def _mismatch_fields(drafted: DraftKey, final: DraftKey) -> str:
 
 
 def _bridge_equal(drafted: DraftKey, final: DraftKey) -> bool:
+    if drafted.participant_id != final.participant_id:
+        return False
+    if drafted.owner_claim != final.owner_claim or drafted.history != final.history:
+        return False
+    drafted_spoken = spoken_part(drafted.request)
+    final_spoken = spoken_part(final.request)
+    if drafted_spoken == final_spoken:
+        return drafted.evidence_needs == final.evidence_needs and _fragments_match(
+            drafted.request, final.request
+        )
     return (
-        drafted.participant_id == final.participant_id
-        and _bridge_request_equal(drafted.request, final.request)
-        and drafted.evidence_needs == final.evidence_needs
-        and drafted.owner_claim == final.owner_claim
-        and drafted.history == final.history
+        _word_prefix(drafted_spoken, final_spoken)
+        and set(drafted.evidence_needs) <= set(final.evidence_needs)
+        and _fragments_match(drafted.request, final.request)
     )
 
 
-def _bridge_request_equal(drafted: str, final: str) -> bool:
-    if drafted == final:
-        return True
-    drafted_spoken = spoken_part(drafted)
-    final_spoken = spoken_part(final)
-    if drafted_spoken != final_spoken and not _word_prefix(drafted_spoken, final_spoken):
-        return False
+def _fragments_match(drafted: str, final: str) -> bool:
     drafted_notes = _language_fragments(drafted)
-    final_notes = _language_fragments(final)
-    return drafted_notes is not None and drafted_notes == final_notes
+    return drafted_notes is not None and drafted_notes == _language_fragments(final)
 
 
 def _word_prefix(drafted: str, final: str) -> bool:
