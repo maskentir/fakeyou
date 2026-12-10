@@ -681,3 +681,33 @@ async def test_a_prefix_draft_without_a_language_note_adopts_against_a_noted_fin
 
     assert drafts.take(final_key, lambda _opened: True) is not None
     await drafts.close()
+
+
+async def test_a_prefix_draft_survives_stt_punctuation_insertions() -> None:
+    journal = Journal()
+    drafts = ReplyDrafts(journal)
+    interim_key = DraftKey(
+        ("e0",),
+        "Rani Twin when does the beta launch",
+        (),
+        owner_claim=False,
+        history=3,
+        participant_id="unknown",
+    )
+
+    async def opener() -> DraftRequest:
+        return request(Model("Yes, I am here."), key=interim_key)
+
+    drafts.start("e0", opener, interim=True, participant_id="unknown")
+    await asyncio.sleep(0.1)
+    final_key = DraftKey(
+        ("e1",),
+        "Rani Twin, when does the beta launch?",
+        (),
+        owner_claim=False,
+        history=3,
+        participant_id="unknown",
+    )
+
+    assert drafts.take(final_key, lambda _opened: True) is not None
+    await drafts.close()
