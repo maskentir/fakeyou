@@ -499,6 +499,27 @@ def test_a_self_claim_with_an_ungrounded_weekday_falls_back() -> None:
     ) == ("I don't have anything I can point to that answers that, so I won't guess.")
 
 
+def test_a_temporal_token_grounded_by_a_self_entry_still_speaks() -> None:
+    assert (
+        say_self(
+            "The owner is April.",
+            self_gate(owner_names=("April",)),
+        )
+        == "The owner is April."
+    )
+
+
+def test_agree_and_guarantee_on_the_self_basis_fall_back() -> None:
+    assert say_self(
+        "I agree the launch is on Friday.",
+        self_gate(twin_names=("Fakeyou Twin",)),
+    ) == ("I don't have anything I can point to that answers that, so I won't guess.")
+    assert say_self(
+        "I guarantee the launch is fine.",
+        self_gate(twin_names=("Fakeyou Twin",)),
+    ) == ("I don't have anything I can point to that answers that, so I won't guess.")
+
+
 def test_a_meta_refusal_to_confirm_is_still_spoken() -> None:
     assert (
         say_self(
