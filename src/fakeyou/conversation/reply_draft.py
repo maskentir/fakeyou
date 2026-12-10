@@ -3,7 +3,7 @@ import time
 from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Collection
 from dataclasses import dataclass
 from functools import partial
-from typing import Any, Literal
+from typing import Literal
 
 from fakeyou.conversation.reply_planner import IntentHandler, ReplyIntent, SpokenChunk
 from fakeyou.foundation.transcript import TranscriptEvent
@@ -269,7 +269,7 @@ class ReplyDrafts:
             cancelling = asyncio.ensure_future(slot.draft.cancel())
             self._cancelling.add(cancelling)
             cancelling.add_done_callback(self._cancelling.discard)
-        fields: dict[str, Any] = {"reason": reason}
+        fields: dict[str, str] = {"reason": reason}
         if mismatch:
             fields["mismatch"] = mismatch
         self._journal.record(

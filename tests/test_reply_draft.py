@@ -322,3 +322,18 @@ async def test_a_history_only_mismatch_is_named_in_the_drop() -> None:
 
     dropped = [fields for name, fields in journal.rows if name == "reply_draft_dropped"]
     assert dropped[0]["mismatch"] == "history"
+
+
+async def test_a_multi_field_mismatch_is_named_in_field_order() -> None:
+    journal = Journal()
+    drafts = ReplyDrafts(journal)
+    await opened(drafts, request(Model("Yes, I am here.")))
+    changed = DraftKey(
+        ("e1",), "twin, are you there? (outcome note)", ("memory",), owner_claim=True, history=4
+    )
+
+    assert drafts.take(changed) is None
+    await drafts.close()
+
+    dropped = [fields for name, fields in journal.rows if name == "reply_draft_dropped"]
+    assert dropped[0]["mismatch"] == "request,evidence_needs,owner_claim,history"
