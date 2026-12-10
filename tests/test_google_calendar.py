@@ -38,6 +38,8 @@ PAGES = [
             _event("accepted"),
             _event("organized", organizer={"self": True}, attendees=[]),
             _event("declined", attendees=[{"self": True, "responseStatus": "declined"}]),
+            _event("needs-action", attendees=[{"self": True, "responseStatus": "needsAction"}]),
+            _event("tentative", attendees=[{"self": True, "responseStatus": "tentative"}]),
             _event("cancelled", status="cancelled"),
             _event("no-link", hangoutLink=None),
             _event("all-day", start={"date": "2026-12-08"}, end={"date": "2026-12-09"}),
@@ -73,13 +75,26 @@ class GoogleDouble:
         return httpx.Response(200, json=PAGES[page])
 
 
-async def test_only_attended_meet_events_with_times_are_kept_across_pages() -> None:
+async def test_only_non_declined_meet_events_with_times_are_kept_across_pages() -> None:
     google = GoogleDouble()
     calendar = GoogleCalendar(SIGN_IN, 5.0, transport=httpx.MockTransport(google))
 
     events = await calendar.events("1//refresh", NOW, NOW + timedelta(hours=24))
 
-    assert [event.event_id for event in events] == ["accepted", "organized", "conference"]
+    assert [event.event_id for event in events] == [
+        "accepted",
+        "organized",
+        "needs-action",
+        "tentative",
+        "conference",
+    ]
+    assert {event.event_id: event.attended for event in events} == {
+        "accepted": True,
+        "organized": True,
+        "needs-action": False,
+        "tentative": False,
+        "conference": True,
+    }
     assert {event.meet_link for event in events} == {LINK}
     token_request, first_page, _second = google.requests
     assert b"grant_type=refresh_token" in token_request.content

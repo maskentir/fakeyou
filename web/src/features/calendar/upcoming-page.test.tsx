@@ -12,6 +12,7 @@ const MEETING = {
   meeting_id: null,
   outcome: null,
   skipped: false,
+  attended: true,
 };
 
 describe("MeetingList", () => {

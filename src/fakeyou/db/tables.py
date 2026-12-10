@@ -159,6 +159,7 @@ calendar_meetings = Table(
     Column("starts_at", DateTime(timezone=True), nullable=False, index=True),
     Column("ends_at", DateTime(timezone=True), nullable=False),
     Column("skipped", Boolean, nullable=False, server_default=false()),
+    Column("attended", Boolean, nullable=False, server_default=true()),
     Column("meeting_id", Text, nullable=True),
     Column("outcome", Text, nullable=True),
     Column("settled_at", DateTime(timezone=True), nullable=True),

@@ -11,6 +11,7 @@ const MEETING: CalendarMeetingView = {
   meeting_id: null,
   outcome: null,
   skipped: false,
+  attended: true,
 };
 
 describe("meetingStatus", () => {

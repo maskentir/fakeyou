@@ -44,6 +44,7 @@ class MemoryCalendarMeetings:
                 meeting_id=None,
                 outcome=None,
                 updated_at=window.at,
+                attended=event.attended,
             )
             unmoved = current is not None and current.starts_at == event.starts_at
             if current is not None and (unmoved or self._in_progress(current.meeting_id)):
@@ -53,6 +54,7 @@ class MemoryCalendarMeetings:
                     meet_link=event.meet_link,
                     starts_at=event.starts_at,
                     ends_at=event.ends_at,
+                    attended=event.attended,
                     updated_at=window.at,
                 )
             elif current is not None:
@@ -69,6 +71,7 @@ class MemoryCalendarMeetings:
                 and meeting.ends_at > window.now
                 and meeting.settled_at is None
                 and not meeting.skipped
+                and meeting.attended
             ),
             key=lambda meeting: meeting.starts_at,
         )

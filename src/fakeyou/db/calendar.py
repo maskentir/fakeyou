@@ -43,6 +43,7 @@ class CalendarEvent:
     meet_link: str
     starts_at: datetime
     ends_at: datetime
+    attended: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,6 +59,7 @@ class CalendarMeeting:
     outcome: str | None
     updated_at: datetime
     settled_at: datetime | None = None
+    attended: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,6 +117,7 @@ def _meeting(row: RowMapping) -> CalendarMeeting:
         outcome=row["outcome"],
         updated_at=row["updated_at"],
         settled_at=row["settled_at"],
+        attended=row["attended"],
     )
 
 
@@ -169,6 +172,7 @@ class CalendarMeetingStore:
                 table.c.ends_at > window.now,
                 table.c.settled_at.is_(None),
                 ~table.c.skipped,
+                table.c.attended,
             )
             .order_by(table.c.starts_at)
         )
@@ -284,6 +288,7 @@ def _upsert(account_id: str, event: CalendarEvent, at: datetime) -> Insert:
         "meet_link": event.meet_link,
         "starts_at": event.starts_at,
         "ends_at": event.ends_at,
+        "attended": event.attended,
         "updated_at": at,
     }
     statement = insert(table).values(account_id=account_id, event_id=event.event_id, **values)
