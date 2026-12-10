@@ -1931,7 +1931,7 @@ async def _replay(sentences: tuple[SpokenChunk, ...]) -> AsyncIterator[SpokenChu
 
 
 async def _deliver(replies: AsyncIterator[SpokenChunk], sink: SentenceSink) -> None:
-    queue: asyncio.Queue[PreparedSpeech | None] = asyncio.Queue()
+    queue: asyncio.Queue[PreparedSpeech | None] = asyncio.Queue(maxsize=LOOKAHEAD_DEPTH + 1)
     slots = asyncio.Semaphore(LOOKAHEAD_DEPTH)
     producer = asyncio.create_task(_produce(replies, sink, queue, slots))
     taken: list[PreparedSpeech] = []
