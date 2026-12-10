@@ -142,7 +142,12 @@ class TurnFeed:
 
     async def _interim(self, event: TranscriptEvent, history_seq: int) -> None:
         text = event.text
-        await self._ingress.handle_interim(text, history_seq=history_seq, speaker=spoken_by(event))
+        await self._ingress.handle_interim(
+            text,
+            history_seq=history_seq,
+            speaker=spoken_by(event),
+            participant_id=event.participant_id,
+        )
         if self._early:
             await self._ingress.note_interim(text, history_seq=history_seq)
 

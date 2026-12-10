@@ -99,6 +99,7 @@ class TurnGeneration:
     language: str = DEFAULTS.speech.language
     sentence_streaming: bool = DEFAULTS.conversation.sentence_streaming
     speculative_replies: bool = DEFAULTS.conversation.speculative_replies
+    speculative_interim_replies: bool = DEFAULTS.conversation.speculative_interim_replies
     turn_language: TurnLanguage | None = None
 
 
@@ -229,6 +230,7 @@ def build_meeting_turns(
             journal=_SilentJournal() if diagnostics.journal is None else diagnostics.journal,
             judging=_judging(interaction),
             speculative_replies=generation.speculative_replies,
+            speculative_interim_replies=generation.speculative_interim_replies,
             clock=timing.clock,
             ingress=IngressOptions(
                 addressing_names=addressing_phrases(
