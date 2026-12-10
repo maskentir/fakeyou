@@ -72,6 +72,7 @@ class TranscriptEvent:
     evidence_needs: tuple[str, ...] = ()
     evidence: Mapping[str, object] = field(default_factory=dict)
     owner_claim: bool = False
+    eager_end: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,6 +123,7 @@ def transcript_event(
         capture_ms=capture.capture_ms,
         display_claim=capture.display_claim,
         voice_clusters=update.voice_clusters,
+        eager_end=update.eager_end,
     )
 
 

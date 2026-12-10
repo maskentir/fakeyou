@@ -1676,3 +1676,14 @@ async def test_another_participants_final_inherits_no_dispatched_chat(
     ]
     assert harness.dropped() == []
     assert len(harness.meet.calls) == 2
+
+
+async def test_an_eager_interim_is_journaled_once(journal: RecordingJournal) -> None:
+    judge = ScriptedJudge(lambda _window: judged("reply"))
+    loop, _audio = early_loop(journal, FakeResponder(), judge=judge)
+
+    await loop.actor.handle_interim(QUESTION, history_seq=None, eager_end=True)
+    await loop.actor.handle_interim(QUESTION, history_seq=None)
+    await loop.actor.close()
+
+    assert len(journal.events("eager_end_observed")) == 1

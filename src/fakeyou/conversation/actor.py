@@ -338,6 +338,7 @@ class FloorActor:
         self._early_text = ""
         self._interim_speaker = UNIDENTIFIED_PARTICIPANT
         self._interim_participant_id = ""
+        self._interim_eager = False
         self._early_history_seq: int | None = None
         self._early_version = 0
         self._early_timer: asyncio.Task[None] | None = None
@@ -1376,9 +1377,18 @@ class FloorActor:
         history_seq: int | None,
         speaker: str = UNIDENTIFIED_PARTICIPANT,
         participant_id: str = "",
+        eager_end: bool = False,
     ) -> None:
         self._interim_speaker = speaker
         self._interim_participant_id = participant_id
+        self._interim_eager = eager_end
+        if eager_end:
+            self._journal.record(
+                "eager_end_observed",
+                source="agent",
+                chars=len(text),
+                participant_id=participant_id,
+            )
         if text.strip():
             self.note_activity()
         window: JudgeWindow | None = None
@@ -1628,6 +1638,7 @@ class FloorActor:
                 judge_window=window,
                 voice_active=self._voice_active,
                 participant_id=self._interim_participant_id,
+                eager_end=self._interim_eager,
             ),
             self,
         )
