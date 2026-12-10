@@ -322,7 +322,23 @@ simulator's page clock, not wall-clock process time.
   allowed silently in persisted records/memory formats (migration
   required, as with alembic history so far).
 
-## 8. Open decisions for the founder
+## 8. Decision record
+
+Approved by the founder 2026-12-11:
+
+- Transport order: Meet adapter first (extract from `meet/` +
+  `worker-sessions` in Phases 01–03), WebRTC in Phase 06.
+- Pipecat: concepts only for Phases 01–04; dependency decision
+  revisited with profiling data at Phase 05.
+- Freeze: limited freeze per §7 (new meeting-intelligence features
+  frozen until Phase 03 exit; correctness lane stays open).
+
+Still open (Phase 03 gate, not blocking Phase 01): judge-demotion
+safety sign-off (§3.1 two-tier decision) and Indonesian EOT detector
+approach (§8.3 of the draft list below, now resolved as: own detector
+on nova-3 — Flux verified `id`-unsupported 2026-12-11).
+
+## 9. Open decisions for the founder
 
 1. **Transport order**: extract Meet adapter first (de-risks the
    incumbent product), or build WebRTC-native first (greenfield
