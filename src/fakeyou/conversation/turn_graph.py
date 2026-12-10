@@ -1253,7 +1253,8 @@ def _speculative_draft(
     if planned.plan.template not in DRAFTED_TEMPLATES or planned.plan.action is not None:
         return None
     reply_event = for_reply(event, planned, None)
-    key = DraftKey.of((event,), reply_event, history=_history_size(runtime, {event.id}))
+    excluded = {event.id} if event.finalized else set()
+    key = DraftKey.of((event,), reply_event, history=_history_size(runtime, excluded))
     return key, reply_event
 
 
@@ -1285,12 +1286,22 @@ async def _take_draft(
     if drafts is None:
         return None
     await drafts.await_opening()
+
+    def revalidate(draft: ReplyDraft) -> bool:
+        responder = _turn_responder(runtime, batch, on_tool_start, "revalidate")
+        method = getattr(responder, "revalidate", None) if responder is not None else None
+        if method is None:
+            return False
+        texts = draft.texts()
+        return bool(texts) and bool(method(texts, batch))
+
     draft = drafts.take(
         DraftKey.of(
             batch,
             reply_event,
             history=_history_size(runtime, {event.id for event in batch}),
-        )
+        ),
+        revalidate,
     )
     if draft is not None:
         draft.accept(on_tool_start)

@@ -76,6 +76,11 @@ class Model:
     def __init__(self) -> None:
         self.requests: list[str] = []
         self.held: list[bool] = []
+        self.revalidate_ok = True
+
+    def revalidate(self, sentences: tuple[str, ...], events: tuple[TranscriptEvent, ...]) -> bool:
+        del sentences, events
+        return self.revalidate_ok
 
     def __call__(
         self,
@@ -87,7 +92,8 @@ class Model:
         effects: HeldEffects | None = None,
     ) -> Responder:
         del batch, hook
-        self.requests.append(request_id)
+        if request_id != "revalidate":
+            self.requests.append(request_id)
         self.held.append(effects is not None)
         return self
 
@@ -609,6 +615,127 @@ async def test_an_unattributed_interim_draft_adopts_when_the_final_is_unattribut
     assert isinstance(context.speaker, Speaker)
     assert context.speaker.utterances == [TWIN_REPLY]
     assert model.requests == ["e0:draft"]
+    accepted = [fields for name, fields in journal.rows if name == "reply_draft_accepted"]
+    assert accepted
+    assert accepted[0].get("interim") is True
+
+
+async def test_a_prefix_interim_draft_adopts_after_revalidation() -> None:
+    journal, model = Journal(), Model()
+    context = runtime(judged("reply"), journal, model)
+    graph = build_turn_graph()
+    judging = context.judging
+    assert judging is not None
+    window = judging.windows.for_interim(
+        "twin, are you there",
+        twin_speaking=False,
+        purpose="interim",
+        history_seq=None,
+        speaker="Speaker A, shown as Ana, unverified",
+    )
+    await graph.run(
+        TurnInput(
+            event=TurnEvent(kind="interim", event_id="e0", at=0.5, payload="twin, are you there"),
+            context=ParticipationContext(addressed=False),
+            speaking_generation=4,
+            judge_window=window,
+            participant_id="Ana",
+        ),
+        context=context,
+    )
+    await asyncio.sleep(0.15)
+    await graph.run(final_input(), context=context)
+    await context.start_pending()
+    assert context.drafts is not None
+    await context.drafts.close()
+
+    assert isinstance(context.speaker, Speaker)
+    assert context.speaker.utterances == [TWIN_REPLY]
+    assert model.requests == ["e0:draft"]
+    accepted = [fields for name, fields in journal.rows if name == "reply_draft_accepted"]
+    assert accepted
+    assert accepted[0].get("interim") is True
+    assert accepted[0].get("prefix_revalidated") is True
+
+
+async def test_a_prefix_interim_draft_falls_back_to_fresh_when_revalidation_fails() -> None:
+    journal, model = Journal(), Model()
+    model.revalidate_ok = False
+    context = runtime(judged("reply"), journal, model)
+    graph = build_turn_graph()
+    judging = context.judging
+    assert judging is not None
+    window = judging.windows.for_interim(
+        "twin, are you there",
+        twin_speaking=False,
+        purpose="interim",
+        history_seq=None,
+        speaker="Speaker A, shown as Ana, unverified",
+    )
+    await graph.run(
+        TurnInput(
+            event=TurnEvent(kind="interim", event_id="e0", at=0.5, payload="twin, are you there"),
+            context=ParticipationContext(addressed=False),
+            speaking_generation=4,
+            judge_window=window,
+            participant_id="Ana",
+        ),
+        context=context,
+    )
+    await asyncio.sleep(0.15)
+    await graph.run(final_input(), context=context)
+    await context.start_pending()
+    assert context.drafts is not None
+    await context.drafts.close()
+
+    assert isinstance(context.speaker, Speaker)
+    assert context.speaker.utterances == [TWIN_REPLY]
+    assert model.requests[0] == "e0:draft"
+    assert len(model.requests) == 2
+    assert "revalidation_failed" in journal.reasons("reply_draft_dropped")
+    accepted = [fields for name, fields in journal.rows if name == "reply_draft_accepted"]
+    assert not accepted
+
+
+async def test_an_interim_event_aliasing_a_history_entry_still_adopts() -> None:
+    journal, model = Journal(), Model()
+    history = History()
+    history.lines.append(SimpleNamespace(id="prev"))
+    context = runtime(judged("reply"), journal, model, history=history)
+    assert context.judging is not None
+    context.judging = TurnJudging(
+        cache=JudgeCache(SlowFinalJudge(judged("reply"))),
+        windows=context.judging.windows,
+        thresholds=context.judging.thresholds,
+    )
+    graph = build_turn_graph()
+    window = context.judging.windows.for_interim(
+        QUESTION,
+        twin_speaking=False,
+        purpose="interim",
+        history_seq=None,
+        speaker="Speaker A, shown as Ana, unverified",
+    )
+    await graph.run(
+        TurnInput(
+            event=TurnEvent(kind="interim", event_id="prev", at=0.5, payload=QUESTION),
+            context=ParticipationContext(addressed=False),
+            speaking_generation=4,
+            judge_window=window,
+            participant_id="Ana",
+        ),
+        context=context,
+    )
+    await asyncio.sleep(0.15)
+    history.lines.append(SimpleNamespace(id="e1"))
+    await graph.run(final_input(), context=context)
+    await context.start_pending()
+    assert context.drafts is not None
+    await context.drafts.close()
+
+    assert isinstance(context.speaker, Speaker)
+    assert context.speaker.utterances == [TWIN_REPLY]
+    assert model.requests == ["prev:draft"]
     accepted = [fields for name, fields in journal.rows if name == "reply_draft_accepted"]
     assert accepted
     assert accepted[0].get("interim") is True

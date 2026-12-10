@@ -60,6 +60,7 @@ from fakeyou.session.speech import (
     ClaimHeader,
     FactBook,
     SpeechVerdict,
+    check_sentence,
 )
 
 
@@ -824,6 +825,14 @@ class MeetingResponder:
         if self.contributor is not None and self._attention_active(events):
             return self.contributor
         return self.agent
+
+    def revalidate(self, sentences: Sequence[str], events: Sequence[TranscriptEvent]) -> bool:
+        book = self._book(tuple(events))
+        return all(
+            check_sentence(sentence, None, book) == "pass"
+            for sentence in sentences
+            if sentence.strip()
+        )
 
     def _book(self, events: Sequence[TranscriptEvent]) -> FactBook:
         transcript_id = events[-1].id if events else ""

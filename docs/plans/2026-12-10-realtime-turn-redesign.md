@@ -115,6 +115,20 @@ a live final draft, final starts yield only to a still-adoptable
 interim slot, and draft-key history excludes the final's own entry
 (recorded before the turn graph runs).
 
+Phase 1b shipped as prefix-containment adoption with claim-less
+revalidation: an interim draft whose spoken text is a word-boundary
+prefix of the final text may be adopted when every buffered sentence
+revalidates (`check_sentence` with no claim) against the final book;
+otherwise it drops as `revalidation_failed` and the turn generates
+fresh. Header-retaining revalidation (re-running `check_claim` with the
+generation-time headers) remains the refinement if adoption metrics
+show claim-less revalidation rejecting too much sourced speech. Two
+latent defects found and fixed on the way: draft-key history excluded
+the interim event id, which aliases the previous final's entry (now
+excluded only for finalized draft events), and `_language_fragments`
+double-prefixed the system-note opening, silently making every noted
+request unbridgeable since #425.
+
 ### Phase 2 — Semantic turn-end evaluation (STT model variant)
 
 - Evaluate Deepgram Flux (phrase endpointing + eager EOT) against nova-3 on
