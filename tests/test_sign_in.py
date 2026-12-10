@@ -12,6 +12,7 @@ from fastapi import Request, Response
 from joserfc import jwt
 from joserfc.jwk import KeySet, RSAKey
 from pydantic import SecretStr, ValidationError
+from sqlalchemy.exc import ProgrammingError
 
 from fakeyou.api.app import ApiDeps, create_app
 from fakeyou.api.auth import account_store, session_cookie_name
@@ -25,7 +26,7 @@ from fakeyou.api.sign_in import (
 )
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.settings import Settings, SignInSettings
-from fakeyou.db.accounts import Account, AccountStore, NewAccount
+from fakeyou.db.accounts import Account, AccountStore, NewAccount, OAuthStateRecord
 from tests._account_fakes import SEEDED_AT, MemoryAccounts
 from tests._error_support import message_pattern
 
@@ -532,8 +533,10 @@ async def test_a_cookieless_callback_signs_in_from_the_server_side_state(
         query = parse_qs(urlsplit(started.headers["location"]).query)
         id_token = _id_token(query["nonce"][0])
         callback_url = f"/v1/auth/google/callback?code=granted&state={query['state'][0]}"
+        http.cookies.clear()
 
         signed_in = await http.get(callback_url)
+        http.cookies.clear()
         replayed = await http.get(callback_url)
 
     assert signed_in.status_code == 303
@@ -541,6 +544,48 @@ async def test_a_cookieless_callback_signs_in_from_the_server_side_state(
     assert "fakeyou_session=" in signed_in.headers["set-cookie"]
     assert replayed.status_code == 303
     assert replayed.headers["location"] == f"{WEB_ORIGIN}/?auth_error=auth.google_failed"
+
+
+class _BrokenStore(MemoryAccounts):
+    @override
+    async def store_oauth_state(
+        self, _state: str, _data: dict[str, Any], _invite: str | None, _at: datetime
+    ) -> None:
+        raise ProgrammingError("INSERT INTO oauth_states", {}, Exception("no such table"))
+
+    @override
+    async def pop_oauth_state(
+        self, _state: str, _at: datetime, _max_age: timedelta
+    ) -> OAuthStateRecord | None:
+        raise ProgrammingError("DELETE FROM oauth_states", {}, Exception("no such table"))
+
+
+@pytest.mark.usefixtures("google_metadata")
+async def test_start_survives_a_broken_oauth_state_store(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    accounts = _BrokenStore()
+    app = create_app(_google_settings(settings))
+    app.state.accounts = cast(AccountStore, accounts)
+    app.dependency_overrides[account_store] = lambda: accounts
+
+    async with httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=app), base_url="https://testserver"
+    ) as http:
+        response = await http.get("/v1/auth/google/start")
+
+    assert response.status_code == 302
+    assert response.headers["location"].startswith("https://accounts.google.com/")
+
+
+@pytest.mark.usefixtures("google_metadata")
+async def test_a_cookie_callback_survives_a_broken_oauth_state_store(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    response = await _google_round_trip_into(_BrokenStore(), settings, monkeypatch)
+
+    assert response.status_code == 303
+    assert response.headers["location"] == WEB_ORIGIN
 
 
 @pytest.mark.usefixtures("google_metadata")

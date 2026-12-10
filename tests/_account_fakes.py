@@ -224,6 +224,11 @@ class MemoryAccounts:
     async def store_oauth_state(
         self, state: str, data: dict[str, Any], invite: str | None, at: datetime
     ) -> None:
+        self._oauth_states = {
+            key: record
+            for key, record in self._oauth_states.items()
+            if at - record.created_at <= timedelta(days=1)
+        }
         self._oauth_states[state] = OAuthStateRecord(
             state=state, data=data, invite=invite, created_at=at
         )

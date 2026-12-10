@@ -718,23 +718,29 @@ class AccountStore:
         )
         statement = statement.on_conflict_do_update(
             index_elements=["state"],
-            set_={"data": statement.excluded.data, "invite": statement.excluded.invite},
+            set_={
+                "data": statement.excluded.data,
+                "invite": statement.excluded.invite,
+                "created_at": statement.excluded.created_at,
+            },
         )
+        purge = delete(oauth_states).where(oauth_states.c.created_at < at - timedelta(days=1))
         with _reachable():
             async with self._engine.begin() as connection:
+                await connection.execute(purge)
                 await connection.execute(statement)
 
     async def pop_oauth_state(
         self, state: str, at: datetime, max_age: timedelta
     ) -> OAuthStateRecord | None:
-        select_statement = select(
-            oauth_states.c.data, oauth_states.c.invite, oauth_states.c.created_at
-        ).where(oauth_states.c.state == state)
-        delete_statement = delete(oauth_states).where(oauth_states.c.state == state)
+        delete_statement = (
+            delete(oauth_states)
+            .where(oauth_states.c.state == state)
+            .returning(oauth_states.c.data, oauth_states.c.invite, oauth_states.c.created_at)
+        )
         with _reachable():
             async with self._engine.begin() as connection:
-                row = (await connection.execute(select_statement)).mappings().first()
-                await connection.execute(delete_statement)
+                row = (await connection.execute(delete_statement)).mappings().first()
         if row is None:
             return None
         created_at = row["created_at"]
