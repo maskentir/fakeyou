@@ -35,6 +35,21 @@ class DraftKey:
         )
 
 
+def _mismatch_fields(drafted: DraftKey, final: DraftKey) -> str:
+    fields: list[str] = []
+    if drafted.transcript_ids != final.transcript_ids:
+        fields.append("transcript_ids")
+    if drafted.request != final.request:
+        fields.append("request")
+    if drafted.evidence_needs != final.evidence_needs:
+        fields.append("evidence_needs")
+    if drafted.owner_claim != final.owner_claim:
+        fields.append("owner_claim")
+    if drafted.history != final.history:
+        fields.append("history")
+    return ",".join(fields)
+
+
 ANSWERED_LIVE: frozenset[ReplyIntent] = frozenset({"repeat"})
 
 
@@ -214,7 +229,7 @@ class ReplyDrafts:
             self._dispose(slot, "not_ready")
             return None
         if draft.key != key:
-            self._dispose(slot, "key_mismatch")
+            self._dispose(slot, "key_mismatch", mismatch=_mismatch_fields(draft.key, key))
             return None
         self._journal.record(
             "reply_draft_accepted",
@@ -248,16 +263,19 @@ class ReplyDrafts:
         slot.retired = True
         self._dispose(slot, reason)
 
-    def _dispose(self, slot: _Slot, reason: DropReason) -> None:
+    def _dispose(self, slot: _Slot, reason: DropReason, mismatch: str = "") -> None:
         slot.opening.cancel()
         if slot.draft is not None:
             cancelling = asyncio.ensure_future(slot.draft.cancel())
             self._cancelling.add(cancelling)
             cancelling.add_done_callback(self._cancelling.discard)
+        fields: dict[str, str] = {"reason": reason}
+        if mismatch:
+            fields["mismatch"] = mismatch
         self._journal.record(
             "reply_draft_dropped",
             source="agent",
             transcript_id=slot.transcript_id,
             request_id=slot.draft.request_id if slot.draft is not None else None,
-            reason=reason,
+            **fields,
         )
