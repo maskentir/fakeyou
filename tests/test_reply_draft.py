@@ -639,3 +639,20 @@ async def test_an_exact_spoken_draft_with_subset_evidence_still_drops() -> None:
     dropped = [fields for name, fields in journal.rows if name == "reply_draft_dropped"]
     assert dropped[0]["reason"] == "key_mismatch"
     assert dropped[0]["mismatch"] == "transcript_ids,evidence_needs"
+
+
+async def test_a_byte_identical_noted_draft_adopts_without_fragment_parsing() -> None:
+    journal = Journal()
+    drafts = ReplyDrafts(journal)
+    noted = "twin, are you there?\n[System: Look at the shared screen carefully.]"
+    interim_key = DraftKey(("e0",), noted, (), owner_claim=False, history=3, participant_id="Ana")
+
+    async def opener() -> DraftRequest:
+        return request(Model("Yes, I am here."), key=interim_key)
+
+    drafts.start("e0", opener, interim=True, participant_id="Ana")
+    await asyncio.sleep(0.1)
+    final_key = DraftKey(("e1",), noted, (), owner_claim=False, history=3, participant_id="Ana")
+
+    assert drafts.take(final_key) is not None
+    await drafts.close()

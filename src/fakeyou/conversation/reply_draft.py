@@ -70,6 +70,8 @@ def _bridge_equal(drafted: DraftKey, final: DraftKey) -> bool:
     drafted_spoken = spoken_part(drafted.request)
     final_spoken = spoken_part(final.request)
     if drafted_spoken == final_spoken:
+        if drafted.request == final.request:
+            return drafted.evidence_needs == final.evidence_needs
         return drafted.evidence_needs == final.evidence_needs and _fragments_match(
             drafted.request, final.request
         )
