@@ -78,6 +78,7 @@ class TranscriptEvent:
 class TranscriptUpdate:
     text: str
     final: bool
+    eager_end: bool = False
     timestamp: str | None = None
     language: str | None = None
     voice_clusters: tuple[str, ...] = ()
