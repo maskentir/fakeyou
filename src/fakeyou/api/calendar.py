@@ -96,6 +96,7 @@ class CalendarMeetingView(BaseModel):
     starts_at: datetime
     ends_at: datetime
     skipped: bool
+    attended: bool
     meeting_id: str | None
     outcome: str | None
 

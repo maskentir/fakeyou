@@ -11,6 +11,7 @@ const MEETING: CalendarMeetingView = {
   meeting_id: null,
   outcome: null,
   skipped: false,
+  attended: true,
 };
 
 describe("meetingStatus", () => {
@@ -19,6 +20,15 @@ describe("meetingStatus", () => {
       label: "Will join",
       tone: "go",
       canSkip: true,
+    });
+  });
+
+  it("labels an unattended meeting manual-only instead of will-join", () => {
+    expect(meetingStatus({ ...MEETING, attended: false }, true)).toMatchObject({
+      label: "Not RSVP'd",
+      tone: "idle",
+      canSkip: true,
+      canUnskip: true,
     });
   });
 

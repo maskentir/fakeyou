@@ -78,6 +78,15 @@ export function meetingStatus(meeting: CalendarMeetingView, ready: boolean): Mee
   const setupFixed = ready && meeting.outcome !== null && meeting.outcome in SETUP_NEEDED;
   const outcome = setupFixed ? null : meeting.outcome;
   if (outcome === null) {
+    if (!meeting.attended) {
+      return {
+        label: "Not RSVP'd",
+        tone: "idle",
+        detail: "The twin won't auto-join this one. Send it manually if you plan to attend.",
+        canSkip: free,
+        canUnskip: true,
+      };
+    }
     return ready
       ? { label: "Will join", tone: "go", canSkip: free, canUnskip: false }
       : { label: "Not ready", tone: "idle", canSkip: free, canUnskip: false };

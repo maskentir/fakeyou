@@ -77,9 +77,16 @@ class _Event(_GoogleModel):
         starts, ends = self.start.date_time, self.end.date_time
         if self.status == "cancelled" or link is None or starts is None or ends is None:
             return None
-        if not self.attended():
+        if self.declined():
             return None
-        return CalendarEvent(self.id, self.summary or UNTITLED, link, starts, ends)
+        return CalendarEvent(
+            self.id, self.summary or UNTITLED, link, starts, ends, attended=self.attended()
+        )
+
+    def declined(self) -> bool:
+        return any(
+            person.is_self and person.response_status == "declined" for person in self.attendees
+        )
 
 
 class _Page(_GoogleModel):

@@ -379,6 +379,10 @@ export type BucketCountView = {
  */
 export type CalendarMeetingView = {
     /**
+     * Attended
+     */
+    attended: boolean;
+    /**
      * Ends At
      */
     ends_at: string;

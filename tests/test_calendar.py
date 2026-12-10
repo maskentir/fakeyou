@@ -150,9 +150,13 @@ async def test_a_calendar_connection_round_trips_in_postgresql(
     assert await store.calendar("rani") is None
 
 
-def _event(event_id: str, minutes: float, around: datetime = AT) -> CalendarEvent:
+def _event(
+    event_id: str, minutes: float, around: datetime = AT, *, attended: bool = True
+) -> CalendarEvent:
     starts = around + timedelta(minutes=minutes)
-    return CalendarEvent(event_id, event_id.title(), LINK, starts, starts + timedelta(hours=1))
+    return CalendarEvent(
+        event_id, event_id.title(), LINK, starts, starts + timedelta(hours=1), attended
+    )
 
 
 async def test_an_owner_lists_and_skips_upcoming_calendar_meetings(api: CalendarHarness) -> None:
@@ -160,7 +164,11 @@ async def test_an_owner_lists_and_skips_upcoming_calendar_meetings(api: Calendar
     api.app.dependency_overrides[calendar_meetings] = lambda: meetings
     now = datetime.now(UTC)
     window = SyncWindow(now, now + timedelta(days=1), now)
-    upcoming = [_event("standup", 60, now), _event("review", 120, now)]
+    upcoming = [
+        _event("standup", 60, now),
+        _event("review", 120, now),
+        _event("brief-check", 180, now, attended=False),
+    ]
     await meetings.sync("demo_owner", upcoming, window)
     await meetings.sync("rival_owner", [_event("rival", 60, now)], window)
 
@@ -169,7 +177,12 @@ async def test_an_owner_lists_and_skips_upcoming_calendar_meetings(api: Calendar
     unskipped = await api.post("/v1/calendar/meetings/standup/unskip")
     foreign = await api.post("/v1/calendar/meetings/rival/skip")
 
-    assert [meeting["event_id"] for meeting in listed.json()] == ["standup", "review"]
+    assert [meeting["event_id"] for meeting in listed.json()] == [
+        "standup",
+        "review",
+        "brief-check",
+    ]
+    assert [meeting["attended"] for meeting in listed.json()] == [True, True, False]
     assert (skipped.json()["skipped"], unskipped.json()["skipped"]) == (True, False)
     assert foreign.json()["error"]["code"] == "calendar.meeting_unknown"
 
@@ -206,6 +219,45 @@ async def test_calendar_meetings_claim_settle_move_and_skip_in_postgresql(
     assert (moved.meeting_id, moved.outcome, moved.settled_at) == (None, None, None)
     assert skipped.skipped is True
     assert kept == ["review"]
+
+
+async def test_unattended_meetings_are_listed_but_never_due_in_postgresql(
+    migrated_async_engine: AsyncEngine,
+) -> None:
+    accounts = AccountStore(migrated_async_engine)
+    await accounts.create_account(NewAccount("rani", "rani@example.com", "Rani"), AT)
+    store = CalendarMeetingStore(migrated_async_engine)
+    window = SyncWindow(AT, AT + timedelta(days=1), AT)
+    due_now = DueWindow(AT, timedelta(minutes=2), timedelta(minutes=5))
+
+    await store.sync(
+        "rani",
+        [_event("attended", 1), _event("unattended", 1, attended=False)],
+        window,
+    )
+
+    assert [m.event_id for m in await store.due(due_now)] == ["attended"]
+    listed = await store.upcoming("rani", AT)
+    assert [(m.event_id, m.attended) for m in listed] == [
+        ("attended", True),
+        ("unattended", False),
+    ]
+
+    await store.sync("rani", [_event("unattended", 1, attended=True)], window)
+    assert [m.event_id for m in await store.due(due_now)] == ["unattended"]
+    assert [(m.event_id, m.attended) for m in await store.upcoming("rani", AT)] == [
+        ("unattended", True)
+    ]
+
+    await store.sync("rani", [_event("unattended", 1, attended=False)], window)
+    assert [m.event_id for m in await store.due(due_now)] == []
+    assert [(m.event_id, m.attended) for m in await store.upcoming("rani", AT)] == [
+        ("unattended", False)
+    ]
+
+    sent = await store.set_skipped("rani", "unattended", skipped=False, at=AT)
+    assert sent.attended is True
+    assert [m.event_id for m in await store.due(due_now)] == ["unattended"]
 
 
 async def test_a_meeting_moved_while_its_session_runs_keeps_that_session(

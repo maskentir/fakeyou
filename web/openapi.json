@@ -677,6 +677,10 @@
       "CalendarMeetingView": {
         "additionalProperties": false,
         "properties": {
+          "attended": {
+            "title": "Attended",
+            "type": "boolean"
+          },
           "ends_at": {
             "format": "date-time",
             "title": "Ends At",
@@ -733,6 +737,7 @@
           "starts_at",
           "ends_at",
           "skipped",
+          "attended",
           "meeting_id",
           "outcome"
         ],

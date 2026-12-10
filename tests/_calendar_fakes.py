@@ -44,6 +44,7 @@ class MemoryCalendarMeetings:
                 meeting_id=None,
                 outcome=None,
                 updated_at=window.at,
+                attended=event.attended,
             )
             unmoved = current is not None and current.starts_at == event.starts_at
             if current is not None and (unmoved or self._in_progress(current.meeting_id)):
@@ -53,6 +54,7 @@ class MemoryCalendarMeetings:
                     meet_link=event.meet_link,
                     starts_at=event.starts_at,
                     ends_at=event.ends_at,
+                    attended=event.attended,
                     updated_at=window.at,
                 )
             elif current is not None:
@@ -69,6 +71,7 @@ class MemoryCalendarMeetings:
                 and meeting.ends_at > window.now
                 and meeting.settled_at is None
                 and not meeting.skipped
+                and meeting.attended
             ),
             key=lambda meeting: meeting.starts_at,
         )
@@ -87,6 +90,8 @@ class MemoryCalendarMeetings:
         key = (meeting.account_id, meeting.event_id)
         current = self.rows.get(key)
         if current is None or current.skipped or current.settled_at is not None:
+            return False
+        if not current.attended:
             return False
         if current.meeting_id not in (None, meeting_id):
             return False
@@ -119,7 +124,9 @@ class MemoryCalendarMeetings:
         current = self.rows.get((account_id, event_id))
         if current is None or current.meeting_id is not None:
             raise FakeYouError(ErrorCode.CALENDAR_MEETING_UNKNOWN, event_id=event_id)
-        updated = replace(current, skipped=skipped, updated_at=at)
+        updated = replace(
+            current, skipped=skipped, attended=current.attended or not skipped, updated_at=at
+        )
         self.rows[(account_id, event_id)] = updated
         return updated
 
