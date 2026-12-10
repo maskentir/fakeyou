@@ -346,7 +346,7 @@ class ReplyDrafts:
                 if revalidate is not None:
                     try:
                         validated = revalidate(draft)
-                    except Exception:
+                    except (AttributeError, IndexError, KeyError, TypeError, ValueError):
                         validated = False
                 if not validated:
                     self._dispose(slot, "revalidation_failed")

@@ -573,7 +573,7 @@ async def test_a_raising_revalidator_drops_the_prefix_draft() -> None:
     await asyncio.sleep(0.1)
 
     def boom(_draft: ReplyDraft) -> bool:
-        raise RuntimeError("book unavailable")
+        raise TypeError("responder does not support revalidation")
 
     final_key = DraftKey(
         ("e1",), "twin, are you there?", (), owner_claim=False, history=3, participant_id="Ana"
