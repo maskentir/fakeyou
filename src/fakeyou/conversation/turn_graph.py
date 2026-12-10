@@ -20,6 +20,7 @@ from langgraph.runtime import Runtime
 
 from fakeyou.config.settings import DEFAULTS
 from fakeyou.conversation.conversation import cap_spoken_reply
+from fakeyou.conversation.fast_path import fast_path_speak
 from fakeyou.conversation.floor import ActiveSpeech, FloorHeld, SpeechFloor, interrupt_speech
 from fakeyou.conversation.participation_decision import ParticipationDecision
 from fakeyou.conversation.participation_graph import (
@@ -611,6 +612,24 @@ async def _participate(
             ),
         )
         decision = result["last_participation"]
+        if window is not None:
+            verdict = fast_path_speak(
+                window.latest.text,
+                names_twin=window.names_twin,
+                twin_speaking=window.twin_speaking,
+            )
+            judge_speak = (
+                isinstance(decision, ParticipationDecision)
+                and decision.decision in _ADMITTED
+                and decision.addressee == "twin"
+            )
+            runtime.journal.record(
+                "fast_path_decided",
+                source="agent",
+                fast_speak=verdict,
+                judge_speak=judge_speak,
+                agree=verdict == judge_speak,
+            )
         admitted = isinstance(decision, ParticipationDecision) and decision.decision in _ADMITTED
     finally:
         if not admitted:
