@@ -627,7 +627,8 @@ async def test_a_bounded_lane_raises_instead_of_dropping_finals() -> None:
     from fakeyou.observability.faults import ConsumerSink
     from fakeyou.orchestration.turn_feed import _Lane
 
-    lane = _Lane("finals", ConsumerSink(), maxsize=2)
+    journal = RecordingJournal()
+    lane = _Lane("finals", ConsumerSink(journal=journal), maxsize=2)
 
     async def work() -> None:
         return None
@@ -637,3 +638,6 @@ async def test_a_bounded_lane_raises_instead_of_dropping_finals() -> None:
     with pytest.raises(asyncio.QueueFull):
         lane.put(partial(work))
     await lane.close()
+
+    faults = journal.events("fault_recorded")
+    assert any(row.get("detail") == "turn_feed_finals: QueueFull" for row in faults)

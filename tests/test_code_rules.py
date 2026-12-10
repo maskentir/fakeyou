@@ -335,7 +335,7 @@ def _queue_is_unbounded(node: ast.Call) -> bool:
         if keyword.arg != "maxsize":
             continue
         value = keyword.value
-        if isinstance(value, ast.Constant) and isinstance(value.value, int):
+        if isinstance(value, ast.Constant) and isinstance(value.value, (int, float)):
             return value.value <= 0
         if isinstance(value, ast.UnaryOp):
             return True

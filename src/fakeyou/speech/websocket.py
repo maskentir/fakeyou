@@ -116,7 +116,7 @@ class SpeechConnection:
         if self._closed:
             return
         self._start_writer()
-        self._outbox.put_nowait((context, message, True))
+        put_drop_oldest(self._outbox, (context, message, True))
 
     def forget(self, context: SocketContext) -> None:
         self._contexts.pop(context.context_id, None)

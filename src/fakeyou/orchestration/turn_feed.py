@@ -47,8 +47,17 @@ class _Lane:
             self._task = asyncio.create_task(self._run(), name=f"turn-feed-{self._name}")
         if self._drop_oldest:
             put_drop_oldest(self._work, work)
-        else:
+            return
+        try:
             self._work.put_nowait(work)
+        except asyncio.QueueFull as error:
+            record_consumer_fault(
+                self._sink,
+                source="agent",
+                detail=f"turn_feed_{self._name}",
+                error=error,
+            )
+            raise
 
     async def idle(self) -> None:
         await self._work.join()

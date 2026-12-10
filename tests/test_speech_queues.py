@@ -53,3 +53,22 @@ async def test_the_speech_outbox_is_bounded_and_fails_visibly() -> None:
     with pytest.raises(asyncio.QueueFull):
         connection.send(context, {"text": "x"})
     await connection.close()
+
+
+async def test_control_messages_never_raise_on_a_full_outbox() -> None:
+    async def opener() -> SpeechSocket:
+        await asyncio.Event().wait()
+        raise AssertionError("unreachable")
+
+    dialect = SocketDialect(
+        context_of=lambda _message: None,
+        socket_fault=lambda _message: None,
+    )
+    connection = SpeechConnection(opener, dialect)
+    context = FakeContext()
+
+    for _ in range(64):
+        connection.send(context, {"text": "x"})
+    connection.control(context, {"control": "cancel"})
+
+    await connection.close()
