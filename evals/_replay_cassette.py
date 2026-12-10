@@ -367,6 +367,27 @@ def _difference(before: str, after: str) -> str:
     )
 
 
+def _is_reply_exchange(exchange: ModelExchange) -> bool:
+    if exchange.route.endswith(":streamGenerateContent"):
+        return True
+    parts = (exchange.request["body"].get("systemInstruction") or {}).get("parts") or []
+    text = str(parts[0].get("text", "")) if parts else ""
+    return text.startswith("You are a digital twin")
+
+
+def _last_turn_text(request: Mapping[str, Any]) -> str | None:
+    contents = request["body"].get("contents") or []
+    for content in reversed(contents):
+        texts = [
+            part.get("text", "")
+            for part in content.get("parts") or []
+            if isinstance(part, Mapping) and part.get("text")
+        ]
+        if texts:
+            return " ".join(texts)
+    return None
+
+
 @dataclass(slots=True)
 class ReplayLedger:
     exchanges: tuple[ModelExchange, ...]
@@ -470,6 +491,13 @@ class ReplayLedger:
     ) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
         fatal: list[dict[str, object]] = []
         speculative: list[dict[str, object]] = []
+        served_reply_turns = {
+            text
+            for digest, exchanges in self._by_digest.items()
+            if self.served[digest] > 0
+            and _is_reply_exchange(exchanges[0])
+            and (text := _last_turn_text(exchanges[0].request)) is not None
+        }
         for digest, exchanges in self._by_digest.items():
             if self.served[digest] >= len(exchanges):
                 continue
@@ -480,7 +508,10 @@ class ReplayLedger:
                 "unused": len(exchanges) - self.served[digest],
                 "judge_latest": latest,
             }
-            (speculative if heard.only_interim(latest) else fatal).append(left)
+            alternate = _is_reply_exchange(exchanges[0]) and (
+                _last_turn_text(exchanges[0].request) in served_reply_turns
+            )
+            (speculative if heard.only_interim(latest) or alternate else fatal).append(left)
         fatal += [
             {"route": "stt", "clip": clip, "take": take}
             for clip, takes in self.takes.items()

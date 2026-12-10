@@ -769,3 +769,22 @@ def test_a_measured_value_is_volatile_as_a_structured_field_and_nothing_else_is(
 
     assert _text(jittered) == "seen"
     assert isinstance(changed, ReplayMiss)
+
+
+def test_an_unused_reply_is_speculative_when_its_turn_was_served_by_another_route(
+    tmp_path: Path,
+) -> None:
+    stream_route = "/v1beta/models/gemini-3.1-flash-lite:streamGenerateContent"
+    question = "Twin, raise your hand"
+    ledger = _ledger(
+        tmp_path,
+        _exchange(_body(question, system=REPLY), "streamed", route=stream_route),
+        _exchange(_body(question, system=REPLY), "invoked", route=ROUTE),
+    )
+
+    ledger.respond(stream_route, _body(question, system=REPLY))
+    summary: Any = ledger.summary(_heard((), (question,)))
+
+    assert summary["closed"] is True
+    assert summary["unused"] == []
+    assert [item["route"] for item in summary["speculative_unused"]] == [ROUTE]
