@@ -178,7 +178,7 @@ async def revoke_credentials(request: Request, principal: _Owner, accounts: _Acc
     await release_calendar(request, accounts, principal.owner_id)
     await accounts.revoke_credentials(principal.owner_id, _now())
     response = Response(status_code=204)
-    sign_in = cast(Settings, request.app.state.settings).sign_in
+    sign_in = _settings(request).sign_in
     response.delete_cookie(session_cookie_name(sign_in), **cookie_flags(sign_in))
     return response
 

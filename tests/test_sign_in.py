@@ -277,7 +277,6 @@ async def client(settings: Settings) -> AsyncIterator[tuple[httpx2.AsyncClient, 
 
 async def test_the_callback_sets_a_session_cookie_for_the_origin_scheme(
     client: tuple[httpx2.AsyncClient, MemoryAccounts],
-    settings: Settings,
 ) -> None:
     http, _accounts = client
 
@@ -286,7 +285,7 @@ async def test_the_callback_sets_a_session_cookie_for_the_origin_scheme(
     assert response.status_code == 303
     assert response.headers["location"] == WEB_ORIGIN
     cookie = response.headers.get_list("set-cookie")[0]
-    assert cookie.startswith(f"{session_cookie_name(settings.sign_in)}=fys_")
+    assert cookie.startswith("fakeyou_session=fys_")
     for attribute in ("HttpOnly", "SameSite=lax", "Max-Age=1209600", "Path=/"):
         assert attribute in cookie
     assert "Secure" not in cookie
@@ -453,6 +452,7 @@ async def test_start_redirects_to_google_with_state_nonce_and_pkce(settings: Set
     assert cookie.startswith(f"{SIGN_IN_COOKIE}=")
     for attribute in ("path=/v1/auth/google", "httponly", "samesite=lax"):
         assert attribute in cookie.lower()
+    assert "secure" not in cookie.lower()
 
 
 def _id_token(issued_nonce: str, **overrides: object) -> str:
@@ -519,9 +519,7 @@ async def test_a_genuine_google_id_token_signs_in(
     response = await _google_round_trip(settings, monkeypatch)
 
     assert response.status_code == 303
-    assert response.headers["set-cookie"].startswith(
-        f"{session_cookie_name(settings.sign_in)}=fys_"
-    )
+    assert response.headers["set-cookie"].startswith("fakeyou_session=fys_")
 
 
 @pytest.mark.usefixtures("google_metadata")

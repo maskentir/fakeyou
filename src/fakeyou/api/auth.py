@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
 
 def session_cookie_name(sign_in: SignInSettings) -> str:
-    if sign_in.web_origin.startswith("https://"):
+    if sign_in.secure_cookies:
         return "__Host-fakeyou_session"
     return "fakeyou_session"
 
@@ -24,7 +24,7 @@ def session_cookie_name(sign_in: SignInSettings) -> str:
 def cookie_flags(sign_in: SignInSettings) -> dict[str, Any]:
     return {
         "httponly": True,
-        "secure": sign_in.web_origin.startswith("https://"),
+        "secure": sign_in.secure_cookies,
         "samesite": "lax",
     }
 
