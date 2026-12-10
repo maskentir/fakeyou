@@ -8,7 +8,7 @@ from typing import Any, Protocol, override, runtime_checkable
 from uuid import UUID
 
 from langchain_core.callbacks import AsyncCallbackHandler, BaseCallbackManager
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
+from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.outputs import LLMResult
 from langchain_core.runnables import Runnable, RunnableConfig
 
@@ -50,7 +50,7 @@ from fakeyou.foundation.clock import monotonic
 from fakeyou.foundation.participation import PROACTIVE_LEVELS, ParticipationLevel
 from fakeyou.foundation.protocols import SupportsAclose
 from fakeyou.foundation.sentences import split_sentences
-from fakeyou.foundation.transcript import TranscriptEvent, spoken_part
+from fakeyou.foundation.transcript import TranscriptEvent
 from fakeyou.observability.faults import ConsumerSink, capture_error, guard_consumer
 from fakeyou.observability.journal import Journal, JournalTiming
 from fakeyou.observability.provider_faults import ProviderFault, classify_exception
@@ -737,13 +737,6 @@ class RecallFeed(Protocol):
     async def idle(self) -> None: ...
 
 
-def _same_spoken_turn(left: BaseMessage, right: BaseMessage) -> bool:
-    if not isinstance(left, HumanMessage) or not isinstance(right, HumanMessage):
-        return False
-    left_text = spoken_part(left.text)
-    return bool(left_text) and left_text == spoken_part(right.text)
-
-
 @dataclass(frozen=True, slots=True)
 class MeetingResponder:
     agent: MeetingAgent
@@ -790,10 +783,7 @@ class MeetingResponder:
             exclude={event.id for event in events},
             max_tokens=self.history_max_tokens,
         )
-        request = request_messages(events)
-        if earlier and request and _same_spoken_turn(earlier[-1], request[0]):
-            earlier = earlier[:-1]
-        return [*earlier, *request]
+        return [*earlier, *request_messages(events)]
 
     def on_intent(self, intent: ReplyIntent) -> str | None:
         control = self.control
