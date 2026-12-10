@@ -12,6 +12,7 @@ from fakeyou.db.accounts import (
     ApiToken,
     CalendarConnection,
     NewAccount,
+    OAuthStateRecord,
     Twin,
     UsageKind,
     fresh_secret,
@@ -29,6 +30,7 @@ class MemoryAccounts:
         self._tokens: dict[str, tuple[ApiToken, str]] = {}
         self._sessions: dict[str, tuple[str, datetime, datetime | None]] = {}
         self._invites: dict[str, tuple[str, datetime]] = {}
+        self._oauth_states: dict[str, OAuthStateRecord] = {}
         self.usage: dict[tuple[str, date, str], int] = {}
         self.calendars: dict[str, CalendarConnection] = {}
         self.sessions: MemorySessionStatus | None = None
@@ -218,6 +220,26 @@ class MemoryAccounts:
         if session is None or session[2] is not None or session[1] <= at:
             return None
         return self._accounts.get(session[0])
+
+    async def store_oauth_state(
+        self, state: str, data: dict[str, Any], invite: str | None, at: datetime
+    ) -> None:
+        self._oauth_states = {
+            key: record
+            for key, record in self._oauth_states.items()
+            if at - record.created_at <= timedelta(days=1)
+        }
+        self._oauth_states[state] = OAuthStateRecord(
+            state=state, data=data, invite=invite, created_at=at
+        )
+
+    async def pop_oauth_state(
+        self, state: str, at: datetime, max_age: timedelta
+    ) -> OAuthStateRecord | None:
+        record = self._oauth_states.pop(state, None)
+        if record is None or at - record.created_at > max_age:
+            return None
+        return record
 
     async def revoke_session(self, secret: str, at: datetime) -> None:
         digest = secret_digest(secret)

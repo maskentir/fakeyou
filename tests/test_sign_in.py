@@ -1,7 +1,7 @@
 import time
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
-from typing import Any, override
+from typing import Any, cast, override
 from urllib.parse import parse_qs, urlsplit
 
 import httpx2
@@ -25,7 +25,7 @@ from fakeyou.api.sign_in import (
 )
 from fakeyou.catalog.errors import ErrorCode, FakeYouError
 from fakeyou.config.settings import Settings, SignInSettings
-from fakeyou.db.accounts import Account, NewAccount
+from fakeyou.db.accounts import Account, AccountStore, NewAccount, OAuthStateRecord
 from tests._account_fakes import SEEDED_AT, MemoryAccounts
 from tests._error_support import message_pattern
 
@@ -510,6 +510,79 @@ async def _google_round_trip_into(
             f"/v1/auth/google/callback?code=granted&state={query['state'][0]}",
             headers={"Cookie": sign_in_cookie},
         )
+
+
+@pytest.mark.usefixtures("google_metadata")
+async def test_a_cookieless_callback_signs_in_from_the_server_side_state(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    accounts = MemoryAccounts()
+    app = create_app(_google_settings(settings))
+    app.state.accounts = cast(AccountStore, accounts)
+    app.dependency_overrides[account_store] = lambda: accounts
+
+    async def token_endpoint(_app: StarletteOAuth2App, **_params: object) -> dict[str, str]:
+        return {"access_token": "access", "token_type": "Bearer", "id_token": id_token}
+
+    monkeypatch.setattr(StarletteOAuth2App, "fetch_access_token", token_endpoint)
+    async with httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=app), base_url="https://testserver"
+    ) as http:
+        started = await http.get("/v1/auth/google/start")
+        query = parse_qs(urlsplit(started.headers["location"]).query)
+        id_token = _id_token(query["nonce"][0])
+        callback_url = f"/v1/auth/google/callback?code=granted&state={query['state'][0]}"
+        http.cookies.clear()
+
+        signed_in = await http.get(callback_url)
+        http.cookies.clear()
+        replayed = await http.get(callback_url)
+
+    assert signed_in.status_code == 303
+    assert signed_in.headers["location"] == WEB_ORIGIN
+    assert "fakeyou_session=" in signed_in.headers["set-cookie"]
+    assert replayed.status_code == 303
+    assert replayed.headers["location"] == f"{WEB_ORIGIN}/?auth_error=auth.google_failed"
+
+
+class _BrokenStore(MemoryAccounts):
+    @override
+    async def store_oauth_state(
+        self, _state: str, _data: dict[str, Any], _invite: str | None, _at: datetime
+    ) -> None:
+        raise FakeYouError(ErrorCode.DATABASE_UNREACHABLE)
+
+    @override
+    async def pop_oauth_state(
+        self, _state: str, _at: datetime, _max_age: timedelta
+    ) -> OAuthStateRecord | None:
+        raise FakeYouError(ErrorCode.DATABASE_UNREACHABLE)
+
+
+@pytest.mark.usefixtures("google_metadata")
+async def test_start_survives_a_broken_oauth_state_store(settings: Settings) -> None:
+    accounts = _BrokenStore()
+    app = create_app(_google_settings(settings))
+    app.state.accounts = cast(AccountStore, accounts)
+    app.dependency_overrides[account_store] = lambda: accounts
+
+    async with httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=app), base_url="https://testserver"
+    ) as http:
+        response = await http.get("/v1/auth/google/start")
+
+    assert response.status_code == 302
+    assert response.headers["location"].startswith("https://accounts.google.com/")
+
+
+@pytest.mark.usefixtures("google_metadata")
+async def test_a_cookie_callback_survives_a_broken_oauth_state_store(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    response = await _google_round_trip_into(_BrokenStore(), settings, monkeypatch)
+
+    assert response.status_code == 303
+    assert response.headers["location"] == WEB_ORIGIN
 
 
 @pytest.mark.usefixtures("google_metadata")
