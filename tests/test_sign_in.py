@@ -561,9 +561,7 @@ class _BrokenStore(MemoryAccounts):
 
 
 @pytest.mark.usefixtures("google_metadata")
-async def test_start_survives_a_broken_oauth_state_store(
-    settings: Settings, monkeypatch: pytest.MonkeyPatch
-) -> None:
+async def test_start_survives_a_broken_oauth_state_store(settings: Settings) -> None:
     accounts = _BrokenStore()
     app = create_app(_google_settings(settings))
     app.state.accounts = cast(AccountStore, accounts)
