@@ -1,38 +1,9 @@
+import json
+
+from fakeyou.foundation.resources import read_package_text
+
 INCOMPLETE_TAIL_WORDS = frozenset(
-    {
-        "a",
-        "an",
-        "the",
-        "and",
-        "or",
-        "but",
-        "to",
-        "of",
-        "in",
-        "on",
-        "at",
-        "for",
-        "with",
-        "is",
-        "are",
-        "was",
-        "were",
-        "does",
-        "do",
-        "did",
-        "yang",
-        "dan",
-        "atau",
-        "tetapi",
-        "di",
-        "ke",
-        "dari",
-        "untuk",
-        "dengan",
-        "adalah",
-        "ini",
-        "itu",
-    }
+    json.loads(read_package_text("transcription", "eot_tails.json"))["incomplete_tail_words"]
 )
 
 EAGER_PAUSE_SECONDS = 0.35

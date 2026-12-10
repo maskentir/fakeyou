@@ -507,9 +507,7 @@ async def test_flux_turn_info_maps_to_interim_eager_and_final() -> None:
         "Rani Twin, when does the beta launch?",
     ]
     assert [update.eager_end for update in harness.interims] == [False, False, True]
-    assert [update.text for update in harness.finals] == [
-        "Rani Twin, when does the beta launch?"
-    ]
+    assert [update.text for update in harness.finals] == ["Rani Twin, when does the beta launch?"]
     assert harness.finals[0].final is True
 
 
