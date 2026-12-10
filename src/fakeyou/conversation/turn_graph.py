@@ -534,19 +534,36 @@ def route_after_participation(state: TurnGraphState) -> TurnRoute:
     return "end"
 
 
-def _prefetch_judgement(state: TurnGraphState, runtime: TurnContext) -> None:
+def _prefetch_judgement(state: TurnGraphState, runtime: TurnContext) -> JudgeWindow | None:
     judging = runtime.judging
     text = state["transcript_text"]
     if judging is None or state.get("pending", False) or not text.strip():
-        return
+        return None
     if state.get("voice_active", False) and not runtime.speaker.is_speaking:
-        return
+        return None
     window = state.get("judge_window")
     if window is None:
         window = judging.windows.for_interim(
             text, twin_speaking=runtime.speaker.is_speaking, purpose="interim", history_seq=None
         )
     judging.cache.prefetch(window)
+    return window
+
+
+def _interim_event(state: TurnGraphState, window: JudgeWindow) -> TranscriptEvent:
+    event = state.get("transcript_event")
+    if event is not None:
+        return event
+    turn = state["event"]
+    return TranscriptEvent(
+        id=turn.event_id,
+        timestamp=datetime.fromtimestamp(turn.at, UTC).isoformat(),
+        source="meeting_audio",
+        text=turn.payload,
+        finalized=False,
+        participant_id=window.latest.speaker,
+        speaker_evidence_id=None,
+    )
 
 
 _NO_THRESHOLDS = JudgeThresholds(reply=1.0, clarify=1.0)
@@ -1177,17 +1194,25 @@ def _history_size(runtime: TurnContext) -> int:
 SPECULATIVE_READING = Reading("speak", "speculative")
 
 
-def _start_draft(runtime: TurnContext, event: TranscriptEvent, window: JudgeWindow) -> None:
+def _start_draft(
+    runtime: TurnContext, event: TranscriptEvent, window: JudgeWindow, *, interim: bool = False
+) -> None:
     drafts = runtime.drafts
     if (
         drafts is None
-        or not window.names_twin
         or window.twin_speaking
         or runtime.shadow
         or not _streams_replies(runtime)
+        or not (window.names_twin or interim)
+        or (not interim and drafts.has_interim(event.participant_id))
     ):
         return
-    drafts.start(event.id, partial(_open_draft, runtime, event))
+    drafts.start(
+        event.id,
+        partial(_open_draft, runtime, event),
+        interim=interim,
+        participant_id=event.participant_id,
+    )
 
 
 async def _open_draft(runtime: TurnContext, event: TranscriptEvent) -> DraftRequest | None:
@@ -1209,7 +1234,7 @@ async def _open_draft(runtime: TurnContext, event: TranscriptEvent) -> DraftRequ
     return DraftRequest(key, request_id, chunks(), effects, tool)
 
 
-def _take_draft(
+async def _take_draft(
     runtime: TurnContext,
     batch: tuple[TranscriptEvent, ...],
     reply_event: TranscriptEvent,
@@ -1218,6 +1243,7 @@ def _take_draft(
     drafts = runtime.drafts
     if drafts is None:
         return None
+    await drafts.await_opening()
     draft = drafts.take(DraftKey.of(batch, reply_event, history=_history_size(runtime)))
     if draft is not None:
         draft.accept(on_tool_start)
@@ -1229,7 +1255,11 @@ def _drop_draft(
 ) -> None:
     drafts = runtime.drafts
     if drafts is not None:
-        drafts.drop([event.id for event in events], reason)
+        drafts.drop(
+            [event.id for event in events],
+            reason,
+            participant_ids=[event.participant_id for event in events],
+        )
 
 
 @dataclass(slots=True)
@@ -1260,7 +1290,7 @@ async def _speak_reply(
         state=cue_state,
         source=final.source,
     )
-    draft = _take_draft(runtime, batch, reply_event, hook) if streamed else None
+    draft = await _take_draft(runtime, batch, reply_event, hook) if streamed else None
     opener = (
         _start_opener(runtime, cue_turn, gate)
         if reply_event.evidence_needs and draft is None
@@ -1716,7 +1746,13 @@ async def record_turn_failure(state: TurnGraphState, context: TurnContext) -> No
 @dataclass(frozen=True, slots=True)
 class _TurnNodes:
     async def refresh(self, state: TurnGraphState, context: TurnContext) -> None:
-        _prefetch_judgement(state, context)
+        window = _prefetch_judgement(state, context)
+        if window is None or context.judging is None:
+            return
+        judgement = context.judging.cache.completed(window)
+        if judgement is None or judgement.action != "reply" or judgement.addressee != "twin":
+            return
+        _start_draft(context, _interim_event(state, window), window, interim=True)
 
     async def decide(
         self, state: TurnGraphState, context: TurnContext

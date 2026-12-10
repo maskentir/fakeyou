@@ -6,7 +6,7 @@ from functools import partial
 from typing import Literal
 
 from fakeyou.conversation.reply_planner import IntentHandler, ReplyIntent, SpokenChunk
-from fakeyou.foundation.transcript import TranscriptEvent
+from fakeyou.foundation.transcript import SYSTEM_NOTE_OPENING, TranscriptEvent, spoken_part
 from fakeyou.observability.faults import capture_error
 from fakeyou.observability.journal import JournalSink
 
@@ -21,6 +21,7 @@ class DraftKey:
     evidence_needs: tuple[str, ...]
     owner_claim: bool
     history: int
+    participant_id: str = ""
 
     @classmethod
     def of(
@@ -32,6 +33,7 @@ class DraftKey:
             tuple(reply_event.evidence_needs),
             reply_event.owner_claim,
             history,
+            reply_event.participant_id,
         )
 
 
@@ -50,7 +52,36 @@ def _mismatch_fields(drafted: DraftKey, final: DraftKey) -> str:
     return ",".join(fields)
 
 
+def _bridge_equal(drafted: DraftKey, final: DraftKey) -> bool:
+    return (
+        _bridge_request_equal(drafted.request, final.request)
+        and drafted.evidence_needs == final.evidence_needs
+        and drafted.owner_claim == final.owner_claim
+        and drafted.history == final.history
+    )
+
+
+def _bridge_request_equal(drafted: str, final: str) -> bool:
+    if drafted == final:
+        return True
+    if spoken_part(drafted) != spoken_part(final):
+        return False
+    return _language_notes_only(drafted) and _language_notes_only(final)
+
+
+def _language_notes_only(text: str) -> bool:
+    suffix = text[len(spoken_part(text)) :]
+    if not suffix:
+        return True
+    inner = suffix.removeprefix("\n" + SYSTEM_NOTE_OPENING).removesuffix("]")
+    fragments = [fragment.strip() for fragment in inner.split(". ") if fragment.strip()]
+    return bool(fragments) and all(
+        fragment.startswith("The participant spoke ") for fragment in fragments
+    )
+
+
 ANSWERED_LIVE: frozenset[ReplyIntent] = frozenset({"repeat"})
+OPENER_WAIT_SECONDS = 0.5
 
 
 class HeldEffects:
@@ -189,6 +220,8 @@ class _Slot:
     opening: asyncio.Task[DraftRequest | None]
     draft: ReplyDraft | None = None
     retired: bool = False
+    interim: bool = False
+    participant_id: str = ""
 
 
 class ReplyDrafts:
@@ -197,14 +230,31 @@ class ReplyDrafts:
         self._slot: _Slot | None = None
         self._cancelling: set[asyncio.Task[None]] = set()
 
-    def start(self, transcript_id: str, opener: DraftOpener) -> None:
+    def start(
+        self,
+        transcript_id: str,
+        opener: DraftOpener,
+        *,
+        interim: bool = False,
+        participant_id: str = "",
+    ) -> None:
         self._retire("superseded")
-        slot = _Slot(transcript_id, asyncio.ensure_future(opener()))
+        slot = _Slot(
+            transcript_id,
+            asyncio.ensure_future(opener()),
+            interim=interim,
+            participant_id=participant_id,
+        )
         slot.opening.add_done_callback(partial(self._opened, slot))
         self._slot = slot
 
     def _opened(self, slot: _Slot, task: asyncio.Task[DraftRequest | None]) -> None:
-        if slot.retired or task.cancelled() or task.exception() is not None:
+        if (
+            slot.retired
+            or slot.draft is not None
+            or task.cancelled()
+            or task.exception() is not None
+        ):
             return
         request = task.result()
         if request is None:
@@ -218,9 +268,29 @@ class ReplyDrafts:
             evidence_needs=list(request.key.evidence_needs),
         )
 
+    async def await_opening(self) -> None:
+        slot = self._slot
+        if slot is None or slot.draft is not None:
+            return
+        if not slot.opening.done():
+            try:
+                await asyncio.wait_for(asyncio.shield(slot.opening), timeout=OPENER_WAIT_SECONDS)
+            except TimeoutError:
+                return
+        if slot.draft is None and not slot.opening.cancelled():
+            if slot.opening.exception() is None:
+                self._opened(slot, slot.opening)
+
     def take(self, key: DraftKey) -> ReplyDraft | None:
         slot = self._slot
-        if slot is None or slot.transcript_id not in key.transcript_ids:
+        if slot is None:
+            return None
+        bridged = (
+            slot.interim
+            and slot.participant_id == key.participant_id
+            and slot.transcript_id not in key.transcript_ids
+        )
+        if slot.transcript_id not in key.transcript_ids and not bridged:
             return None
         self._slot = None
         slot.retired = True
@@ -228,9 +298,12 @@ class ReplyDrafts:
         if draft is None:
             self._dispose(slot, "not_ready")
             return None
-        if draft.key != key:
+        if draft.key != key and not (bridged and _bridge_equal(draft.key, key)):
             self._dispose(slot, "key_mismatch", mismatch=_mismatch_fields(draft.key, key))
             return None
+        accepted: dict[str, object] = {}
+        if bridged and draft.key != key:
+            accepted["interim"] = True
         self._journal.record(
             "reply_draft_accepted",
             source="agent",
@@ -238,12 +311,25 @@ class ReplyDrafts:
             request_id=draft.request_id,
             buffered=draft.buffered,
             head_start_ms=round(draft.age_ms, 1),
+            **accepted,
         )
         return draft
 
-    def drop(self, transcript_ids: Collection[str], reason: DropReason) -> None:
+    def has_interim(self, participant_id: str) -> bool:
         slot = self._slot
-        if slot is not None and slot.transcript_id in transcript_ids:
+        return slot is not None and slot.interim and slot.participant_id == participant_id
+
+    def drop(
+        self,
+        transcript_ids: Collection[str],
+        reason: DropReason,
+        participant_ids: Collection[str] = (),
+    ) -> None:
+        slot = self._slot
+        if slot is not None and (
+            slot.transcript_id in transcript_ids
+            or (slot.interim and slot.participant_id in participant_ids)
+        ):
             self._retire(reason)
 
     async def close(self) -> None:

@@ -337,3 +337,94 @@ async def test_a_multi_field_mismatch_is_named_in_field_order() -> None:
 
     dropped = [fields for name, fields in journal.rows if name == "reply_draft_dropped"]
     assert dropped[0]["mismatch"] == "request,evidence_needs,owner_claim,history"
+
+
+async def test_an_interim_draft_is_adopted_for_a_matching_final_participant() -> None:
+    journal = Journal()
+    drafts = ReplyDrafts(journal)
+    interim_key = DraftKey(
+        ("e-interim",),
+        "twin, are you there?",
+        (),
+        owner_claim=False,
+        history=3,
+        participant_id="Ana",
+    )
+
+    async def opener() -> DraftRequest:
+        return request(Model("Yes, I am here."), key=interim_key)
+
+    drafts.start("e-interim", opener, interim=True, participant_id="Ana")
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    final_key = DraftKey(
+        ("e1",), "twin, are you there?", (), owner_claim=False, history=3, participant_id="Ana"
+    )
+
+    draft = drafts.take(final_key)
+
+    assert draft is not None
+    accepted = [fields for name, fields in journal.rows if name == "reply_draft_accepted"]
+    assert accepted[0].get("interim") is True
+    await drafts.close()
+
+
+async def test_an_interim_draft_for_another_participant_is_never_taken() -> None:
+    journal = Journal()
+    drafts = ReplyDrafts(journal)
+    interim_key = DraftKey(
+        ("e-interim",),
+        "twin, are you there?",
+        (),
+        owner_claim=False,
+        history=3,
+        participant_id="Ana",
+    )
+
+    async def opener() -> DraftRequest:
+        return request(Model("Yes, I am here."), key=interim_key)
+
+    drafts.start("e-interim", opener, interim=True, participant_id="Ana")
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    other = DraftKey(
+        ("e1",),
+        "twin, are you there?",
+        (),
+        owner_claim=False,
+        history=3,
+        participant_id="Budi",
+    )
+
+    assert drafts.take(other) is None
+    assert [name for name, _ in journal.rows] == ["reply_draft_started"]
+    await drafts.close()
+
+
+async def test_an_interim_draft_with_different_evidence_needs_is_dropped() -> None:
+    journal = Journal()
+    drafts = ReplyDrafts(journal)
+    interim_key = DraftKey(
+        ("e-interim",),
+        "twin, are you there?",
+        ("memory",),
+        owner_claim=False,
+        history=3,
+        participant_id="Ana",
+    )
+
+    async def opener() -> DraftRequest:
+        return request(Model("Yes, I am here."), key=interim_key)
+
+    drafts.start("e-interim", opener, interim=True, participant_id="Ana")
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    final_key = DraftKey(
+        ("e1",), "twin, are you there?", (), owner_claim=False, history=3, participant_id="Ana"
+    )
+
+    assert drafts.take(final_key) is None
+    await drafts.close()
+
+    dropped = [fields for name, fields in journal.rows if name == "reply_draft_dropped"]
+    assert dropped[0]["mismatch"] == "transcript_ids,evidence_needs"
