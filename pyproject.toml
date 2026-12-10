@@ -169,6 +169,7 @@ raises-require-match-for = [
 "evals/test_publication_measurement_eval.py" = ["PLR0913"]
 # Recorded-transcript judge comparison: a failed call is recorded per model, not raised.
 "evals/_recorded_judge.py" = ["BLE001"]
+"evals/_eot_measurement.py" = ["T201"]
 # README artwork generator: SVG path data and markup stay on one line each.
 "docs/readme/generate.py" = ["E501"]
 
