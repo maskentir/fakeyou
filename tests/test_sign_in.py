@@ -12,7 +12,6 @@ from fastapi import Request, Response
 from joserfc import jwt
 from joserfc.jwk import KeySet, RSAKey
 from pydantic import SecretStr, ValidationError
-from sqlalchemy.exc import ProgrammingError
 
 from fakeyou.api.app import ApiDeps, create_app
 from fakeyou.api.auth import account_store, session_cookie_name
@@ -551,13 +550,13 @@ class _BrokenStore(MemoryAccounts):
     async def store_oauth_state(
         self, _state: str, _data: dict[str, Any], _invite: str | None, _at: datetime
     ) -> None:
-        raise ProgrammingError("INSERT INTO oauth_states", {}, Exception("no such table"))
+        raise FakeYouError(ErrorCode.DATABASE_UNREACHABLE)
 
     @override
     async def pop_oauth_state(
         self, _state: str, _at: datetime, _max_age: timedelta
     ) -> OAuthStateRecord | None:
-        raise ProgrammingError("DELETE FROM oauth_states", {}, Exception("no such table"))
+        raise FakeYouError(ErrorCode.DATABASE_UNREACHABLE)
 
 
 @pytest.mark.usefixtures("google_metadata")

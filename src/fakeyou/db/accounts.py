@@ -13,7 +13,7 @@ from typing import Any, Literal, Protocol, cast, get_args
 from sqlalchemy import delete, exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import RowMapping
-from sqlalchemy.exc import DisconnectionError, IntegrityError, OperationalError
+from sqlalchemy.exc import DisconnectionError, IntegrityError, OperationalError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from sqlalchemy.orm import aliased
 
@@ -725,10 +725,13 @@ class AccountStore:
             },
         )
         purge = delete(oauth_states).where(oauth_states.c.created_at < at - timedelta(days=1))
-        with _reachable():
-            async with self._engine.begin() as connection:
-                await connection.execute(purge)
-                await connection.execute(statement)
+        try:
+            with _reachable():
+                async with self._engine.begin() as connection:
+                    await connection.execute(purge)
+                    await connection.execute(statement)
+        except SQLAlchemyError as error:
+            raise FakeYouError(ErrorCode.DATABASE_UNREACHABLE) from error
 
     async def pop_oauth_state(
         self, state: str, at: datetime, max_age: timedelta
@@ -738,9 +741,12 @@ class AccountStore:
             .where(oauth_states.c.state == state)
             .returning(oauth_states.c.data, oauth_states.c.invite, oauth_states.c.created_at)
         )
-        with _reachable():
-            async with self._engine.begin() as connection:
-                row = (await connection.execute(delete_statement)).mappings().first()
+        try:
+            with _reachable():
+                async with self._engine.begin() as connection:
+                    row = (await connection.execute(delete_statement)).mappings().first()
+        except SQLAlchemyError as error:
+            raise FakeYouError(ErrorCode.DATABASE_UNREACHABLE) from error
         if row is None:
             return None
         created_at = row["created_at"]

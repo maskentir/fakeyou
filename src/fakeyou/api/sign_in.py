@@ -12,7 +12,6 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from joserfc.errors import JoseError
 from pydantic import BaseModel, ConfigDict, SecretStr, ValidationError
-from sqlalchemy.exc import SQLAlchemyError
 
 from fakeyou.api.auth import (
     account_store,
@@ -276,8 +275,8 @@ async def _store_oauth_state(request: Request, response: Response, invite: str |
         return
     try:
         await accounts.store_oauth_state(state, entry["data"], invite, datetime.now(UTC))
-    except (FakeYouError, SQLAlchemyError) as error:
-        logger.warning("OAuth state could not be stored: %s", type(error).__name__)
+    except FakeYouError as error:
+        logger.warning("OAuth state could not be stored: %s", error.code.value)
 
 
 @router.get("/google/callback")
@@ -303,8 +302,8 @@ async def _pop_oauth_state(request: Request, accounts: AccountRepository) -> str
         record = await accounts.pop_oauth_state(
             state, datetime.now(UTC), timedelta(seconds=SIGN_IN_SECONDS)
         )
-    except (FakeYouError, SQLAlchemyError) as error:
-        logger.warning("OAuth state could not be loaded: %s", type(error).__name__)
+    except FakeYouError as error:
+        logger.warning("OAuth state could not be loaded: %s", error.code.value)
         return request.cookies.get(INVITE_COOKIE)
     if record is None:
         return request.cookies.get(INVITE_COOKIE)
