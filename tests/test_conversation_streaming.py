@@ -3,6 +3,7 @@ import json
 import time
 import uuid
 from collections.abc import AsyncIterator, Iterable
+from datetime import UTC, datetime
 from typing import Any, cast, override
 
 import httpx
@@ -37,6 +38,7 @@ from fakeyou.conversation.meeting_turns import (
 )
 from fakeyou.conversation.reply_planner import SpeechGate
 from fakeyou.observability.diagnostics import Diagnostics
+from fakeyou.persistence.record import TranscriptEntry
 from fakeyou.session.speech import BookEntry, FactBook
 from tests._audio_fakes import FakeReplyAudio
 from tests._conversation_fakes import (
@@ -1034,3 +1036,31 @@ async def test_a_claim_cut_off_by_the_cap_keeps_the_sentences_that_fit() -> None
 
     assert spoken == ["The beta launches on 14 October.", "The demo is on Friday the 9th."]
     assert fitting == ["The beta launches on 14 October.", "The demo is on Friday the 9th."]
+
+
+def test_messages_drop_a_history_turn_that_repeats_the_request() -> None:
+    interim = TranscriptEntry(
+        at=datetime(2026, 12, 10, 9, tzinfo=UTC),
+        seq=1,
+        id="line-1",
+        spoken_at="2026-12-10T09:00:00+00:00",
+        source="meeting_audio",
+        text="twin, are you there?",
+        participant_id="speaker-a",
+        speaker_evidence_id=None,
+    )
+
+    class History:
+        def entries(self) -> tuple[TranscriptEntry, ...]:
+            return (interim,)
+
+    responder = MeetingResponder(cast(AgentT, ScriptedAgent([])), History())
+    request_event = event("e9", "twin, are you there?", participant_id="speaker-a")
+
+    deduplicated = responder.messages([request_event])
+    distinct = responder.messages(
+        [event("e9", "twin, something else entirely?", participant_id="speaker-a")]
+    )
+
+    assert len(deduplicated) == 1
+    assert len(distinct) == 2
