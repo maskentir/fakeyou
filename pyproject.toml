@@ -151,6 +151,7 @@ raises-require-match-for = [
 [tool.ruff.lint.per-file-ignores]
 "src/fakeyou/cli/output.py" = ["T201"]
 # H4e: broad catches live only in the observability containers by design.
+"src/fakeyou/conversation/reply_draft.py" = ["BLE001"]
 "src/fakeyou/observability/cleanup.py" = ["BLE001"]
 "src/fakeyou/observability/faults.py" = ["BLE001"]
 "src/fakeyou/observability/journal.py" = ["T201", "BLE001"]

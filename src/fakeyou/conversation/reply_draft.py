@@ -342,7 +342,13 @@ class ReplyDrafts:
         if bridged and draft.key != key:
             accepted["interim"] = True
             if spoken_part(draft.key.request) != spoken_part(key.request):
-                if revalidate is None or not revalidate(draft):
+                validated = False
+                if revalidate is not None:
+                    try:
+                        validated = revalidate(draft)
+                    except Exception:
+                        validated = False
+                if not validated:
                     self._dispose(slot, "revalidation_failed")
                     return None
                 accepted["prefix_revalidated"] = True
