@@ -250,9 +250,14 @@ async def test_a_louder_playback_scales_the_audio() -> None:
 
 
 async def test_clipper_backpressures_the_synth_source_at_the_bound() -> None:
-    from types import SimpleNamespace
 
-    from fakeyou.audio.playback import SYNTH_CHUNK_BOUND, _PreparedSpeech, _Voicing
+    from fakeyou.audio.playback import (
+        SYNTH_CHUNK_BOUND,
+        Utterance,
+        _Line,
+        _PreparedSpeech,
+        _Voicing,
+    )
 
     yielded = 0
 
@@ -262,10 +267,8 @@ async def test_clipper_backpressures_the_synth_source_at_the_bound() -> None:
             yielded += 1
             yield b"chunk"
 
-    line = SimpleNamespace(
-        text="hello", utterance=SimpleNamespace(transcript_id="t1"), language="en"
-    )
-    clipper = _PreparedSpeech(source(), line, None, _Voicing())  # type: ignore[arg-type]
+    line = _Line(text="hello", utterance=Utterance(transcript_id="t1"), language="en")
+    clipper = _PreparedSpeech(source(), line, None, _Voicing())
     await asyncio.sleep(0.2)
 
     assert yielded <= SYNTH_CHUNK_BOUND + 1
