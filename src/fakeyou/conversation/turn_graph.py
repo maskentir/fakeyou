@@ -22,6 +22,7 @@ from fakeyou.conversation.participation_graph import (
 )
 from fakeyou.conversation.participation_runtime import (
     _admit_final,
+    _final_of,
     _participate,
     _prefetch_judgement,
     ingest_turn,
@@ -162,6 +163,7 @@ __all__ = [
     "recover_turn",
     "ingest_turn",
     "record_turn_failure",
+    "_final_of",
 ]
 
 
