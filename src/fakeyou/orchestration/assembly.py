@@ -618,6 +618,7 @@ class _ConversationBuilder:
                 sentence_streaming=conversation_settings.sentence_streaming,
                 speculative_replies=conversation_settings.speculative_replies,
                 speculative_interim_replies=conversation_settings.speculative_interim_replies,
+                fast_path_admission=conversation_settings.fast_path_admission,
             ),
             diagnostics=Diagnostics(
                 faults=self._diagnostics.faults, journal=self._diagnostics.journal

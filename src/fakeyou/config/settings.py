@@ -409,6 +409,7 @@ class ConversationSettings(Section):
     sentence_streaming: bool = True
     speculative_replies: bool = True
     speculative_interim_replies: bool = True
+    fast_path_admission: bool = False
     thinking_cue_enabled: bool = True
     thinking_cue_after_seconds: float = Field(default=2.0, ge=0.0, le=10.0)
     participant_evidence_max_bytes: int = Field(default=8388608, gt=0)

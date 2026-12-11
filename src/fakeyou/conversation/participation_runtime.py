@@ -13,6 +13,7 @@ from fakeyou.conversation.participation_graph import (
     DecisionSource,
     ParticipationRuntime,
     ParticipationState,
+    ParticipationVerdict,
     participate,
 )
 from fakeyou.conversation.speech_assembly import (
@@ -67,41 +68,67 @@ async def _participate(
         _start_draft(runtime, event, window)
     admitted = False
     try:
-        result = await participate(
-            ParticipationState(
-                window=window,
-                context=state["context"],
-                transcript_id=state["event"].event_id,
-                last_participation=None,
-                decision_source=None,
-            ),
-            ParticipationRuntime(
-                journal=runtime.journal,
-                thresholds=judging.thresholds if judging is not None else _NO_THRESHOLDS,
-                cache=judging.cache if judging is not None else None,
-                twin_busy=_busy(runtime) or (judging is not None and runtime.speaker.is_speaking),
-                authority_level=str(getattr(runtime, "participation_level", "addressed")),
-            ),
-        )
-        decision = result["last_participation"]
-        if window is not None:
-            verdict = fast_path_speak(
+        fast = (
+            window is not None
+            and bool(getattr(runtime, "fast_path_admission", False))
+            and not _busy(runtime)
+            and fast_path_speak(
                 window.latest.text,
                 names_twin=window.names_twin,
                 twin_speaking=window.twin_speaking,
             )
-            judge_speak = (
-                isinstance(decision, ParticipationDecision)
-                and decision.decision in _ADMITTED
-                and decision.addressee == "twin"
+        )
+        result: ParticipationVerdict
+        decision: ParticipationDecision | DecisionSource | None
+        if fast:
+            decision = ParticipationDecision(
+                decision="speak", confidence=1.0, reason_code="fast_path", addressee="twin"
             )
+            result = {"last_participation": decision, "decision_source": "fast_path"}
             runtime.journal.record(
                 "fast_path_decided",
                 source="agent",
-                fast_speak=verdict,
-                judge_speak=judge_speak,
-                agree=verdict == judge_speak,
+                fast_speak=True,
+                judge_speak=None,
+                agree=None,
             )
+        else:
+            result = await participate(
+                ParticipationState(
+                    window=window,
+                    context=state["context"],
+                    transcript_id=state["event"].event_id,
+                    last_participation=None,
+                    decision_source=None,
+                ),
+                ParticipationRuntime(
+                    journal=runtime.journal,
+                    thresholds=judging.thresholds if judging is not None else _NO_THRESHOLDS,
+                    cache=judging.cache if judging is not None else None,
+                    twin_busy=_busy(runtime)
+                    or (judging is not None and runtime.speaker.is_speaking),
+                    authority_level=str(getattr(runtime, "participation_level", "addressed")),
+                ),
+            )
+            decision = result["last_participation"]
+            if window is not None:
+                verdict = fast_path_speak(
+                    window.latest.text,
+                    names_twin=window.names_twin,
+                    twin_speaking=window.twin_speaking,
+                )
+                judge_speak = (
+                    isinstance(decision, ParticipationDecision)
+                    and decision.decision in _ADMITTED
+                    and decision.addressee == "twin"
+                )
+                runtime.journal.record(
+                    "fast_path_decided",
+                    source="agent",
+                    fast_speak=verdict,
+                    judge_speak=judge_speak,
+                    agree=verdict == judge_speak,
+                )
         admitted = isinstance(decision, ParticipationDecision) and decision.decision in _ADMITTED
     finally:
         if not admitted:

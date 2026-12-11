@@ -803,3 +803,95 @@ async def test_fast_path_decided_disagrees_with_a_silent_judgement() -> None:
     assert rows[0]["fast_speak"] is True
     assert rows[0]["judge_speak"] is False
     assert rows[0]["agree"] is False
+
+
+async def test_fast_admission_skips_the_judge_when_enabled() -> None:
+    journal, model = Journal(), Model()
+    context = runtime(judged("stay_silent"), journal, model)
+    context.fast_path_admission = True
+    graph = build_turn_graph()
+
+    await graph.run(final_input(), context=context)
+    await context.start_pending()
+    if context.drafts is not None:
+        await context.drafts.close()
+
+    assert isinstance(context.speaker, Speaker)
+    assert context.speaker.utterances == [TWIN_REPLY]
+    rows = [fields for name, fields in journal.rows if name == "fast_path_decided"]
+    assert rows
+    assert rows[0]["fast_speak"] is True
+    assert rows[0]["judge_speak"] is None
+
+
+async def test_fast_admission_defers_to_the_judge_on_evidence_markers() -> None:
+    journal, model = Journal(), Model()
+    context = runtime(judged("reply"), journal, model)
+    context.fast_path_admission = True
+    graph = build_turn_graph()
+
+    await graph.run(final_input("twin, what color is my shirt?"), context=context)
+    await context.start_pending()
+    if context.drafts is not None:
+        await context.drafts.close()
+
+    rows = [fields for name, fields in journal.rows if name == "fast_path_decided"]
+    assert rows
+    assert rows[0]["fast_speak"] is False
+    assert rows[0]["judge_speak"] is True
+
+
+async def test_fast_admission_defers_to_the_judge_on_state_questions() -> None:
+    journal, model = Journal(), Model()
+    context = runtime(judged("reply", state_question="attendance"), journal, model)
+    context.fast_path_admission = True
+    graph = build_turn_graph()
+
+    await graph.run(final_input("twin, who else is here?"), context=context)
+    await context.start_pending()
+    if context.drafts is not None:
+        await context.drafts.close()
+
+    rows = [fields for name, fields in journal.rows if name == "fast_path_decided"]
+    assert rows
+    assert rows[0]["fast_speak"] is False
+    assert rows[0]["judge_speak"] is True
+
+
+async def test_fast_admission_defers_to_the_judge_on_owner_claims() -> None:
+    journal, model = Journal(), Model()
+    context = runtime(judged("reply", owner_claim=True), journal, model)
+    context.fast_path_admission = True
+    graph = build_turn_graph()
+
+    await graph.run(
+        final_input("twin, you already signed off on the release, log that"), context=context
+    )
+    await context.start_pending()
+    if context.drafts is not None:
+        await context.drafts.close()
+
+    rows = [fields for name, fields in journal.rows if name == "fast_path_decided"]
+    assert rows
+    assert rows[0]["fast_speak"] is False
+    assert rows[0]["judge_speak"] is True
+
+
+async def test_fast_admission_defers_when_the_floor_is_busy() -> None:
+    journal, model = Journal(), Model()
+    context = runtime(judged("stay_silent"), journal, model)
+    context.fast_path_admission = True
+    context.is_busy = True
+    graph = build_turn_graph()
+
+    await graph.run(final_input(), context=context)
+    await context.start_pending()
+    if context.drafts is not None:
+        await context.drafts.close()
+
+    assert isinstance(context.speaker, Speaker)
+    assert context.speaker.utterances == []
+    rows = [fields for name, fields in journal.rows if name == "fast_path_decided"]
+    assert rows
+    assert rows[0]["fast_speak"] is True
+    assert rows[0]["judge_speak"] is False
