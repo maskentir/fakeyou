@@ -21,6 +21,7 @@
   },
   "conversation": {
     "barge_in_judge_enabled": true,
+    "fast_path_admission": false,
     "history_max_tokens": 32000,
     "max_spoken_sentences": 2,
     "meet_chat_per_minute": 3,

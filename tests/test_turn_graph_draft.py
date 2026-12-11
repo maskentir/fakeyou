@@ -803,3 +803,22 @@ async def test_fast_path_decided_disagrees_with_a_silent_judgement() -> None:
     assert rows[0]["fast_speak"] is True
     assert rows[0]["judge_speak"] is False
     assert rows[0]["agree"] is False
+
+
+async def test_fast_admission_skips_the_judge_when_enabled() -> None:
+    journal, model = Journal(), Model()
+    context = runtime(judged("stay_silent"), journal, model)
+    context.fast_path_admission = True
+    graph = build_turn_graph()
+
+    await graph.run(final_input(), context=context)
+    await context.start_pending()
+    if context.drafts is not None:
+        await context.drafts.close()
+
+    assert isinstance(context.speaker, Speaker)
+    assert context.speaker.utterances == [TWIN_REPLY]
+    rows = [fields for name, fields in journal.rows if name == "fast_path_decided"]
+    assert rows
+    assert rows[0]["fast_speak"] is True
+    assert rows[0]["judge_speak"] is None

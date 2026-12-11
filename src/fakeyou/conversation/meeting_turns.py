@@ -100,6 +100,7 @@ class TurnGeneration:
     sentence_streaming: bool = DEFAULTS.conversation.sentence_streaming
     speculative_replies: bool = DEFAULTS.conversation.speculative_replies
     speculative_interim_replies: bool = DEFAULTS.conversation.speculative_interim_replies
+    fast_path_admission: bool = DEFAULTS.conversation.fast_path_admission
     turn_language: TurnLanguage | None = None
 
 
@@ -231,6 +232,7 @@ def build_meeting_turns(
             judging=_judging(interaction),
             speculative_replies=generation.speculative_replies,
             speculative_interim_replies=generation.speculative_interim_replies,
+            fast_path_admission=generation.fast_path_admission,
             clock=timing.clock,
             ingress=IngressOptions(
                 addressing_names=addressing_phrases(

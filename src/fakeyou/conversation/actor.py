@@ -198,6 +198,7 @@ class ActorWiring:
     judging: TurnJudging | None = None
     speculative_replies: bool = False
     speculative_interim_replies: bool = True
+    fast_path_admission: bool = False
     clock: Callable[[], float] = monotonic
 
 
@@ -271,6 +272,7 @@ class FloorActor:
         self._journal = journal
         self._responder = responder
         self._judging = judging
+        self.fast_path_admission = wiring.fast_path_admission
         self._drafts = (
             ReplyDrafts(journal, interim_enabled=wiring.speculative_interim_replies)
             if judging is not None and wiring.speculative_replies

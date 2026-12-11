@@ -47,6 +47,7 @@ class TurnTestContext:
     evidence: EvidencePort | None = None
     cue: ThinkingCue | None = None
     drafts: ReplyDrafts | None = None
+    fast_path_admission: bool = False
     faults: FaultReporter | None = None
     others_speaking: Callable[[], bool] | None = None
     floor: SpeechFloor = field(default_factory=lambda: SpeechFloor(generation=4))
