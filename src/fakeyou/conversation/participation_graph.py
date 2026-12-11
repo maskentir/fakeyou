@@ -14,7 +14,7 @@ from fakeyou.observability.faults import capture_error
 from fakeyou.observability.journal import JournalSink
 
 JudgeFailureCode = Literal["judge_timeout", "judge_schema_invalid", "judge_unavailable"]
-DecisionSource = Literal["judge", "fallback", "floor"]
+DecisionSource = Literal["judge", "fallback", "floor", "fast_path"]
 
 _DECISION_OF_ACTION: dict[str, Literal["speak", "silent", "clarify"]] = {
     "reply": "speak",

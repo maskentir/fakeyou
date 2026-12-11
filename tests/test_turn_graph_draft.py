@@ -822,3 +822,20 @@ async def test_fast_admission_skips_the_judge_when_enabled() -> None:
     assert rows
     assert rows[0]["fast_speak"] is True
     assert rows[0]["judge_speak"] is None
+
+
+async def test_fast_admission_defers_to_the_judge_on_evidence_markers() -> None:
+    journal, model = Journal(), Model()
+    context = runtime(judged("reply"), journal, model)
+    context.fast_path_admission = True
+    graph = build_turn_graph()
+
+    await graph.run(final_input("twin, what color is my shirt?"), context=context)
+    await context.start_pending()
+    if context.drafts is not None:
+        await context.drafts.close()
+
+    rows = [fields for name, fields in journal.rows if name == "fast_path_decided"]
+    assert rows
+    assert rows[0]["fast_speak"] is False
+    assert rows[0]["judge_speak"] is True
