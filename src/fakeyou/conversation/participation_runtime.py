@@ -71,6 +71,7 @@ async def _participate(
         fast = (
             window is not None
             and bool(getattr(runtime, "fast_path_admission", False))
+            and not _busy(runtime)
             and fast_path_speak(
                 window.latest.text,
                 names_twin=window.names_twin,
