@@ -7,7 +7,7 @@ from typing import Any, cast, override
 from langchain_core.messages import AIMessageChunk
 
 from fakeyou.config.settings import DEFAULTS
-from fakeyou.conversation import meeting_turns, turn_graph, turn_runtime
+from fakeyou.conversation import meeting_turns, speech_assembly, turn_graph, turn_runtime
 from fakeyou.conversation.actor import ActorWiring, DeferredOptions, FloorActor, ReplyOptions
 from fakeyou.conversation.model_responder import ReplierWholeResponder
 from fakeyou.conversation.reply_planner import SpokenChunk
@@ -27,9 +27,11 @@ from tests._model_responder import ModelResponder
 from tests._prepared_support import PreparedSpeaker
 
 MODEL_NODE = {"langgraph_node": "model"}
-GRAPH_SOURCE = Path(turn_graph.__file__).read_text(encoding="utf-8") + Path(
-    turn_runtime.__file__
-).read_text(encoding="utf-8")
+GRAPH_SOURCE = (
+    Path(turn_graph.__file__).read_text(encoding="utf-8")
+    + Path(turn_runtime.__file__).read_text(encoding="utf-8")
+    + Path(speech_assembly.__file__).read_text(encoding="utf-8")
+)
 TURNS_SOURCE = Path(meeting_turns.__file__).read_text(encoding="utf-8")
 
 
