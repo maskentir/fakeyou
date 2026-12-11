@@ -20,6 +20,8 @@ from fakeyou.conversation.delivery import LOOKAHEAD_DEPTH, SentenceSink, _delive
 from fakeyou.conversation.draft_runtime import (
     _NO_THRESHOLDS,
     INTERIM_DRAFT_MIN_WORDS,
+    LANGUAGE_NAMES,
+    LOOK_SUBJECTS,
     OWNER_CLAIM_NOTE,
     _drop_draft,
     _start_draft,
@@ -179,6 +181,8 @@ __all__ = [
     "plan_for",
     "plan_notes",
     "reading_of",
+    "LANGUAGE_NAMES",
+    "LOOK_SUBJECTS",
 ]
 
 
