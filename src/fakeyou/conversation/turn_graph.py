@@ -43,19 +43,19 @@ from fakeyou.conversation.reply_draft import (
 )
 from fakeyou.conversation.speech_graph import (
     ReplyStreams,
-    SpeechState,
     SpeakUpdate,
+    SpeechGraph,
+    SpeechInput,
+    SpeechRuntime,
+    SpeechState,
+    TurnDropped,
+    _respond_within,
+    build_speech_graph,
     respond,
     route_after_respond,
     route_after_speak,
     speak_reply,
     speech_failed,
-    SpeechGraph,
-    SpeechInput,
-    SpeechRuntime,
-    TurnDropped,
-    _respond_within,
-    build_speech_graph,
 )
 from fakeyou.conversation.thinking_cue import (
     CueSpeaker,
