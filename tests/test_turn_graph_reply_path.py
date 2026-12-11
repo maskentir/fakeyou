@@ -6,7 +6,7 @@ from typing import Any, override
 
 from langchain_core.messages import AIMessageChunk
 
-from fakeyou.conversation import actor, turn_graph
+from fakeyou.conversation import actor, turn_graph, turn_runtime
 from fakeyou.conversation import conversation as conversation_module
 from fakeyou.conversation.actor import ActorWiring, FloorActor, IngressOptions
 from fakeyou.conversation.meeting_turns import TurnInteraction, build_meeting_turns
@@ -24,7 +24,7 @@ MODEL_NODE = {"langgraph_node": "model"}
 TOOLS_NODE = {"langgraph_node": "tools"}
 GRAPH_SOURCE = "".join(
     Path(inspect.getfile(module)).read_text(encoding="utf-8")
-    for module in (turn_graph, actor, conversation_module)
+    for module in (turn_graph, turn_runtime, actor, conversation_module)
 )
 
 

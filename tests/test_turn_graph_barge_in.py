@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, override
 
 from fakeyou.config.settings import DEFAULTS
-from fakeyou.conversation import turn_graph, turn_recovery
+from fakeyou.conversation import turn_graph, turn_recovery, turn_runtime
 from fakeyou.conversation.actor import ActorWiring, FloorActor, IngressOptions, is_stop_command
 from fakeyou.conversation.floor import SpeechFloor
 from fakeyou.conversation.meeting_messages import NoHistory
@@ -531,7 +531,7 @@ async def test_cancelled_generation_drops_its_late_chunks() -> None:
 def test_journal_names_are_the_turn_graph_string_literals() -> None:
     graph_source = "".join(
         Path(inspect.getfile(module)).read_text(encoding="utf-8")
-        for module in (turn_graph, turn_recovery)
+        for module in (turn_graph, turn_runtime, turn_recovery)
     )
 
     for name in (*BARGE_NAMES, "sentence_dropped"):

@@ -8,7 +8,7 @@ from typing import Any, override
 from langchain_core.messages import AIMessageChunk
 
 from fakeyou.config.settings import DEFAULTS
-from fakeyou.conversation import turn_graph, turn_recovery
+from fakeyou.conversation import turn_graph, turn_recovery, turn_runtime
 from fakeyou.conversation.actor import ActorWiring, FloorActor
 from fakeyou.conversation.floor import SpeechFloor
 from fakeyou.conversation.reply_planner import SpokenChunk
@@ -35,7 +35,7 @@ from tests._prepared_support import PreparedSink, PreparedSpeaker
 MODEL_NODE = {"langgraph_node": "model"}
 GRAPH_SOURCE = "".join(
     Path(inspect.getfile(module)).read_text(encoding="utf-8")
-    for module in (turn_graph, turn_recovery)
+    for module in (turn_graph, turn_runtime, turn_recovery)
 )
 TURN_FAILED_EN: str = json.loads(read_package_text("spoken_lines.json"))["turn_failed"]["en"]
 

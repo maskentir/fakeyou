@@ -6,7 +6,7 @@ from typing import Any, override
 import pytest
 
 from fakeyou.config.settings import DEFAULTS
-from fakeyou.conversation import actor, turn_graph
+from fakeyou.conversation import actor, turn_graph, turn_runtime
 from fakeyou.conversation.actor import ActorWiring, FloorActor, ReplyOptions
 from fakeyou.conversation.meeting_messages import NoHistory
 from fakeyou.conversation.participation_graph import JudgeThresholds, TurnJudging
@@ -25,7 +25,9 @@ from tests._audio_fakes import wait_until
 from tests._conversation_fakes import ScriptedJudge
 from tests._prepared_support import PreparedSpeaker
 
-GRAPH_SOURCE = Path(turn_graph.__file__).read_text(encoding="utf-8")
+GRAPH_SOURCE = Path(turn_graph.__file__).read_text(encoding="utf-8") + Path(
+    turn_runtime.__file__
+).read_text(encoding="utf-8")
 LIFECYCLE_SOURCE = Path(actor.__file__).read_text(encoding="utf-8")
 
 
