@@ -42,6 +42,14 @@ from fakeyou.conversation.reply_draft import (
     DraftResponder,
 )
 from fakeyou.conversation.speech_graph import (
+    ReplyStreams,
+    SpeechState,
+    SpeakUpdate,
+    respond,
+    route_after_respond,
+    route_after_speak,
+    speak_reply,
+    speech_failed,
     SpeechGraph,
     SpeechInput,
     SpeechRuntime,
@@ -182,6 +190,14 @@ __all__ = [
     "TurnDropped",
     "SpeechGraph",
     "build_speech_graph",
+    "ReplyStreams",
+    "SpeechState",
+    "SpeakUpdate",
+    "respond",
+    "route_after_respond",
+    "route_after_speak",
+    "speak_reply",
+    "speech_failed",
 ]
 
 
