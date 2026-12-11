@@ -40,6 +40,7 @@ from fakeyou.conversation.speech_assembly import (
     act_first,
     answer_state,
     drain_turns,
+    recover_turn,
     run_deferred_turn,
     with_evidence,
 )
@@ -166,6 +167,7 @@ __all__ = [
     "_chat_reading",
     "_cue_blocker",
     "_speak_gated_opener",
+    "recover_turn",
 ]
 
 
