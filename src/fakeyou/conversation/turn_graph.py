@@ -66,11 +66,14 @@ from fakeyou.conversation.turn_recovery import (
 from fakeyou.conversation.turn_runtime import (
     _ADMITTED,
     CHAT_ALREADY_SENT_LINES,
+    Admission,
+    BargeTrigger,
     BoundEffects,
     CommandPort,
     ConversationPhase,
     EarlyGate,
     EvidencePort,
+    IngestRoute,
     PlannedTurn,
     Responder,
     SentenceLimits,
@@ -83,6 +86,7 @@ from fakeyou.conversation.turn_runtime import (
     TurnGraphState,
     TurnInput,
     TurnPlanning,
+    TurnRoute,
     WholeResponder,
     WholeTurnFactory,
     _admission_current,
@@ -158,6 +162,10 @@ __all__ = [
     "WholeTurnFactory",
     "StateSpeech",
     "ToolStartHook",
+    "Admission",
+    "BargeTrigger",
+    "IngestRoute",
+    "TurnRoute",
 ]
 
 
