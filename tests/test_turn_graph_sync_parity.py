@@ -7,7 +7,13 @@ import pytest
 from langchain_core.messages import AIMessageChunk
 
 from fakeyou.config.settings import DEFAULTS
-from fakeyou.conversation import actor, speech_assembly, turn_graph, turn_runtime
+from fakeyou.conversation import (
+    actor,
+    participation_runtime,
+    speech_assembly,
+    turn_graph,
+    turn_runtime,
+)
 from fakeyou.conversation.actor import ActorWiring, FloorActor, ReplyOptions
 from fakeyou.conversation.model_responder import ReplierWholeResponder
 from fakeyou.conversation.reply_draft import HeldEffects
@@ -27,6 +33,7 @@ GRAPH_SOURCE = (
     Path(turn_graph.__file__).read_text(encoding="utf-8")
     + Path(turn_runtime.__file__).read_text(encoding="utf-8")
     + Path(speech_assembly.__file__).read_text(encoding="utf-8")
+    + Path(participation_runtime.__file__).read_text(encoding="utf-8")
 )
 LIFECYCLE_SOURCE = Path(actor.__file__).read_text(encoding="utf-8")
 TRANSCRIPT = "twin, what is the plan?"
