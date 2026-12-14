@@ -49,7 +49,7 @@ dependencies = [
     "botocore>=1.35,<2",
     "kubernetes>=33,<35",
     "opentelemetry-api>=1.27,<2",
-    "authlib==1.9.10",
+    "authlib==1.9.11",
     "itsdangerous>=2.2,<3",
     "joserfc>=1.8,<2",
     "cryptography>=45,<51",
